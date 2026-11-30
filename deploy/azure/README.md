@@ -11,6 +11,12 @@ Staging también puede accederse por `https://cenit-famed.chilecentral.cloudapp.
 
 Una sola B2als v2, Linux/amd64, 2 vCPU y 4 GiB; SSD estándar de 64 GiB e IPv4 fija. Ambos entornos tienen contenedores, redes, volúmenes PostgreSQL, contraseñas y claves de procedencia independientes. Cada uno incluye su propia versión OCR. Se usa Docker Compose en esta VM dedicada para reutilizar el inicializador y los secretos del Compose ya ensayado; la instalación Podman de la VM compartida y el entorno local se conservan durante la transición. Caddy del host termina HTTPS y renueva certificados. Sólo 80/443 tienen entrada pública; API, PostgreSQL y OCR no publican puertos externos. Administración mediante el agente Azure.
 
+## Importación de estudiantes desde el respaldo académico
+
+El importador versionado reutiliza el respaldo privado recibido y selecciona sólo los 56 estudiantes de Nutrición del catálogo `202610`; no se entrega un nuevo dump de la base local ni se incluyen datos personales en Git. El procedimiento reproducible, sus requisitos y los conteos esperados están en [Piloto académico con datos autorizados](../LOCAL.md#piloto-académico-con-datos-autorizados).
+
+**Por ahora esa guía es para una base piloto local separada.** Integrar el PR o desplegar la aplicación no carga estudiantes. El importador y el cotejador mantienen restricciones de destino y no constituyen todavía una operación de carga en staging/producción. Antes de ejecutarlos sobre un destino Azure se debe preparar y autorizar su procedimiento específico, con los requisitos del ejecutor, conexión de operación, respaldo previo y verificación. No cambiar las conexiones de la demo ni retirar las restricciones para forzar la carga.
+
 ## Costos consultados
 
 Referencia histórica de la API oficial [Azure Retail Prices](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices), USD, Chile Central, consultada el 17 de octubre de 2026. Revisar precios y saldo antes de ampliar recursos:
@@ -230,11 +236,11 @@ AUTH_GOOGLE_ENABLED=true
 AUTH_GOOGLE_CLIENT_ID=123456789-example.apps.googleusercontent.com
 ```
 
-Registrar el origen HTTPS exacto del entorno en Google Auth Platform y añadir las cuentas de prueba si la aplicación sigue en modo de pruebas. El cliente usa Google Identity Services con callback en ventana emergente; las URLs de redirección se dejan vacías. Sólo se configura el ID público del cliente. La autorización exacta de correos y la primera vinculación desde una sesión local se preparan por separado mediante el [procedimiento Google](../LOCAL.md#acceso-google-opcional). Cada base conserva sus propias autorizaciones y vínculos.
+Registrar el origen HTTPS exacto del entorno en Google Auth Platform y añadir las cuentas de prueba si la aplicación sigue en modo de pruebas. El cliente usa Google Identity Services con callback en ventana emergente; las URLs de redirección se dejan vacías. Sólo se configura el ID público del cliente. La autorización exacta de correos se prepara antes del primer ingreso directo con Google mediante el [procedimiento Google](../LOCAL.md#acceso-google-opcional). Cada base conserva sus propias autorizaciones y vínculos.
 
 Aplicar la configuración mediante la siguiente entrega habitual de Actions al entorno. Comprobar `GET /api/v1/auth/google` después de la entrega. Debe devolver `enabled: true` y el ID esperado. Un `404` indica que el destino todavía no publica ese endpoint; `enabled: false` requiere revisar configuración y formato del ID. Un readiness correcto acredita salud del runtime, mientras que el recorrido Google se comprueba con una cuenta autorizada.
 
-Para aceptar el recorrido, entrar con contraseña local, abrir **Mi perfil**, vincular la cuenta Google, cerrar sesión e ingresar con Google. Verificar cuenta, rol, permisos y foto en perfil y menú lateral; cerrar sesión y comprobar que el API vuelve a rechazar consultas protegidas. Registrar fecha, entorno, SHA entregado, casos y resultados, sin JWT, cookies ni credenciales. Las pruebas automáticas con identidades ficticias complementan este recorrido. La aprobación de otro integrante se registra en el PR o Jira.
+Para aceptar el recorrido, autorizar previamente una cuenta institucional activa y entrar directamente con Google sin vinculación local previa; cerrar sesión y repetir el ingreso. No configurar excepciones personales locales en este entorno. Verificar cuenta, rol, permisos y foto en perfil y menú lateral; cerrar sesión y comprobar que el API vuelve a rechazar consultas protegidas. Registrar fecha, entorno, SHA entregado, casos y resultados, sin JWT, cookies ni credenciales. Las pruebas automáticas con identidades ficticias complementan este recorrido. La aprobación de otro integrante se registra en el PR o Jira.
 
 Para deshabilitar Google en una entrega posterior, establecer `AUTH_GOOGLE_ENABLED=false` en el archivo del entorno y realizar la entrega habitual. Retirar el permiso de una cuenta concreta requiere además el comando explícito `revoke`, que invalida sus sesiones Google según el contrato documentado.
 

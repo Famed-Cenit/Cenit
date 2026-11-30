@@ -47,4 +47,39 @@ const labels = new Map<string, string>([
   ['Internado de APS interdisciplinario', 'Internado APS'],
 ]);
 
-export const courseLabel = (name: string) => labels.get(name) ?? name;
+const sourceLabels: [string,string][] = [
+  ['ESTRUCT. Y FUNC. NUTRICIÓN 1', 'Estructura y función I'],
+  ['ESTRUCT. Y FUNC. NUTRICIÓN 2', 'Estructura y función II'],
+  ['FUND.BIOLÓGICOS PARA NUTRICIÓN', 'Fund. biológicos'],
+  ['IDENTIDAD, UNIV. Y EQ. DE GÉN.', 'Identidad y equidad'],
+  ['BASES BIOQUÍMICAS DE NUTRICIÓN', 'Bases bioquímicas'],
+  ['TECN. Y EVAL. SENSORIAL ALIM.', 'Tecnol. y eval. sensorial'],
+  ['ANÁLISIS ALIMENT. Y ANTROPOM.', 'Análisis y antropometría'],
+  ['INTRODUCCIÓN A SALUD PÚBLICA', 'Intro. a salud pública'],
+  ['BIOEST. APLICADA A NUTRICIÓN', 'Bioestadística aplicada'],
+  ['FORMACIÓN GENERAL VALÓRICA 2', 'Form. valórica 2'],
+  ['FORMACIÓN GENERAL VALÓRICA 3', 'Form. valórica 3'],
+  ['DIETÉTICA EN CURSO DE LA VIDA', 'Dietética: curso de vida'],
+  ['GEST.LIDERAZGO Y TALENT.HUMANO', 'Gestión y liderazgo'],
+  ['MODELO INTERVENCIÓN EN SALUD', 'Intervención en salud'],
+  ['METODOLOGÍAS DE INVESTIGACIÓN', 'Metodol. de investigación'],
+  ['NUT. CLÍN. ADUL. Y PERS. MAY.', 'Nutr. clínica: adulto y mayores'],
+  ['MO. INTERDISCIPLINARIO APS', 'Módulo APS'],
+  ['GEST. ESTRAT. CALIDAD EN SALUD', 'Gestión y calidad en salud'],
+  ['POLÍT. PÚBL. ASOC. A NUTRICIÓN', 'Políticas públicas'],
+  ['NUT. CLÍN. MAT. INFAN. JUVENIL', 'Nutr. materna, infantil y juvenil'],
+  ['PR. INNOV. EMPR. NUTR. Y SALUD', 'Innovación y emprendimiento'],
+  ['GEST. ESTRAT. SIST. ALIMENT.', 'Gestión de sist. alimentarios'],
+  ['EDUCAC. Y NUTRIC. COMUNITARIA', 'Educ. y nutrición comunitaria'],
+  ['MO. INTERDISCIPLINARIO CLÍNICO', 'Módulo clínico'],
+  ['MO. INTEGR. PRÁCT. PROFESIONAL', 'Módulo integrador práctico'],
+  ['PROY. INTERVENCIÓN COMUNITARIA', 'Intervención comunitaria'],
+  ['DIAGNÓS. NUTRICIONAL INTEGRADO', 'Diagnóstico nutricional'],
+  ['PROMOCIÓN SALUD INTERDISCIPL.', 'Promoción en salud'],
+  ['INNOV. Y CREATIV. EN NUTRICIÓN', 'Innovación y creatividad'],
+  ['ECON. Y COMERC. DE ALIMENTOS', 'Economía y comercialización'],
+  ['PLAN. ALIMENTARIA NUTRICIONAL', 'Planificación alimentaria'],
+  ['INTERN. APS INTERDISCIPLINARIO', 'Internado APS'],
+];
+const compactLabels = new Map([...labels, ...sourceLabels].map(([name,label])=>[name.toLocaleLowerCase('es-CL'),label]));
+export const courseLabel = (name: string) => compactLabels.get(name.toLocaleLowerCase('es-CL')) ?? name;

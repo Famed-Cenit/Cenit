@@ -37,16 +37,20 @@ export class GoogleRepository {
     const db = await this.pool.connect();
     try {
       await db.query('BEGIN');
-      const account = (await db.query<{ active: boolean }>('SELECT active FROM cenit.accounts WHERE id=$1 FOR UPDATE', [accountId])).rows[0];
+      const account = (await db.query<{ active: boolean; google_access_enabled: boolean }>('SELECT active,google_access_enabled FROM cenit.accounts WHERE id=$1 FOR UPDATE', [accountId])).rows[0];
       const session = await db.query(`SELECT 1 FROM cenit.sessions WHERE account_id=$1 AND token_hash=$2 AND authentication_method='local'
         AND revoked_at IS NULL AND created_at<=$3 AND expires_at>$3 FOR SHARE`, [accountId, sessionHash, now]);
       if (!account?.active || !session.rowCount) throw new ApiError(401, 'LOCAL_SESSION_REQUIRED', 'Inicia sesión con tu contraseña para vincular Google.');
+      if (!account.google_access_enabled) throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
       if (!(await db.query('SELECT 1 FROM cenit.google_authorizations WHERE account_id=$1 AND email=$2 FOR SHARE', [accountId, identity.email])).rowCount) {
         throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
       }
       const existing = (await db.query<{ subject: string; account_id: string }>('SELECT subject,account_id FROM cenit.google_identities WHERE account_id=$1 OR subject=$2', [accountId, identity.sub])).rows;
       if (existing.some(row => row.account_id !== accountId || row.subject !== identity.sub)) throw new ApiError(409, 'GOOGLE_LINK_CONFLICT', 'La identidad o cuenta ya tiene otra vinculación.');
-      if (!existing.length) await db.query('INSERT INTO cenit.google_identities(account_id,subject,linked_at,picture_url) VALUES($1,$2,$3,$4)', [accountId, identity.sub, now, identity.pictureUrl ?? null]);
+      if (!existing.length) {
+        await db.query('INSERT INTO cenit.google_identities(account_id,subject,linked_at,picture_url) VALUES($1,$2,$3,$4)', [accountId, identity.sub, now, identity.pictureUrl ?? null]);
+        await db.query('UPDATE cenit.accounts SET user_version=user_version+1,updated_at=greatest($2,updated_at) WHERE id=$1', [accountId,now]);
+      }
       else await db.query('UPDATE cenit.google_identities SET picture_url=$2 WHERE account_id=$1', [accountId, identity.pictureUrl ?? null]);
       await db.query('COMMIT');
     } catch (error) {

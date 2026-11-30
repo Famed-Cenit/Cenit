@@ -6,6 +6,6 @@
     "outDir": "../dist/operations",
     "declaration": false
   },
-  "include": ["../db/seeds/load-academic.ts", "../db/seeds/google-authorizations.ts"],
+  "include": ["../db/seeds/load-academic.ts", "../db/seeds/google-authorizations.ts", "../db/seeds/bootstrap-administrator.ts"],
   "exclude": ["../**/*.test.ts"]
 }

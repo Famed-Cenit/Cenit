@@ -83,7 +83,7 @@ El acceso con Google y su vinculación están disponibles para cuentas Cenit exi
 
 1. Aplicar las migraciones con el procedimiento habitual y rol migrador, separado del runtime. No se crean autorizaciones ni identidades automáticamente.
 2. Crear un cliente OAuth de tipo **Aplicación web** en Google Auth Platform y completar su pantalla de consentimiento. Registrar los orígenes JavaScript exactos usados para probar, por ejemplo `http://localhost:5173` y `http://localhost` en desarrollo, o el origen HTTPS de staging. Configurar el mismo origen en `AUTH_ALLOWED_ORIGINS`, además de `AUTH_GOOGLE_ENABLED=true` y `AUTH_GOOGLE_CLIENT_ID` en el entorno del API. Reiniciar el API. El supervisor local y Compose transmiten estas dos variables. Azure requiere configuración explícita de su operador. El API necesita salida HTTPS a los certificados de Google y reloj correcto. Seguir la [configuración oficial](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid), incluyendo usuarios de prueba cuando corresponda al estado del cliente. El recorrido usa callback en ventana emergente.
-3. Preparar un archivo JSON privado bajo `.local/secrets`, con un array de `{ "accountId": "<UUID de cuenta existente>", "googleEmail": "<correo Google exacto autorizado>" }`. No versionar el archivo ni usar listas de dominios. El correo Google puede ser distinto del correo local; no concede acceso sin vinculación.
+3. Preparar un archivo JSON privado bajo `.local/secrets`, con un array de `{ "accountId": "<UUID de cuenta existente>", "googleEmail": "<correo Google exacto autorizado>" }`. No versionar el archivo. El correo Google puede ser distinto del correo local y debe pertenecer a un dominio permitido o una excepción local explícita. Esta es una alternativa operativa para cuentas existentes; las altas habituales se realizan desde Usuarios.
 4. Configurar `DATABASE_URL_FILE` con la conexión privada de operación que permita actualizar autorizaciones y sesiones. Ejecutar explícitamente desde el repositorio:
 
 ```sh
@@ -92,11 +92,26 @@ npm run auth:google-authorizations -- authorize .local/secrets/google-authorizat
 
 En la imagen compilada, el equivalente es `node operations/db/seeds/google-authorizations.js authorize /run/secrets/google-authorizations.json`, montando archivos privados de conexión y autorizaciones en sólo lectura en un contenedor de operación. El archivo debe ser regular, sin enlaces simbólicos, y de hasta 256 KiB. Los controles de archivo y acción recuperan el aporte de Ignacio en `15a1e36` (SCRUM-124), adaptado al contrato de correo Google exacto. Un lote inválido revierte completo. Repetir el mismo lote es idempotente; una autorización distinta requiere revisión explícita.
 
-Para retirar el permiso, ejecutar el mismo comando con `revoke` en lugar de `authorize`. Invalida sesiones Google existentes, conserva el sub asociado y mantiene cuentas, roles, contraseñas y sesiones locales. No elimina la asociación para reasignarla a otra persona.
+Para retirar el permiso, ejecutar el mismo comando con `revoke` en lugar de `authorize`. Invalida todas las sesiones existentes, conserva el correo autorizado y el sub asociado, y mantiene cuentas, roles y contraseñas. Las cuentas con contraseña pueden volver a entrar localmente. No elimina la asociación para reasignarla a otra persona.
 
-El recorrido HTTP para el frontend comienza con `GET /api/v1/auth/google`. Para vincular, entrar primero con contraseña local, solicitar `POST /api/v1/auth/google/challenge` con `{"purpose":"link"}`, inicializar GIS con `clientId` y el `nonce` recibido y enviar `{"credential":"<ID token del callback>"}` a `POST /api/v1/auth/google/link`. Para acceder después, repetir con propósito `login` y `POST /api/v1/auth/google/login`. Las escrituras usan JSON, cookies y Origin autorizado. Tras un error se solicita otro desafío. El alta inicial de autorización nunca sustituye la vinculación desde la sesión local.
+El primer ingreso ya no requiere una sesión local previa. Desde el login, GIS obtiene el desafío `login` y entrega la credencial a `POST /api/v1/auth/google/login`. El servidor vincula y crea sesión sólo para cuentas activas con autorización exacta. La opción `link` del perfil permanece disponible, pero no es un requisito. Las escrituras usan JSON, cookies y Origin autorizado; tras un error se solicita otro desafío.
 
-Para comprobarlo en pantalla, entrar primero con contraseña y abrir **Mi perfil** en la navegación lateral. Su sección **Acceso con Google** prepara el botón oficial y abre la selección de cuenta con un clic. Confirmar la vinculación en Cenit, cerrar sesión y pulsar **Iniciar sesión con Google** en el login para entrar con esa identidad. Repetir consulta y logout con cada rol autorizado. La preparación puede cancelarse mientras carga, y los errores permiten usar **Reintentar Google** para obtener un desafío nuevo. La foto Google se actualiza al vincular o ingresar, usando la migración `0011_google_profile_picture`. Si falta o falla su carga, el perfil muestra la inicial.
+Para comprobarlo en pantalla, autorizar una cuenta, cerrar cualquier sesión y pulsar **Iniciar sesión con Google** sin haberla vinculado antes. Verificar identidad, rol y foto; cerrar sesión y repetir el ingreso. Probar también correo no autorizado, conflicto, cancelación y vencimiento. Los dominios permitidos son `ucn.cl`, `ce.ucn.cl` y `alumnos.ucn.cl`; el dominio no reemplaza la autorización individual.
+
+Para correos personales de prueba, configurar en el `.env` privado `AUTH_GOOGLE_LOCAL_EMAILS` con correos exactos separados por coma y reiniciar `npm run dev`. Sólo se admite con APP_ENV de desarrollo/test/demo, todos los orígenes en loopback y NODE_ENV distinto de producción. No trasladar esta variable a Azure ni a una imagen de producción; una configuración de excepciones fuera de esas condiciones impide el arranque. No habilita Gmail en general.
+
+### Administrador inicial y gestión de usuarios
+
+Después de aplicar la migración habitual, el operador puede designar explícitamente la primera cuenta administradora. Debe elegir un UUID de cuenta existente, activa, no estudiantil y con contraseña local, y configurar `DATABASE_URL_FILE` para la base que ha verificado antes de ejecutar:
+
+```sh
+npm run auth:bootstrap-administrator -- --account-id UUID
+```
+
+No es una semilla ni forma parte del despliegue automático. Conserva contraseña, cierra las sesiones anteriores y no promueve una segunda cuenta si ya existe un administrador activo. En la imagen compilada, el equivalente es `node operations/db/seeds/bootstrap-administrator.js --account-id UUID`, con la conexión privada de operación montada como archivo. El comando es repetible para la misma cuenta administradora.
+
+Volver a iniciar sesión y abrir **Usuarios**. Crear cuentas con nombre, correo exacto y rol; no se entrega contraseña nueva. El panel permite editar, activar/desactivar y habilitar/retirar Google, conservando el correo y vínculo previos. Las altas de estudiantes desde el dump permanecen pendientes. Retirar Google, desactivar o cambiar rol desde el panel cierra todas las sesiones de la cuenta afectada. La cuenta administrativa de demo original es distinta del administrador del sistema; no se promueve automáticamente. Si el operador la promueve explícitamente, la preparación local conserva el rol revisado, igual que los cambios de nombre o estado administrados en el panel; no los restablece al reiniciar.
+
 
 Consultar `GET /api/v1/auth/session` comprueba la sesión emitida. Un error `GOOGLE_DISABLED` permite usar el login local; `GOOGLE_UNAVAILABLE` permite reintentar con un desafío nuevo. No pegar credenciales, JWT ni cookies en tickets o logs. Las pruebas automatizadas verifican tokens firmados con claves ficticias, PostgreSQL descartable y estados de interfaz con dobles del proveedor. La comprobación con un cliente Google real debe registrarse por separado. Si se añade CSP en el proxy, permitir las rutas GIS indicadas en la documentación oficial. Revisar también COOP para permitir la ventana emergente.
 
@@ -164,6 +179,131 @@ Los bienes ficticios (inventario, entregas, préstamos y responsables inventados
 Si las compras ficticias ya están cargadas, se pueden distribuir únicamente sus fechas de incorporación con `APP_ENV=demo DATABASE_URL_FILE=.local/secrets/migrator-local-url npm run purchases:prepare-demo -- --spread-activity-only`. La opción sólo actualiza `created_at` de las operaciones reservadas a esta semilla en `cenit_demo` local; no crea ni reemplaza compras ni modifica su contenido.
 
 En la primera ejecución, la carga reemplaza sólo los ejemplos antiguos que coincidan con sus operaciones fijas y la cuenta administrativa de demo. Conserva cualquier otra compra; una diferencia inesperada en esos registros detiene la preparación. Repetir conserva contenido y revisión, y puede volver a crear un registro de la semilla que se haya eliminado. Estos comandos están limitados a la demo local y no forman parte de CD.
+
+## Piloto académico con datos autorizados
+
+Los datos reales autorizados se cargan únicamente en `cenit_academic_pilot`, separada de `cenit_demo`, con PostgreSQL persistente. Las conexiones privadas del piloto están en `.local/academic/pilot/migration-url` y `runtime-url`, con usuarios distintos para migrar y ejecutar. No añadir estos archivos ni el respaldo a Git. No usar `npm run dev` para este piloto: prepara cuentas ficticias y está dirigido a la demo.
+
+### Repetir la carga en otro equipo
+
+Se utiliza **el mismo respaldo original**, no un dump nuevo de la base de Víctor. El PR entrega el código y estas instrucciones; no contiene estudiantes ni ejecuta la importación al integrar o desplegar. Obtener el respaldo por el medio privado autorizado y trabajar desde la raíz del repositorio con la versión integrada que contiene `academic:import-pilot` y `academic:review-pilot`.
+
+Las carpetas `.local/academic/argos/original/` y `.local/academic/argos/extracted/` se conservan en Git mediante archivos `.gitkeep` vacíos. Sólo esos dos marcadores están permitidos: los respaldos y el resto de `.local/` siguen ignorados. El extractor conserva además su comprobación y creación automática por si se eliminan las carpetas.
+
+Requisitos previos: versiones de Node/npm fijadas en `package.json`, dependencias instaladas con `npm ci`, Python 3 y PostgreSQL operativo. Antes de cargar, el operador debe preparar una base `cenit_academic_pilot` vacía de estudiantes, un esquema `cenit` propiedad de su rol migrador y un rol runtime separado. El runtime necesita conexión, uso del esquema y permisos de aplicación sobre las tablas; las migraciones se ejecutan sólo con el migrador. Los archivos privados de conexión contienen las URL PostgreSQL propias de ese equipo, con host local y el nombre de esta base. No copiar contraseñas ni archivos de conexión de otro integrante. El puerto local usado en esta instalación es `55432`; verificar el publicado en el equipo de destino.
+
+La preparación de base, roles y conexiones es un requisito previo del operador: **los comandos siguientes no crean esos recursos**. Si la base ya contiene identidades incompatibles, el importador revierte el lote personal y se debe revisar el conflicto; no vaciarla para forzar la carga. Las cuentas de docentes y administradores del entorno también se preparan por separado; no forman parte de este respaldo académico ni se copian las sesiones locales.
+
+El archivo **`.archive` descomprimido debe ubicarse en `.local/academic/argos/extracted/`**. Para los comandos de esta guía, la ruta completa es:
+
+```text
+.local/academic/argos/extracted/bi_salud-20261126.archive
+```
+
+Si ya se recibió el `.archive`, colocarlo directamente ahí y continuar con la comprobación de su hash. La carpeta `original/` se utiliza para el respaldo comprimido `.gz`: `.local/academic/argos/original/bi_salud-20261126.archive.gz`. Si sólo se dispone de ese archivo comprimido, crear su copia descomprimida una sola vez:
+
+```powershell
+@'
+import gzip
+import shutil
+from pathlib import Path
+source = Path('.local/academic/argos/original/bi_salud-20261126.archive.gz')
+target = Path('.local/academic/argos/extracted/bi_salud-20261126.archive')
+target.parent.mkdir(parents=True, exist_ok=True)
+with gzip.open(source, 'rb') as incoming, target.open('xb') as outgoing:
+    shutil.copyfileobj(incoming, outgoing)
+'@ | python -
+```
+
+Si ya existe el archivo descomprimido, omitir ese paso y comprobarlo. No restaurarlo en MongoDB ni ejecutar su contenido como SQL: el adaptador lee únicamente las colecciones y campos necesarios. Verificar la fuente antes de importar:
+
+```powershell
+$archivePath = '.local/academic/argos/extracted/bi_salud-20261126.archive'
+$archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($archiveHash -ne '748dcf96ee1c806a3dea2ed9c216c70eb7adab39c4545eccf5a102b099814e5b') {
+  throw 'El respaldo no coincide con el cotejado. Detener la carga y revisar la fuente.'
+}
+```
+
+### Validar e importar sólo los 56 estudiantes
+
+El extractor ETL es `deploy/scripts/extract_argos.py`, invocado por `npm run academic:import-pilot` mediante `db/import/cli-argos.ts`. Al ejecutarse comprueba y crea, si faltan, `.local/academic/argos/original/` y `.local/academic/argos/extracted/`, incluidos sus directorios superiores. Rechaza enlaces en esas carpetas; no sobrescribe archivos ni crea un respaldo vacío. Si falta el `.archive`, informa dónde colocarlo. La descompresión del `.gz` sigue siendo el paso explícito anterior; crear carpetas no descomprime ni importa datos automáticamente.
+
+El adaptador selecciona Nutrición, catálogo `202610`, y exige exactamente 56 estudiantes; no importa las otras carreras ni los otros catálogos. La selección se prepara en memoria, sin generar CSV, JSON ni reportes con datos personales. Mantener `--reviewed-at 2026-11-29`: es la fecha del cotejo, no una fecha que deba cambiar en cada ejecución. Primero comprobar sin escribir:
+
+```powershell
+npm run academic:import-pilot -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --career "NUTRICION Y DIETETICA" --catalog 202610 --expected-students 56 --reviewed-at 2026-11-29
+```
+
+Resultado esperado de esa validación:
+
+| Dato | Cantidad |
+| --- | --- |
+| Estudiantes | 56 |
+| Asignaturas base | 52 |
+| Registros de historial conservados | 1209 |
+| Intentos con correspondencia directa | 612 |
+| Registros excluidos por la fuente | 402 |
+| Registros sin correspondencia directa | 193 |
+| Registros en conflicto | 2 |
+
+Si difieren los conteos o falla la validación, no ejecutar `--apply`. Los 193 registros sin correspondencia incluyen opciones de electivos pendientes de asignar al bloque correspondiente; no se imputan automáticamente a Electiva I/II ni se cuentan dos veces.
+
+Con la base y el esquema preparados por el operador, aplicar las migraciones mediante el migrador separado. Luego la importación exige conexión local y nombre de base coincidente:
+
+```powershell
+$env:DATABASE_URL_FILE = '.local/academic/pilot/migration-url'
+npm run db:migrate
+npm run academic:import-pilot -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --career "NUTRICION Y DIETETICA" --catalog 202610 --expected-students 56 --reviewed-at 2026-11-29 --database-name cenit_academic_pilot --apply
+```
+
+El resultado sólo imprime conteos: `status: loaded` en la primera carga y `status: unchanged` al repetir los mismos argumentos. Prepara las 56 cuentas activas con rol estudiante, autorización Google por correo institucional exacto, perfil académico e historial. No genera contraseñas locales ni copia identidades Google del respaldo: la identidad se verifica al ingresar por primera vez con Google. Repetir conserva el lote; no cambia identidades existentes ni rehace el historial. Una transformación incompatible requiere revisión, nunca borrar la base para forzarla. El catálogo del respaldo se publica separado antes de la transacción de estudiantes. Los historiales parciales conservan registros excluidos, sin correspondencia o conflictivos como evidencia, sin convertirlos en intentos válidos ni inventar equivalencias.
+
+### Aplicar el cotejo de prerrequisitos
+
+La revisión autorizada de las coincidencias de prerrequisitos se aplica como operación separada, después de la carga. Comprueba los hashes del respaldo y de `diagrama-r2`, publica `argos-202610-r2` y cambia la versión de matrículas/intentos conservando sus IDs y notas en una transacción. Repetirla no vuelve a cambiar matrículas. Los seis casos discrepantes y cuatro sin correspondencia clara quedan pendientes del jefe de carrera; no modificar el catálogo publicado original para resolverlos.
+
+```powershell
+$env:DATABASE_URL_FILE = '.local/academic/pilot/migration-url'
+npm run academic:review-pilot -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --reviewed-at 2026-11-29
+```
+
+Las pruebas ficticias del cotejo y de la extracción se ejecutan con `npm run test:academic-import`; `tests/integration/argos-import.test.ts` verifica conservación de notas, reversión ante fallo y reintento sobre PostgreSQL descartable. La operación no lee ni exporta datos personales del respaldo.
+
+En la primera aplicación del cotejo se esperan `studentsUpdated: 56`, `attemptsPreserved: 612`, `matched: 42`, `different: 6` y `unmatched: 4`. Al repetir, los dos primeros valores deben ser cero porque las matrículas ya apuntan a la revisión. Las diez asignaturas pendientes se detallan en [el documento de consulta curricular](../Docs/NUTRICION-PRERREQUISITOS-PENDIENTES.md).
+
+### Comprobar el resultado y abrir Cenit
+
+Con una conexión de lectura al piloto, esta consulta permite comprobar los conteos sin imprimir datos personales:
+
+```sql
+SELECT
+  (SELECT count(*) FROM cenit.academic_students) AS estudiantes,
+  (SELECT count(*) FROM cenit.academic_attempts) AS intentos,
+  (SELECT count(*) FROM cenit.academic_import_records) AS registros_fuente,
+  (SELECT count(*) FROM cenit.accounts WHERE role = 'estudiante' AND active
+    AND google_access_enabled AND password_hash IS NULL) AS cuentas_google_activas,
+  (SELECT count(*) FROM cenit.google_authorizations g
+    JOIN cenit.academic_students s ON s.account_id = g.account_id) AS correos_autorizados,
+  (SELECT count(*) FROM cenit.academic_enrollments e
+    JOIN cenit.academic_versions v ON v.id = e.version_id
+    WHERE v.plan_id = 'nutricion-dietetica' AND v.version = 'argos-202610-r2') AS matriculas_revisadas;
+```
+
+En el piloto separado se esperan, en ese orden: **56, 612, 1209, 56, 56, 56**. No publicar resultados con nombres, RUT, correos, notas ni capturas privadas. Para abrir el piloto preparado:
+
+```powershell
+npm run build
+npm run start:academic-pilot
+```
+
+Acceso en `http://127.0.0.1:5173`, usando la cuenta operadora local preparada explícitamente para el piloto. En esta instalación conserva las credenciales administrativas privadas de `.local/secrets/auth-demo.json`; sólo en el piloto tiene rol de administrador del sistema. Para consultar académico se preparó por separado la cuenta docente local del mismo archivo; el administrador no tiene acceso académico. Las 56 cuentas estudiantiles usan su correo institucional autorizado con Google. El ingreso real requiere el origen exacto en el cliente OAuth y las autorizaciones correspondientes en Google Cloud; la prueba local del API no acredita ese recorrido.
+
+El iniciador no migra, importa ni siembra; mantiene el acceso en loopback, usa exclusivamente la conexión piloto y deja OCR/Sheets desconectados. Reutiliza sólo la configuración pública `AUTH_GOOGLE_ENABLED` y `AUTH_GOOGLE_CLIENT_ID` de `.env`. No compartir capturas de estudiantes reales como evidencia de QA; las pruebas usan datos ficticios.
+
+### Límite de esta guía: Azure
+
+Este procedimiento acredita la reproducción del **piloto local separado**. El importador y el cotejador rechazan destinos ajenos a la base piloto y conexiones que no sean locales. La imagen de operación de Azure no incluye este procedimiento completo ni acredita por sí sola sus requisitos de Python/respaldo. No retirar esas comprobaciones ni apuntar la aplicación desplegada a estos datos como parte de un PR habitual. Para cargar en staging/producción hace falta preparar y autorizar una operación específica para el destino, con respaldo previo y verificación posterior; esa operación todavía no está implementada. Consultar [la guía Azure](azure/README.md).
 
 ## Trabajar en desarrollo
 

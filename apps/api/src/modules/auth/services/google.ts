@@ -74,6 +74,7 @@ export class GoogleService {
     const challenge = await this.repository.consumeChallenge(googleHash(challengeToken), purpose, this.clock());
     if (!challenge || challenge.sessionHash !== sessionHash(sessionToken)) throw invalidGoogle();
     const identity = await this.verify!(credential, challenge.nonceHash);
+    if (!this.auth.googleEmailAllowed(identity.email)) throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
     if (purpose === 'login') return this.auth.loginGoogle(identity, sessionToken);
     const local = await this.auth.localSession(sessionToken);
     if (!local || local.data.account.id !== challenge.accountId) throw new ApiError(401, 'LOCAL_SESSION_REQUIRED', 'Inicia sesión con tu contraseña para vincular Google.');

@@ -15,7 +15,7 @@ export async function purchaseRoutes(app: FastifyInstance, options: { service: P
   const access = async (request: FastifyRequest) => {
     const principal = await options.authenticate(request);
     if (!principal) throw new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Debes iniciar sesión.');
-    if (principal.role !== 'administrativo') throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a este recurso.');
+    if (!['administrativo', 'administrador'].includes(principal.role)) throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a este recurso.');
     actors.set(request, principal.accountId);
   };
   const write = async (request: FastifyRequest) => {

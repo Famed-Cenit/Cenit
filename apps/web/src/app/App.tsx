@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, matchPath, useLocation } from 'react-router';
 import { useAuth } from '../features/auth/model/session.js';
 import { Login } from '../features/auth/pages/Login.js';
+import { Users } from '../features/auth/pages/Users.js';
 import { Profile, AcademicProfile } from '../features/auth/pages/Profile.js';
 import { PurchaseReview } from '../features/purchases/pages/PurchaseReview.js';
 import { PurchaseCapture } from '../features/purchases/pages/PurchaseCapture.js';
@@ -50,6 +51,7 @@ function AdministrativeArea() {
   return <AdministrativeLayout account={session.account} expiresAt={session.expiresAt} logout={logout}>
     <Routes>
       <Route path="/administracion" element={<Home />} />
+      <Route path="/administracion/usuarios" element={auth.session!.account.role === 'administrador' ? <Users /> : <Navigate to="/administracion" replace />} />
       <Route path="/administracion/perfil" element={<Profile key={session.account.id} />} />
       <Route path="/administracion/compras" element={<Purchases key={session.account.id} />} />
       <Route path="/administracion/compras/nueva" element={<PurchaseCreate key={session.account.id} />} />
@@ -83,7 +85,7 @@ export function App() {
   const { pathname } = useLocation();
   const checking = auth.status === 'checking';
   if (checking && /^\/(administracion|academico)(\/|$)/.test(pathname)) return <WorkspaceSessionLoading />;
-  if (auth.status === 'authenticated' && auth.session && auth.session.account.role !== 'administrativo') {
+  if (auth.status === 'authenticated' && auth.session && !['administrativo', 'administrador'].includes(auth.session.account.role)) {
     return <Routes><Route path="/academico" element={<Academic key={auth.session.account.id} />} /><Route path="/academico/perfil" element={<AcademicProfile key={auth.session.account.id} />} /><Route path="*" element={<Navigate to="/academico" replace />} /></Routes>;
   }
   let content;
@@ -100,7 +102,7 @@ export function App() {
     <Login checking={checking} />
     {!checking && !matchPath('/login', pathname) && <Navigate to="/login" replace />}
   </>;
-  if (auth.status === 'authenticated' && auth.session?.account.role === 'administrativo') return <PurchaseTransferProvider key={auth.session.account.id}>
+  if (auth.status === 'authenticated' && auth.session && ['administrativo', 'administrador'].includes(auth.session.account.role)) return <PurchaseTransferProvider key={auth.session.account.id}>
     <PurchaseGuardProvider><AdministrativeArea /></PurchaseGuardProvider>
   </PurchaseTransferProvider>;
   return <AccessLayout>{content}</AccessLayout>;

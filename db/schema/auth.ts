@@ -1,16 +1,19 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { cenit } from './academic.js';
 
 export const accounts = cenit.table('accounts', {
   id: uuid('id').primaryKey(), email: text('email').notNull().unique(), name: text('name').notNull(),
-  role: text('role').notNull(), active: boolean('active').notNull().default(true), passwordHash: text('password_hash').notNull(),
+  role: text('role').notNull(), active: boolean('active').notNull().default(true), passwordHash: text('password_hash'),
+  googleAccessEnabled: boolean('google_access_enabled').notNull().default(true),
+  userVersion: integer('user_version').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [
   check('account_email', sql`length(${t.email}) BETWEEN 3 AND 254 AND ${t.email} = lower(btrim(${t.email})) AND ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'`),
   check('account_name', sql`length(${t.name}) BETWEEN 1 AND 200 AND length(btrim(${t.name})) > 0`),
-  check('account_role', sql`${t.role} IN ('docente','estudiante','administrativo')`),
+  check('account_role', sql`${t.role} IN ('docente','estudiante','administrativo','administrador')`),
+  check('account_user_version', sql`${t.userVersion} > 0`),
   check('account_password_hash', sql`${t.passwordHash} ~ '^scrypt-v1\\$131072\\$8\\$1\\$[0-9a-f]{32}\\$[0-9a-f]{128}$'`),
   check('account_dates', sql`${t.updatedAt} >= ${t.createdAt}`),
 ]);

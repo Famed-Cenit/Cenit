@@ -12,7 +12,7 @@ export async function personnelRoutes(app: FastifyInstance, options: { authentic
   const access = async (request: FastifyRequest) => {
     const principal = await options.authenticate(request);
     if (!principal) throw new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Debes iniciar sesión.');
-    if (principal.role !== 'administrativo') throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a este recurso.');
+    if (!['administrativo', 'administrador'].includes(principal.role)) throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a este recurso.');
     if (!request.headers.origin || !options.allowedOrigins.includes(request.headers.origin)) throw new ApiError(403, 'FORBIDDEN', 'Origen no autorizado.');
   };
   const errors = Object.fromEntries([400, 401, 403, 413, 500, 503].map(status => [status, ErrorResponseSchema]));
