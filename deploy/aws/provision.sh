@@ -6,14 +6,23 @@ cd "$(dirname "$0")/../.."
 cfg() { python3 -c "import json;print(json.load(open('deploy/aws/config.json'))['$1'])"; }
 region=$(cfg region); name=$(cfg instanceName); type=$(cfg instanceType); disk=$(cfg diskGb)
 account=$(aws sts get-caller-identity --query Account --output text)
-param="arn:aws:ssm:$region:$account:parameter/cenit/aws/ghcr-pull-token"
+param="arn:aws:ssm:$region:$account:parameter$(cfg ghcrTokenParameter)"
 a() { aws --region "$region" "$@"; }
 
-# 1. Instance profile: Systems Manager core plus read access to the GHCR token parameter only.
+# 1. Instance profile: Systems Manager core plus read access to the per-environment GHCR tokens.
 aws iam get-role --role-name cenit-ec2-node >/dev/null 2>&1 || aws iam create-role --role-name cenit-ec2-node \
   --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}' >/dev/null
 aws iam attach-role-policy --role-name cenit-ec2-node --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
-aws iam put-role-policy --role-name cenit-ec2-node --policy-name ghcr-token-read --policy-document "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameter\",\"Resource\":\"$param\"},{\"Effect\":\"Allow\",\"Action\":\"kms:Decrypt\",\"Resource\":\"*\",\"Condition\":{\"StringEquals\":{\"kms:ViaService\":\"ssm.$region.amazonaws.com\"}}}]}"
+role_policy=$(python3 - "$region" "$param" <<'PY'
+import json,sys
+region,param=sys.argv[1:]
+print(json.dumps({'Version':'2012-10-17','Statement':[
+ {'Effect':'Allow','Action':'ssm:GetParameter','Resource':[param+'/staging',param+'/production']},
+ {'Effect':'Allow','Action':'kms:Decrypt','Resource':'*','Condition':{'StringEquals':{'kms:ViaService':'ssm.'+region+'.amazonaws.com'}}}
+]}))
+PY
+)
+aws iam put-role-policy --role-name cenit-ec2-node --policy-name ghcr-token-read --policy-document "$role_policy"
 aws iam get-instance-profile --instance-profile-name cenit-ec2-node >/dev/null 2>&1 || {
   aws iam create-instance-profile --instance-profile-name cenit-ec2-node >/dev/null
   aws iam add-role-to-instance-profile --instance-profile-name cenit-ec2-node --role-name cenit-ec2-node; sleep 15; }

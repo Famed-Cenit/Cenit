@@ -91,12 +91,12 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   tags: tags
 }
 @batchSize(1)
-resource federation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = [for branch in ['main', 'develop']: {
+resource federation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = [for environment in ['azure-production', 'azure-staging']: {
   parent: identity
-  name: branch
+  name: environment
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:Menderin@167567835/Cenit@1340887682:ref:refs/heads/${branch}'
+    subject: 'repo:Menderin@167567835/Cenit@1340887682:environment:${environment}'
     audiences: ['api://AzureADTokenExchange']
   }
 }]

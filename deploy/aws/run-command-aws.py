@@ -35,24 +35,33 @@ def deployment(environment, config=None):
     commit = environment['GITHUB_SHA']
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Invalid commit.')
+    name = 'production' if branch == 'main' else 'staging'
     values = {'COMMIT': commit, 'RUN_NUMBER': str(int(environment['GITHUB_RUN_NUMBER'])),
               'ACTOR': environment['GITHUB_ACTOR'], 'AWS_REGION': config['region'],
-              'GHCR_PARAMETER': config['ghcrTokenParameter']}
+              'GHCR_PARAMETER': config['ghcrTokenParameter'] + '/' + name}
     if int(values['RUN_NUMBER']) < 1:
         raise ValueError('Invalid run number.')
-    for name, repository in [('APP_IMAGE', 'cenit'), ('OCR_IMAGE', 'cenit-ocr')]:
-        image = environment['CENIT_'+name]
+    for image_name, repository in [('APP_IMAGE', 'cenit'), ('OCR_IMAGE', 'cenit-ocr')]:
+        image = environment['CENIT_'+image_name]
         if not re.fullmatch(r'ghcr\.io/menderin/'+repository+r'@sha256:[0-9a-f]{64}', image):
             raise ValueError('Images must be from Cenit and pinned by digest.')
-        values[name] = image
-    name = 'production' if branch == 'main' else 'staging'
+        values[image_name] = image
     selected = config['environments'][name]
+    recipient = environment.get('CENIT_BACKUP_AGE_RECIPIENT', '')
+    if not re.fullmatch(r'age1[0-9a-z]+', recipient):
+        raise ValueError('A valid age recipient must be configured in the protected GitHub environment.')
+    bucket = environment.get('CENIT_BACKUP_BUCKET', '')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]', bucket):
+        raise ValueError('Configure the private backup bucket in the protected GitHub environment.')
     values.update(ENV=name, ORIGIN=','.join('https://'+host for host in selected['hosts']),
-                  HTTP_PORT=str(selected['httpPort']))
+                  HTTP_PORT=str(selected['httpPort']),
+                  BACKUP_BUCKET=bucket,
+                  BACKUP_AGE_RECIPIENT=recipient)
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode='w:gz') as bundle:
         for source, destination in [('deploy/azure/compose.yaml', 'compose.yaml'),
                                     ('deploy/aws/deploy.sh', 'deploy.sh'),
+                                    ('deploy/aws/backup.sh', 'backup.sh'),
                                     ('deploy/local/init-db.sh', 'init-db.sh'),
                                     ('deploy/scripts/setup-local.py', 'setup-local.py')]:
             bundle.add(ROOT/source, arcname=destination)
@@ -76,16 +85,19 @@ def main():
     config = json.loads((ROOT/'deploy/aws/config.json').read_text())
     region = config['region']
     script = deployment(os.environ, config)
+    instance = os.environ.get('CENIT_AWS_INSTANCE_ID', '')
+    if not re.fullmatch(r'i-[0-9a-f]{17}', instance):
+        raise ValueError('Configure the exact EC2 instance in the protected GitHub environment.')
+    name = 'production' if os.environ['GITHUB_REF_NAME'] == 'main' else 'staging'
     # The short-lived workflow token goes to Parameter Store; the node reads it, the command text never carries it.
-    aws('ssm', 'put-parameter', '--name', config['ghcrTokenParameter'], '--type', 'SecureString',
+    aws('ssm', 'put-parameter', '--name', config['ghcrTokenParameter']+'/'+name, '--type', 'SecureString',
         '--overwrite', '--value', os.environ['GH_TOKEN'], '--output', 'text', region=region)
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'parameters.json'
         path.write_text(json.dumps({'commands': [script]}))
         path.chmod(0o600)
-        tag = config['nodeTag']
-        command = json.loads(aws('ssm', 'send-command', '--document-name', 'AWS-RunShellScript',
-            '--targets', 'Key=tag:%s,Values=%s' % (tag['key'], tag['value']),
+        command = json.loads(aws('ssm', 'send-command', '--document-name', config['ssmDocument'],
+            '--instance-ids', instance,
             '--parameters', 'file://'+str(path), '--timeout-seconds', '1200',
             '--comment', 'Cenit %s run %s' % (os.environ['GITHUB_REF_NAME'], os.environ['GITHUB_RUN_ID']),
             '--output', 'json', region=region))['Command']
@@ -97,7 +109,7 @@ def main():
                                      '--output', 'json', region=region))['CommandInvocations']
         states = [item['Status'] for item in invocations]
         if invocations and all(state in ('Success', 'Failed', 'TimedOut', 'Cancelled', 'Cancelling') for state in states):
-            if len(invocations) != 1 or states != ['Success']:
+            if len(invocations) != 1 or states != ['Success'] or invocations[0]['InstanceId'] != instance:
                 raise RuntimeError('AWS deployment failed; inspect the private Run Command output in Systems Manager.')
             print('AWS verified successful script execution.')
             return

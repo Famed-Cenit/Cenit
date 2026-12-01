@@ -1,7 +1,12 @@
 """The AWS boundary rejects PRs, foreign images and untrusted branches; names come from one configuration."""
 import importlib.util
+import hashlib
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +24,8 @@ class AwsDeliveryTests(unittest.TestCase):
             'GITHUB_RUN_NUMBER': '12', 'GITHUB_ACTOR': 'example',
             'CENIT_APP_IMAGE': 'ghcr.io/menderin/cenit@sha256:'+'b'*64,
             'CENIT_OCR_IMAGE': 'ghcr.io/menderin/cenit-ocr@sha256:'+'c'*64,
+            'CENIT_BACKUP_BUCKET': 'cenit-test-ciphertext',
+            'CENIT_BACKUP_AGE_RECIPIENT': 'age1example',
         }
 
     def test_branch_maps_to_exact_origin_and_environment(self):
@@ -30,13 +37,16 @@ class AwsDeliveryTests(unittest.TestCase):
         self.assertIn('CENIT_ENV=staging', staging)
         self.assertIn('CENIT_ORIGIN=https://develop.cenit.gaelo.tech', staging)
         self.assertIn('CENIT_HTTP_PORT=8082', staging)
+        self.assertIn('CENIT_GHCR_PARAMETER=/cenit/aws/ghcr-pull-token/production', production)
+        self.assertIn('CENIT_GHCR_PARAMETER=/cenit/aws/ghcr-pull-token/staging', staging)
         self.assertNotIn('GH_TOKEN', production)
 
     def test_untrusted_identity_or_mutable_image_is_rejected(self):
         for key, value in [('GITHUB_EVENT_NAME', 'pull_request'), ('GITHUB_REF_NAME', 'feat/aws-deploy'),
                            ('GITHUB_REPOSITORY', 'other/Cenit'), ('GITHUB_SHA', 'bad'),
                            ('GITHUB_RUN_NUMBER', '0'), ('CENIT_APP_IMAGE', 'ghcr.io/menderin/cenit:latest'),
-                           ('CENIT_OCR_IMAGE', 'ghcr.io/other/ocr@sha256:'+'c'*64)]:
+                           ('CENIT_OCR_IMAGE', 'ghcr.io/other/ocr@sha256:'+'c'*64),
+                           ('CENIT_BACKUP_BUCKET', ''), ('CENIT_BACKUP_AGE_RECIPIENT', 'invalid')]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 delivery.deployment({**self.environment, key: value})
 
@@ -61,6 +71,8 @@ class AwsDeliveryTests(unittest.TestCase):
         aws = workflow.split('\n  deploy-aws:\n', 1)[1]
         self.assertIn("vars.CENIT_DEPLOY_TARGET != 'aws'", azure)
         self.assertIn("vars.CENIT_DEPLOY_TARGET == 'aws'", aws)
+        self.assertIn("'azure-production' || 'azure-staging'", azure)
+        self.assertIn("'aws-production' || 'aws-staging'", aws)
         self.assertNotIn('id-token: write', aws)
         self.assertIn('aws-actions/configure-aws-credentials@', aws)
         self.assertIn('secrets.CENIT_AWS_SECRET_ACCESS_KEY', aws)
@@ -71,6 +83,61 @@ class AwsDeliveryTests(unittest.TestCase):
         self.assertIn('aws ssm get-parameter', deploy)
         self.assertIn('--with-decryption', deploy)
         self.assertNotIn('registry_token=$CENIT', deploy)
+
+    @unittest.skipUnless(shutil.which('age') and shutil.which('age-keygen'), 'age is not installed')
+    def test_backup_encrypts_readback_and_stops_on_corruption(self):
+        with tempfile.TemporaryDirectory(prefix='cenit-backup-test-') as directory:
+            root = Path(directory)
+            (root/'backups').mkdir()
+            (root/'bin').mkdir()
+            identity = root/'identity'
+            subprocess.run(['age-keygen', '-o', str(identity)], check=True, capture_output=True)
+            recipient = subprocess.check_output(['age-keygen', '-y', str(identity)], text=True).strip()
+            scripts = {
+                'docker': '''#!/bin/bash
+set -eu
+case " $* " in
+  *' pg_dump '*) printf 'fake purchase record';;
+  *' pg_restore '*) [[ $(cat) == 'fake purchase record' ]];;
+  *) exit 1;;
+esac
+''',
+                'aws': '''#!/bin/bash
+set -eu
+args=("$@")
+src=${args[${#args[@]}-2]}
+dst=${args[${#args[@]}-1]}
+case "$dst" in
+  s3://cenit-test-only/cenit/staging/*) cp "$src" stored.age ;;
+  -) if [[ ${SIMULATE_CORRUPTION:-} ]]; then printf 'corrupt'; else cat stored.age; fi ;;
+  *) exit 1 ;;
+esac
+''',
+            }
+            for name, script in scripts.items():
+                executable = root/'bin'/name
+                executable.write_text(script)
+                executable.chmod(0o700)
+            env = {**os.environ, 'PATH': str(root/'bin')+os.pathsep+os.environ['PATH'],
+                   'CENIT_BACKUP_BUCKET': 'cenit-test-only', 'CENIT_ENV': 'staging',
+                   'CENIT_BACKUP_AGE_RECIPIENT': recipient, 'CENIT_AWS_REGION': 'us-east-2',
+                   'CENIT_RUN_NUMBER': '1'}
+            command = ['bash', str(ROOT/'deploy/aws/backup.sh')]
+            result = subprocess.run(command, cwd=root, env=env, check=True, capture_output=True, text=True)
+            uri, sha256 = result.stdout.split()
+            self.assertTrue(uri.startswith('s3://cenit-test-only/cenit/staging/'))
+            copy = root/'stored.age'
+            self.assertEqual(hashlib.sha256(copy.read_bytes()).hexdigest(), sha256)
+            plaintext = subprocess.check_output(['age', '-d', '-i', str(identity), str(copy)], text=True)
+            self.assertEqual(plaintext, 'fake purchase record')
+            saved = list((root/'backups').iterdir())
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0].read_bytes(), copy.read_bytes())
+            corrupt = subprocess.run(command, cwd=root, env={**env, 'SIMULATE_CORRUPTION': '1'},
+                                     capture_output=True, text=True)
+            self.assertNotEqual(corrupt.returncode, 0)
+            self.assertEqual(corrupt.stdout, '')
+            self.assertEqual(list((root/'backups').iterdir()), saved)
 
 
 if __name__ == '__main__':

@@ -81,6 +81,7 @@ jobs:
     name: Deploy Azure
     needs: publish
     if: vars.CENIT_DEPLOY_TARGET != 'aws'
+    environment: ${{ github.ref_name == 'main' && 'azure-production' || 'azure-staging' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -130,6 +131,7 @@ jobs:
     name: Deploy AWS
     needs: publish
     if: vars.CENIT_DEPLOY_TARGET == 'aws'
+    environment: ${{ github.ref_name == 'main' && 'aws-production' || 'aws-staging' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -141,24 +143,32 @@ jobs:
           persist-credentials: false
       - name: Read public AWS identifiers
         id: aws
+        env:
+          CENIT_AWS_ACCOUNT_ID: ${{ vars.CENIT_AWS_ACCOUNT_ID }}
         run: |
           python3 - <<'PY'
-          import json,os
+          import json,os,re
           config = json.load(open('deploy/aws/config.json'))
+          if not re.fullmatch(r'[0-9]{12}', os.environ['CENIT_AWS_ACCOUNT_ID']):
+              raise SystemExit('Configure the AWS account in the protected GitHub environment.')
           with open(os.environ['GITHUB_OUTPUT'],'a') as output:
               output.write(f"region={config['region']}\n")
           PY
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          # The organization's SCP forbids GitHub OIDC providers; this IAM user can only call SendCommand on the node.
+          # The AWS organization bars OIDC. Each protected environment supplies its own deploy credential.
           aws-access-key-id: ${{ secrets.CENIT_AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.CENIT_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ steps.aws.outputs.region }}
+          allowed-account-ids: ${{ vars.CENIT_AWS_ACCOUNT_ID }}
       - name: Deploy through Systems Manager
         env:
           GH_TOKEN: ${{ github.token }}
           CENIT_APP_IMAGE: ${{ needs.publish.outputs.app }}
           CENIT_OCR_IMAGE: ${{ needs.publish.outputs.ocr }}
+          CENIT_AWS_INSTANCE_ID: ${{ vars.CENIT_AWS_INSTANCE_ID }}
+          CENIT_BACKUP_BUCKET: ${{ vars.CENIT_BACKUP_BUCKET }}
+          CENIT_BACKUP_AGE_RECIPIENT: ${{ vars.CENIT_BACKUP_AGE_RECIPIENT }}
         run: python3 deploy/aws/run-command-aws.py
       - name: Verify public HTTPS
         # Enable CENIT_AWS_PUBLIC_VERIFY only after DNS points at the AWS node.
