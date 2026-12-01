@@ -9,6 +9,7 @@
 *.service text eol=lf
 *.timer text eol=lf
 Containerfile text eol=lf
+apps/api/assets/asset-alta-template.pdf binary
 # Migration checksums must be identical on Windows and Linux.
 db/migrations/*.sql text eol=lf
 # This reviewed source was hashed with CRLF. Preserve its pinned bytes on

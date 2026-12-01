@@ -174,7 +174,7 @@ Los permisos se aplican en el servidor incluso si se consulta el API directament
 
 Las contraseñas se guardan con scrypt y salt; los tokens de sesión son aleatorios y la base conserva sólo su digest. La cookie `cenit_session` es HttpOnly, SameSite=Lax y Secure por defecto. La sesión dura dos horas fijas desde el login y no se renueva al consultar. Logout revoca la sesión. El rol y la activación de la cuenta se comprueban en el servidor.
 
-Rutas de acceso: `POST /api/v1/auth/login`, `GET /api/v1/auth/session` y `POST /api/v1/auth/logout`. Login y logout requieren un Origin exacto autorizado. El login limita diez intentos por minuto/IP. La excepción de cookie sin Secure se admite sólo con configuración explícita de desarrollo, test o demo HTTP; no es la configuración por defecto de una instalación institucional.
+Rutas de acceso: `POST /api/v1/auth/login`, `GET /api/v1/auth/session` y `POST /api/v1/auth/logout`. Login y logout requieren un Origin exacto autorizado. El login limita diez intentos por minuto/IP. Detrás de un proxy, sólo se interpreta `X-Forwarded-For` cuando `CENIT_TRUSTED_PROXY_IP` coincide exactamente con la IP de su conexión inmediata; las direcciones añadidas por el cliente se descartan al recorrer la cadena desde el proxy hacia afuera. Sin ese valor, el API usa la dirección del socket. La excepción de cookie sin Secure se admite sólo con configuración explícita de desarrollo, test o demo HTTP; no es la configuración por defecto de una instalación institucional.
 
 ### Contrato vigente de cierre y expiración — SCRUM-36
 
@@ -251,7 +251,7 @@ Los montos se almacenan exactamente en PostgreSQL y se intercambian como cadenas
 
 La creación usa `operationId` por cuenta: un reintento idéntico devuelve la misma compra; otro contenido con esa operación devuelve 409. Corregir y cambiar la situación de pago exigen la versión vigente; un reintento con el mismo resultado ya aplicado devuelve el registro vigente, mientras que un conflicto distinto devuelve 409 sin sobrescribir cambios ajenos. Corregir conserva ID, procedencia y datos de captura, incrementa la versión y genera una nueva proyección para Sheets. Los registros `contract_example` son de sólo lectura (se pueden pagar y eliminar, no editar). Borrar retira la operación de alta: un envío posterior puede crear otra compra, por lo que eliminar y recrear no es un mecanismo de corrección desde origen.
 
-Las escrituras requieren sesión administrativa y Origin autorizado. El alta y la corrección admiten hasta 512 KiB de JSON, además de los límites de cada campo y de cien líneas. El límite general de otras solicitudes JSON permanece en 128 KiB. El contrato exacto de cada entrada y respuesta está en [los schemas de compras](../packages/contracts/src/purchases/records.ts).
+Las escrituras requieren sesión administrativa y Origin autorizado. El alta y la corrección admiten hasta 512 KiB de JSON, además de los límites de cada campo y de cien líneas. El límite general de otras solicitudes JSON permanece en 128 KiB; Nginx conserva ese límite y aplica 512 KiB sólo al POST de alta y al PUT de edición de compra. El contrato exacto de cada entrada y respuesta está en [los schemas de compras](../packages/contracts/src/purchases/records.ts).
 
 ### Sugerencias desde la captura
 
@@ -581,7 +581,7 @@ Los registros públicos responden con código, mensaje acotado, ID de solicitud 
 
 [Desarrollo y demostración local](../deploy/LOCAL.md) explican configuración, preparación ficticia y arranque. `npm run dev` comprueba/verifica las tres cuentas de demo con los secretos locales antes de iniciar API/Vite; no migra ni carga catálogo o historiales. Esta preparación existente es exclusiva del arranque local. Las demás preparaciones son comandos explícitos y no se ejecutan desde CD.
 
-[Azure](../deploy/azure/README.md) es el destino de entrega: `develop` despliega staging y `main` producción de la demostración, después de CI. El servidor anterior permanece como [referencia de transición](../deploy/README.md); no se retiran sus datos o servicios sin transferencia y recorridos verificados.
+El selector de entrega permite [AWS](../deploy/aws/README.md), destino del último run verificado de `develop`, y [Azure](../deploy/azure/README.md). `develop` entrega staging y `main` producción de la demostración después de CI. El servidor anterior permanece como [referencia de transición](../deploy/README.md) hasta verificar el respaldo, la transferencia y los recorridos.
 
 Readiness comprueba conexión, historial de migraciones, esquema y permisos del runtime; no exige datos sembrados ni finge disponibilidad. Los backups anteriores a una entrega y la recuperación de una imagen no acreditan una restauración completa de datos. La operación no debe borrar volúmenes, hacer prune global o restaurar datos automáticamente como rollback de una aplicación.
 

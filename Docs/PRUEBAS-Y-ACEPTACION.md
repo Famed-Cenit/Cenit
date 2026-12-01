@@ -181,6 +181,15 @@ Para revisar el mockup, comparar las capturas `prerrequisito-<estado>-<ancho>.pn
 
 ## Revisión de documentación y operación
 
+### Recuperación y límites de la aplicación
+
+| Caso | Evidencia requerida |
+| --- | --- |
+| Conexión ociosa perdida — SCRUM-137 | La instancia del API sigue viva, vuelve a listar y conserva la compra confirmada. Ejecutar [la regresión del pool](../tests/integration/runtime.test.ts) en PostgreSQL descartable. |
+| Clientes detrás del proxy | Diez intentos afectan al mismo cliente aunque cambie la cabecera enviada por él. Otro cliente accede correctamente. Ejecutar [el caso de login](../tests/integration/auth.test.ts) y confirmar el proxy observado en el destino. |
+| Alta y edición de 128 a 512 KiB | [Compras](../tests/integration/purchases.test.ts) crea y edita el mismo registro ficticio. [El verificador de imagen](../deploy/scripts/verify-image.py) comprueba el límite de Nginx para ambos verbos y los límites general y de OCR. |
+| Recuperación tras migración y respaldo externo — SCRUM-130/131 | Verificar el fallo de activación sobre el esquema actualizado y, por separado, restaurar el archivo cifrado externo en otro PostgreSQL de QA. Registrar IDs ficticios, hashes, roles, tiempos, acceso, listado y escritura. |
+
 ### Protección del despliegue — SCRUM-128
 
 La [guía Azure](../deploy/azure/README.md#verificar-seguridad-del-entorno) y la [guía AWS](../deploy/aws/README.md#verificación-de-seguridad) describen cómo cotejar HTTPS, cookies, Origin, puertos, cifrado y custodia. Registrar destino, fecha, SHA/digests, casos, resultados y revisión. La comprobación de código usa [autenticación](../apps/api/src/modules/auth/routes/index.ts), [Compose compartido](../deploy/azure/compose.yaml) y los adaptadores de entrega de cada destino.
