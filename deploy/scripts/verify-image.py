@@ -172,11 +172,13 @@ async function request(path, method, bytes) {
  });
 }
 (async()=>{
- // No session: a permitted-size purchase POST reaches authentication (401), not 413.
+ // No session: permitted-size POST/PUT bodies reach authentication (401), not 413.
  if(await request('/api/v1/purchases','POST',200*1024)!==401) process.exit(1);
+ if(await request('/api/v1/purchases/123e4567-e89b-12d3-a456-426614174000','PUT',200*1024)!==401) process.exit(1);
  if(await request('/api/v1/purchases/extractions','POST',2*1024*1024)!==401) process.exit(1);
  for(const [path,method,bytes] of [
   ['/api/v1/purchases','POST',513*1024],
+  ['/api/v1/purchases/123e4567-e89b-12d3-a456-426614174000','PUT',513*1024],
   ['/api/v1/purchases/extractions','POST',6*1024*1024+1],
   ['/api/v1/purchases','GET',200*1024],
   ['/api/v1/auth/login','POST',200*1024]]) {

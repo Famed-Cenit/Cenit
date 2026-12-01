@@ -493,16 +493,25 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     expect(responses.map(response => response.statusCode).sort()).toEqual([200, 404]);
     expect(await repository.get(saved.id)).toBeNull();
   });
-  it('admite JSON grande sólo en alta y aplica límite combinado de 512 KiB', async () => {
+  it('admite JSON entre 128 y 512 KiB al crear y editar la misma compra', async () => {
     const input = body();
     input.lines = Array.from({ length: 100 }, () => ({ ...structuredClone(input.lines[0]!), description: 'x'.repeat(1000), provider: 'y'.repeat(255), costCenter: 'z'.repeat(255) }));
     expect(Buffer.byteLength(JSON.stringify(input))).toBeGreaterThan(128 * 1024);
-    expect((await request('POST', '/api/v1/purchases', input)).statusCode).toBe(201);
+    const created = await request('POST', '/api/v1/purchases', input);
+    expect(created.statusCode).toBe(201);
+    const update = { expectedVersion: 1, record: input.record, oracle: input.oracle, lines: input.lines };
+    expect(Buffer.byteLength(JSON.stringify(update))).toBeGreaterThan(128 * 1024);
+    expect(Buffer.byteLength(JSON.stringify(update))).toBeLessThan(512 * 1024);
+    const edited = await request('PUT', `/api/v1/purchases/${created.json().data.id}`, update);
+    expect(edited.statusCode).toBe(200); expect(edited.json().data.version).toBe(2); expect(edited.json().data.lines).toHaveLength(100);
     input.operationId = randomUUID();
     for (const line of input.lines) for (const key of ['description', 'provider', 'costCenter', 'lineUnit', 'quantity', 'chargeAccount', 'universityCode', 'campusCode', 'unitCode', 'projectCode', 'accountingCode']) Object.assign(line, { [key]: '界'.repeat(key === 'description' ? 1000 : 255) });
     expect(Buffer.byteLength(JSON.stringify(input))).toBeGreaterThan(512 * 1024);
     const response = await request('POST', '/api/v1/purchases', input);
     expect(response.statusCode).toBe(413); expect(response.json().error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(Buffer.byteLength(JSON.stringify(update))).toBeGreaterThan(512 * 1024);
+    const rejectedEdit = await request('PUT', `/api/v1/purchases/${created.json().data.id}`, { ...update, expectedVersion: 2 });
+    expect(rejectedEdit.statusCode).toBe(413); expect(rejectedEdit.json().error.code).toBe('PAYLOAD_TOO_LARGE');
   });
   it('búsqueda literal ignora tildes/mayúsculas y preserva ceros y puntuación', async () => {
     const input = body(); input.record.requestNumber = 'SEARCH-00001'; input.record.description = 'Consulta Clínica 100%_\\ literal';

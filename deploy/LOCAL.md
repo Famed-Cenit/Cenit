@@ -64,6 +64,7 @@ PostgreSQL local se publica sólo en loopback, por defecto `55432`; HTTP compila
 | `CENIT_API_PROXY` | Destino de `/api` en Vite; el supervisor fija `http://127.0.0.1:3000` |
 | `COMPOSE_PROJECT_NAME`, `CENIT_DB_PORT`, `CENIT_HTTP_PORT` | Identidad/puertos de la demo local. Defaults de `.env.example`: `cenit-local`, `55432`, `8081` |
 | `CENIT_NGINX_CONFIG` | `./deploy/nginx/bootstrap.conf` para preparación, `./deploy/nginx/cenit.conf` tras readiness de la aplicación |
+| `CENIT_TRUSTED_PROXY_IP` | IP exacta del proxy inmediato que Cenit puede confiar para derivar la IP del cliente; no aceptar una dirección enviada por el cliente |
 | `CENIT_DEMO_*_PASSWORD` | Las tres claves ficticias se completan sólo en `.env` privado o en la terminal de preparación. No son variables de arranque del runtime compilado ni de CD |
 
 No regenerar una clave de procedencia o contraseña para resolver indisponibilidad. Cambiar la clave invalida recibos anteriores; cambiar un archivo de contraseña no rota la credencial de PostgreSQL.
@@ -218,6 +219,19 @@ El migrador debe terminar con código 0 y el API estar listo antes de activar el
 
 ```sh
 docker compose -f compose.yaml -f compose.ocr.yaml --profile application --profile ocr up -d --force-recreate proxy
+proxy_id=$(docker compose -f compose.yaml -f compose.ocr.yaml --profile application --profile ocr ps -q proxy)
+proxy_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$proxy_id")
+python3 - "$proxy_ip" <<'PY'
+import ipaddress,sys
+from pathlib import Path
+address = ipaddress.ip_address(sys.argv[1])
+path = Path('.env')
+lines = [line for line in path.read_text().splitlines() if not line.startswith('CENIT_TRUSTED_PROXY_IP=')]
+lines.append('CENIT_TRUSTED_PROXY_IP='+str(address))
+path.write_text('\n'.join(lines)+'\n')
+PY
+docker compose -f compose.yaml -f compose.ocr.yaml --profile application --profile ocr up -d --force-recreate app
+docker compose -f compose.yaml -f compose.ocr.yaml --profile application --profile ocr restart proxy
 curl -fsS http://127.0.0.1:8081/health/ready
 curl -fsSI http://127.0.0.1:8081/login
 ```
@@ -225,6 +239,8 @@ curl -fsSI http://127.0.0.1:8081/login
 Esperar `{"status":"ready"}` y HTTP 200 para login. Abrir [http://127.0.0.1:8081/login](http://127.0.0.1:8081/login). La aplicación compilada no necesita Vite abierto y no publica `3000` en el host. El OCR auxiliar usa `8090` sólo en loopback. PowerShell puede comprobar readiness con `Invoke-RestMethod`.
 
 En los siguientes arranques se pueden reutilizar las imágenes, quitando `--build`. Reconstruirlas cuando cambie el código. El overlay `compose.ocr.yaml` conecta `app` con `http://ocr:8090` y monta la clave; sin él, la extracción no está configurada y devuelve 503.
+
+Si se recrea el proxy y cambia su IP, repetir su identificación y la recreación del API antes de comprobar el límite de login.
 
 Para una captura ficticia, seguir la [preparación de muestras](../experiments/purchases/README.md#capturas-con-formato-de-referencia). En «Registro de compras → Registrar capturas» elegir o arrastrar una o varias imágenes. Cenit las lee de a una y arma la fila de cada compra; comparar recuadros y campos, corregir y usar «Guardar y seguir» (o Enter). Sólo ese botón guarda la compra.
 
