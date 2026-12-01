@@ -1,5 +1,5 @@
-# Node 24 LTS; immutable multi-platform digest verified on 2026-10-10.
-FROM docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS dependencies
+# Node 24 LTS security release; immutable multi-platform digest verified on 2026-12-01.
+FROM docker.io/library/node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
@@ -19,7 +19,7 @@ RUN npm run build \
 FROM dependencies AS production-dependencies
 RUN npm prune --omit=dev --ignore-scripts
 
-FROM docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS runtime
+FROM docker.io/library/node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runtime
 ARG VCS_REF
 LABEL org.opencontainers.image.source="https://github.com/Menderin/Cenit" \
       org.opencontainers.image.revision=$VCS_REF
