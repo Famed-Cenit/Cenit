@@ -19,6 +19,9 @@ const canonical = (input: PurchasePayload) => JSON.stringify({
   lines: input.lines.map(line => lineKeys.map(key => line[key as keyof typeof line])),
 });
 const headerValues = (input: PurchasePayload) => [...recordKeys.map(key => input.record[key as keyof typeof input.record]), ...oracleKeys.map(key => input.oracle[key as keyof typeof input.oracle])];
+const operationHash = (accountId: string, operationId: string) => createHash('sha256')
+  .update(`${accountId.toLowerCase()}:${operationId.toLowerCase()}`).digest('hex');
+const deletedOperation = () => new ApiError(409, 'OPERATION_DELETED', 'Esta operación ya se usó en una compra que fue eliminada.');
 type Db = Pick<PoolClient, 'query'>;
 const [PENDING, PAID] = PAYMENT_SITUATIONS;
 
@@ -162,9 +165,12 @@ export class PurchaseRepository {
   }
   async delete(id: string, expectedVersion: number) {
     return this.transaction(async db => {
-      const result = await db.query('SELECT version FROM cenit.purchase_requests WHERE id=$1 FOR UPDATE', [id]);
-      if (!result.rows[0]) throw new ApiError(404, 'NOT_FOUND', 'Solicitud inexistente.');
-      if (result.rows[0].version !== expectedVersion) throw new ApiError(409, 'VERSION_CONFLICT', 'El registro cambió. Actualiza los datos antes de eliminarlo.');
+      const { rows: [row] } = await db.query<{ version: number; created_by: string; operation_id: string }>(
+        'SELECT version,created_by,operation_id FROM cenit.purchase_requests WHERE id=$1 FOR UPDATE', [id]);
+      if (!row) throw new ApiError(404, 'NOT_FOUND', 'Solicitud inexistente.');
+      if (row.version !== expectedVersion) throw new ApiError(409, 'VERSION_CONFLICT', 'El registro cambió. Actualiza los datos antes de eliminarlo.');
+      await db.query('INSERT INTO cenit.deleted_purchase_operations(operation_hash) VALUES($1) ON CONFLICT DO NOTHING',
+        [operationHash(row.created_by, row.operation_id)]);
       await db.query('DELETE FROM cenit.purchase_request_lines WHERE request_id=$1', [id]);
       await db.query('DELETE FROM cenit.purchase_requests WHERE id=$1', [id]);
       await enqueuePurchaseSheets(db, id);
@@ -207,11 +213,26 @@ export class PurchaseRepository {
     });
   }
   async create(input: CreatePurchase, accountId: string, authorizeNew: () => void = () => {}): Promise<{ record: PurchaseRecord; created: boolean }> {
+    return this.saveNew(input, accountId, authorizeNew);
+  }
+  async replaceDemoFixture(input: CreatePurchase, accountId: string, previous: { id: string; version: number }) {
+    if (!['demo', 'test'].includes(process.env.APP_ENV ?? '')) throw new Error('Preparación exclusiva de demo/pruebas.');
+    return this.saveNew(input, accountId, () => {}, async db => {
+      const locked = await db.query(`SELECT id FROM cenit.purchase_requests
+        WHERE id=$1 AND version=$2 AND created_by=$3 AND operation_id=$4 FOR UPDATE`, [previous.id, previous.version, accountId, input.operationId]);
+      if (!locked.rowCount) throw new ApiError(409, 'VERSION_CONFLICT', 'La compra ficticia cambió durante la preparación.');
+      await db.query('DELETE FROM cenit.purchase_request_lines WHERE request_id=$1', [previous.id]);
+      await db.query('DELETE FROM cenit.purchase_requests WHERE id=$1', [previous.id]);
+      await enqueuePurchaseSheets(db, previous.id);
+    });
+  }
+  private async saveNew(input: CreatePurchase, accountId: string, authorizeNew: () => void, prepareReplacement?: (db: Db) => Promise<void>): Promise<{ record: PurchaseRecord; created: boolean }> {
     const content = canonical(input);
     const hash = createHash('sha256').update(input.origin?.type === 'contract_example'
       ? JSON.stringify({ content, source: 'contract_example', exampleId: input.origin.exampleId }) : input.origin?.type === 'image_capture'
         ? JSON.stringify({ content, source: 'image_capture', extractionId: input.origin.extractionId, processorVersion: input.origin.processorVersion, processedAt: input.origin.processedAt }) : content).digest('hex');
     return this.transaction(async db => {
+      if (prepareReplacement) await prepareReplacement(db);
       // Los reintentos simultáneos esperan la restricción única de la operación y luego leen su resultado confirmado.
       const capture = input.origin?.type === 'image_capture' ? input.origin : null;
       const keys = [...headerKeys, 'source', 'exampleId', 'extractionId', 'processorVersion', 'processedAt'];
@@ -220,10 +241,15 @@ export class PurchaseRepository {
       const inserted = await db.query(`INSERT INTO cenit.purchase_requests(id,operation_id,payload_hash,created_by,${keys.map(column).join(',')})
         VALUES(${[id, input.operationId, hash, accountId, ...values].map((_, i) => `$${i + 1}`).join(',')}) ON CONFLICT(created_by,operation_id) DO NOTHING RETURNING id`, [id, input.operationId, hash, accountId, ...values]);
       if (!inserted.rowCount) {
-        const existing = await db.query('SELECT id,payload_hash FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=$2', [accountId, input.operationId]);
-        if (existing.rows[0]?.payload_hash !== hash) throw new ApiError(409, 'OPERATION_CONFLICT', 'Esta operación ya se utilizó con otros datos.');
-        return { record: (await this.detail(db, existing.rows[0].id))!, created: false };
+        const { rows: [existing] } = await db.query<{ id: string; payload_hash: string }>(
+          'SELECT id,payload_hash FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=$2 FOR SHARE', [accountId, input.operationId]);
+        if (!existing) throw deletedOperation();
+        if (existing.payload_hash !== hash) throw new ApiError(409, 'OPERATION_CONFLICT', 'Esta operación ya se utilizó con otros datos.');
+        return { record: (await this.detail(db, existing.id))!, created: false };
       }
+      // Una inserción que esperó a una baja ve su huella en la consulta siguiente.
+      const deleted = await db.query('SELECT 1 FROM cenit.deleted_purchase_operations WHERE operation_hash=$1', [operationHash(accountId, input.operationId)]);
+      if (deleted.rowCount) throw deletedOperation();
       authorizeNew();
       await this.insertLines(db, id, input.lines);
       await enqueuePurchaseSheets(db, id);
