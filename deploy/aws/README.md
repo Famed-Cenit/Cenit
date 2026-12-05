@@ -61,6 +61,24 @@ Para ensayar la restauración, recuperar una copia cifrada de QA desde otro equi
 
 Para recuperar una aplicación después de `0014`, conservar PostgreSQL y comprobar qué migraciones se confirmaron. Seguir la recuperación por imagen compatible fijada por digest en la guía compartida. Las escrituras posteriores al respaldo permanecen en la base cuando se recupera la aplicación. Si una incidencia también impide usar esa base, determinar y conciliar esas escrituras antes de autorizar una restauración real. Este volcado anterior al corte no acredita recuperación a un punto posterior. [Recuperación de aplicación y migraciones](../azure/README.md#recuperación-de-aplicación-y-migraciones).
 
+## Transferir compras ficticias a staging
+
+[`transfer-staging-purchases.mjs`](transfer-staging-purchases.mjs) mueve sólo cabeceras y líneas de Compras. Desde la raíz del repositorio, preparar un directorio privado fuera de Git y usar el archivo de conexión `DATABASE_URL_FILE` de cada entorno. Ejecutar `node deploy/aws/transfer-staging-purchases.mjs export ARCHIVO` contra el origen local verificado. El archivo nuevo queda con modo 0600. Cifrarlo antes de llevarlo a otro host y descifrarlo en un directorio privado temporal del destino.
+
+Después de migrar el destino al esquema vigente y verificar un respaldo restaurable, usar el proyecto Compose `cenit-staging` desde `/opt/cenit/staging`. Ejecutar la herramienta en un contenedor temporal del servicio `app`, con su conexión habitual a PostgreSQL y el script revisado y el archivo montados como sólo lectura. El UID del servicio debe poder leer el archivo privado. Para la vista previa, sustituir las rutas y el UUID de la cuenta administrativa activa que figurará como responsable de las altas nuevas:
+
+```bash
+docker compose --project-name cenit-staging --env-file .env -f compose.yaml \
+  run --rm --no-deps -T \
+  -v /ruta/revisada/transfer-staging-purchases.mjs:/app/deploy/transfer-staging-purchases.mjs:ro \
+  -v /ruta/privada/compras.json:/run/cenit-transfer.json:ro \
+  app node /app/deploy/transfer-staging-purchases.mjs preview /run/cenit-transfer.json UUID_CUENTA
+```
+
+Confirmar los totales y los cambios de cabecera de la vista previa. Ejecutar el mismo comando en el mismo destino con `apply /run/cenit-transfer.json UUID_CUENTA HUELLA` en lugar de `preview /run/cenit-transfer.json UUID_CUENTA`.
+
+La aplicación vuelve a comprobar la huella con las tablas bloqueadas durante el cambio. Detiene la carga si encuentra compras exclusivas del destino, diferencias en líneas compartidas o una operación ya eliminada para la cuenta importadora. Actualiza la versión de las cabeceras que cambian y conserva la autoría, las líneas y los identificadores de las compras existentes. Las cuentas, las sesiones y la configuración quedan fuera de la transferencia. Comprobar los totales al terminar y eliminar el archivo temporal de la operación. Producción arranca con el esquema migrado y la tabla de Compras vacía mediante su preparación explícita. El workflow de entrega conserva los datos existentes.
+
 ## Verificación en el nodo
 
 Con ambos entornos activos, medir memoria (`free -m`, `docker stats --no-stream`) y repetir la medición del OCR con la imagen vigente antes de dar la capacidad por buena. El nodo crea 2 GB de swap como margen.
