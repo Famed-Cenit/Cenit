@@ -116,7 +116,7 @@ test('el pool principal sobrevive una conexión ociosa perdida y conserva la com
     const recovered = await frontend.inject({ url: '/api/v1/purchases', headers: { cookie } });
     expect(recovered.statusCode).toBe(200);
     expect(recovered.json().data.some((record: { id: string }) => record.id === id)).toBe(true);
-    expect((await admin.query('SELECT id FROM cenit.purchase_requests WHERE id=$1', [id])).rowCount).toBe(1);
+    expect((await provisioner.query('SELECT id FROM cenit.purchase_requests WHERE id=$1', [id])).rowCount).toBe(1);
   } finally { log.mockRestore(); }
 });
 test('SPA sirve HTML en rutas directas y HEAD; assets reales conservan MIME', async () => {
