@@ -139,6 +139,13 @@ esac
             self.assertNotEqual(corrupt.returncode, 0)
             self.assertEqual(corrupt.stdout, '')
             self.assertEqual(list((root/'backups').iterdir()), saved)
+            scheduled = subprocess.run([*command, '--scheduled', 'staging'], cwd=root,
+                                       env={**env, 'CENIT_ENV': 'production', 'CENIT_RUN_NUMBER': ''},
+                                       check=True, capture_output=True, text=True)
+            uri, sha256 = scheduled.stdout.split()
+            self.assertTrue(uri.startswith('s3://cenit-test-only/cenit/staging/daily-'))
+            self.assertEqual(hashlib.sha256(copy.read_bytes()).hexdigest(), sha256)
+            self.assertEqual(list((root/'backups').iterdir()), saved)
 
 
 if __name__ == '__main__':
