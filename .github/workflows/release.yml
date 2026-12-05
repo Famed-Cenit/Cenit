@@ -77,60 +77,9 @@ jobs:
       - name: Remove registry session
         if: always()
         run: docker logout ghcr.io || true
-  deploy:
-    name: Deploy Azure
-    needs: publish
-    if: vars.CENIT_DEPLOY_TARGET != 'aws'
-    environment: ${{ github.ref_name == 'main' && 'azure-production' || 'azure-staging' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-        with:
-          persist-credentials: false
-      - name: Read public Azure identifiers
-        id: azure
-        run: |
-          python3 - <<'PY'
-          import json,os
-          with open(os.environ['GITHUB_OUTPUT'],'a') as output:
-              for key,value in json.load(open('deploy/azure/config.json')).items():
-                  output.write(f'{key}={value}\n')
-          PY
-      - uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
-        with:
-          client-id: ${{ steps.azure.outputs.clientId }}
-          tenant-id: ${{ steps.azure.outputs.tenantId }}
-          subscription-id: ${{ steps.azure.outputs.subscriptionId }}
-      - name: Deploy through the Azure VM agent
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CENIT_APP_IMAGE: ${{ needs.publish.outputs.app }}
-          CENIT_OCR_IMAGE: ${{ needs.publish.outputs.ocr }}
-        run: python3 deploy/azure/run-command.py
-      - name: Verify public HTTPS
-        env:
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          origin=https://develop.cenit.dpdns.org
-          if [[ "$BRANCH" == main ]]; then origin=https://cenit.dpdns.org; fi
-          curl --fail --silent --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 \
-            "$origin/health/ready" | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ready"}'
-          if [[ "$BRANCH" == develop ]]; then
-            curl --fail --silent --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 \
-              https://cenit-famed.chilecentral.cloudapp.azure.com/health/ready | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ready"}'
-          fi
-          echo "Cenit: $origin — commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
   deploy-aws:
     name: Deploy AWS
     needs: publish
-    if: vars.CENIT_DEPLOY_TARGET == 'aws'
     environment: ${{ github.ref_name == 'main' && 'aws-production' || 'aws-staging' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30

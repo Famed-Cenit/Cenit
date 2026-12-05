@@ -65,14 +65,15 @@ class AwsDeliveryTests(unittest.TestCase):
             self.assertNotIn('dpdns.org', text, path)
             self.assertNotIn('cloudapp.azure.com', text, path)
 
-    def test_workflow_keeps_azure_by_default_and_aws_behind_selector(self):
+    def test_release_workflow_deploys_only_to_aws(self):
         workflow = (ROOT/'.github/workflows/release.yml').read_text()
-        azure = workflow.split('  deploy:\n', 1)[1].split('\n  deploy-aws:\n', 1)[0]
         aws = workflow.split('\n  deploy-aws:\n', 1)[1]
-        self.assertIn("vars.CENIT_DEPLOY_TARGET != 'aws'", azure)
-        self.assertIn("vars.CENIT_DEPLOY_TARGET == 'aws'", aws)
-        self.assertIn("'azure-production' || 'azure-staging'", azure)
+        self.assertEqual(workflow.count('\n    environment:'), 1)
+        self.assertNotIn('CENIT_DEPLOY_TARGET', workflow)
+        self.assertNotIn('azure/login', workflow)
+        self.assertNotIn('azure/run-command.py', workflow)
         self.assertIn("'aws-production' || 'aws-staging'", aws)
+        self.assertIn('run: python3 deploy/aws/run-command-aws.py', aws)
         self.assertNotIn('id-token: write', aws)
         self.assertIn('aws-actions/configure-aws-credentials@', aws)
         self.assertIn('secrets.CENIT_AWS_SECRET_ACCESS_KEY', aws)

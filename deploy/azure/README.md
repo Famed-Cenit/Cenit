@@ -116,7 +116,7 @@ Los archivos privados no se incluyen en Git, imágenes ni artefactos públicos. 
 
 ## Verificar seguridad del entorno
 
-Primero comprobar `CENIT_DEPLOY_TARGET` en las variables del repositorio y el job de entrega ejecutado en Actions. Con `aws`, seguir la [guía AWS](../aws/README.md#verificación-de-seguridad); las consultas Azure de esta sección corresponden al entorno Azure que se quiera auditar. Una entrega a otro destino requiere su propia evidencia de red, cifrado y accesos.
+El workflow vigente entrega en AWS. Para verificar su red, cifrado y accesos, seguir la [guía AWS](../aws/README.md#verificación-de-seguridad). Las consultas de esta sección documentan el entorno Azure anterior.
 
 El operador registra destino, entorno, fecha y SHA/digests instalados de `current.json`. Los bloques siguientes muestran metadatos seleccionados de Azure y de la VM. Compartir únicamente la salida acotada; evitar dumps completos de `.env`, `docker inspect` o logs privados.
 

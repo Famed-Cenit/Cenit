@@ -581,7 +581,7 @@ Los registros públicos responden con código, mensaje acotado, ID de solicitud 
 
 [Desarrollo y demostración local](../deploy/LOCAL.md) explican configuración, preparación ficticia y arranque. `npm run dev` comprueba/verifica las tres cuentas de demo con los secretos locales antes de iniciar API/Vite; no migra ni carga catálogo o historiales. Esta preparación existente es exclusiva del arranque local. Las demás preparaciones son comandos explícitos y no se ejecutan desde CD.
 
-El selector de entrega permite [AWS](../deploy/aws/README.md), destino del último run verificado de `develop`, y [Azure](../deploy/azure/README.md). `develop` entrega staging y `main` producción de la demostración después de CI. El servidor anterior permanece como [referencia de transición](../deploy/README.md) hasta verificar el respaldo, la transferencia y los recorridos.
+El workflow entrega sólo en [AWS](../deploy/aws/README.md). `develop` entrega staging y `main` producción de la demostración después de CI. El servidor anterior permanece como [referencia de transición](../deploy/README.md) hasta verificar el respaldo, la transferencia y los recorridos.
 
 Readiness comprueba conexión, historial de migraciones, esquema y permisos del runtime; no exige datos sembrados ni finge disponibilidad. Los backups anteriores a una entrega y la recuperación de una imagen no acreditan una restauración completa de datos. La operación no debe borrar volúmenes, hacer prune global o restaurar datos automáticamente como rollback de una aplicación.
 

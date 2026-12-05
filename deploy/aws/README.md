@@ -1,15 +1,10 @@
 # Entrega en AWS (EC2 + Systems Manager)
 
-AWS fue el destino del último run verificado de `develop`. Un único nodo EC2 `t3.medium` (us-east-2) aloja staging y producción, cada uno con su proyecto Compose, base, secretos y puerto loopback (8082 staging, 8081 producción). Caddy publica HTTPS en 80/443. [Azure](../azure/README.md) queda disponible como destino alternativo.
+AWS es el destino de entrega. La configuración usa un nodo EC2 `t3.medium` (us-east-2) para staging y producción, cada uno con su proyecto Compose, base, secretos y puerto loopback (8082 staging, 8081 producción). Caddy publica HTTPS en 80/443.
 
-## Cómo se elige el destino
+## Entornos de GitHub
 
-El workflow `Cenit Release` lee la variable de repositorio `CENIT_DEPLOY_TARGET`:
-
-| Valor | Efecto |
-| --- | --- |
-| vacío o `azure` | Se entrega a Azure, como hasta ahora |
-| `aws` | Se entrega a AWS; el job de Azure no corre |
+El workflow `Cenit Release` entrega `develop` mediante `aws-staging` y `main` mediante `aws-production`. Los archivos compartidos de Compose y OCR siguen en `deploy/azure`.
 
 Con `CENIT_AWS_PUBLIC_VERIFY=true` el job AWS comprueba además `https://<dominio>/health/ready`. Activarla sólo cuando el DNS apunte al nodo AWS.
 
