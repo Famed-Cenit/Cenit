@@ -104,7 +104,21 @@ test('el borrador oculto vence y no se entrega a otra cuenta', async ({ page }) 
 test('calendario en español funciona por teclado, valida bisiesto y envía fecha civil', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await newForm(page); await complete(page, 'FECHA-CIVIL');
-  await date(page).fill('29/02/2027');
+  // Select the year after formatting, before the next animation frame.
+  const selection = await date(page).evaluate(async element => {
+    const input = element as HTMLInputElement;
+    input.focus();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setValue.call(input, '29022028');
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    await Promise.resolve();
+    input.setSelectionRange(6, 10);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    return [input.selectionStart, input.selectionEnd];
+  });
+  expect(selection).toEqual([6, 10]);
+  await page.keyboard.insertText('2027');
+  await expect(date(page)).toHaveValue('29/02/2027');
   await page.getByRole('button', { name: 'Guardar compra', exact: true }).click();
   await expect(date(page)).toBeFocused(); await expect(date(page)).toHaveAttribute('aria-invalid', 'true');
   await date(page).fill('29/02/2028');
