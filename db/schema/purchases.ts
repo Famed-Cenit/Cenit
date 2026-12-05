@@ -32,6 +32,9 @@ export const purchaseRequests = cenit.table('purchase_requests', {
     t.provider, t.unitCode, t.projectCode, t.accountingCode].map((column, i) => check(`purchase_text_${i}`, sql`${column} IS NULL OR (length(${column}) BETWEEN 1 AND 255 AND ${column} ~ '[^[:space:]]')`)),
   check('purchase_description', sql`length(${t.description}) BETWEEN 1 AND 1000 AND ${t.description} ~ '[^[:space:]]'`),
 ]);
+export const deletedPurchaseOperations = cenit.table('deleted_purchase_operations', {
+  operationHash: text('operation_hash').primaryKey(),
+}, t => [check('deleted_purchase_operation_hash', sql`${t.operationHash} ~ '^[0-9a-f]{64}$'`)]);
 export const purchaseRequestLines = cenit.table('purchase_request_lines', {
   id: uuid('id').primaryKey(), requestId: uuid('request_id').notNull().references(() => purchaseRequests.id), position: integer('position').notNull(),
   description: text('description'), provider: text('provider'), costCenter: text('cost_center'), lineUnit: text('line_unit'), quantity: text('quantity'),

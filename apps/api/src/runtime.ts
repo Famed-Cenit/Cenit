@@ -30,7 +30,8 @@ export function createRuntimeApp() {
   const purchases = new PurchaseRepository(pool);
   const sheets = target ? { repository: new PurchaseSheetsRepository(pool, purchases), spreadsheetId: target.spreadsheetId } : undefined;
   const readiness = createReadiness(databaseUrl(), fileURLToPath(new URL('../../../db/migrations/', import.meta.url)));
-  const app = buildAcademicApp({ extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool), purchaseCapabilities, sheets, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
+  const trustedProxyAddresses = process.env.CENIT_TRUSTED_PROXY_IP ? [process.env.CENIT_TRUSTED_PROXY_IP] : [];
+  const app = buildAcademicApp({ extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
   if (sheets && writer) {
     let stop: (() => Promise<void>) | undefined;
     app.addHook('onReady', async () => { stop = startSheetsSync(sheets.repository, sheets.spreadsheetId, writer); });

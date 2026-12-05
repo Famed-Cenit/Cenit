@@ -170,11 +170,18 @@ class ServerRobustnessAndLifecycle(unittest.TestCase):
     def test_temporary_files_are_not_leaked(self):
         # Verify /tmp contains no lingering capture files before and after
         tmp_before = set(Path(tempfile.gettempdir()).glob('*'))
-        with patch('server.load_engine', return_value=None):
-            status, body = self._raw_request('POST', '/extract',
-                                           {'Content-Length': '4', 'Content-Type': 'image/png'}, b'test')
-        self.assertEqual(status, 422)
-        self.assertEqual(body, {'code': 'INVALID_IMAGE'})
+        # Run the real worker with a fake model in this process so the patch
+        # applies regardless of the multiprocessing start method.
+        with patch('server.load_engine', return_value=None), patch('server.mp.Process') as factory:
+            worker = factory.return_value
+            worker.is_alive.return_value = False
+            worker.start.side_effect = lambda: factory.call_args.kwargs['target'](*factory.call_args.kwargs['args'])
+            for _ in range(2):
+                status, body = self._raw_request('POST', '/extract',
+                                                {'Content-Length': '4', 'Content-Type': 'image/png'}, b'test',
+                                                close_write=False)
+                self.assertEqual(status, 422)
+                self.assertEqual(body, {'code': 'INVALID_IMAGE'})
         tmp_after = set(Path(tempfile.gettempdir()).glob('*'))
         new_files = tmp_after - tmp_before
         self.assertEqual(len(new_files), 0, f'Residual files created in tempdir: {new_files}')

@@ -152,42 +152,50 @@ export async function seedPurchaseDemo(pool: Pool, accountId: string) {
   if (!['demo', 'test'].includes(process.env.APP_ENV ?? '')) throw new Error('Preparación exclusiva de demo/pruebas.');
   const account = (await pool.query("SELECT id FROM cenit.accounts WHERE id=$1 AND role='administrativo' AND active", [accountId])).rows[0];
   if (!account) throw new Error('Se requiere una cuenta administrativa existente y activa.');
-  const service = new PurchaseService(new PurchaseRepository(pool));
-  // Reemplaza sólo lo que esta semilla dejó antes; cualquier otro uso de estas operaciones detiene la carga.
+  const repository = new PurchaseRepository(pool);
+  const service = new PurchaseService(repository);
+  // Una preparación puede actualizar su propio fixture. Una baja realizada desde la app se respeta.
   const operationIds = purchaseDemoExamples.map((_, index) => operationId(index));
   const existing = await pool.query<SeedRecord & { version: number }>(
     `SELECT id,version,operation_id AS "operationId",request_number AS "requestNumber",source,example_id AS "exampleId"
      FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=ANY($2::uuid[]) ORDER BY operation_id`,
     [accountId, operationIds]);
-  let replaced = 0;
+  const outdated = new Map<string, { id: string; version: number }>();
   for (const record of existing.rows) {
     const index = operationIds.indexOf(record.operationId);
     assertSeedRecord(record, index);
     if (record.requestNumber !== purchaseDemoExamples[index]!.input.record.requestNumber || record.source !== 'manual') {
-      await service.delete(record.id, record.version);
-      replaced++;
+      outdated.set(record.operationId, record);
     }
   }
 
-  let created = 0;
+  let created = 0, replaced = 0, retained = 0;
   const seededRecords: Array<SeedRecord & { index: number }> = [];
   for (const [index, { input }] of purchaseDemoExamples.entries()) {
     let result;
-    try { result = await service.create(input, accountId); }
-    catch (error) {
+    const old = outdated.get(input.operationId);
+    try {
+      result = old ? await repository.replaceDemoFixture(input, accountId, old) : await service.create(input, accountId);
+      if (old) replaced++;
+    } catch (error) {
       // Una versión anterior de esta misma compra ficticia: se reemplaza por la vigente.
+      if (error instanceof ApiError && error.code === 'OPERATION_DELETED') continue;
       if (!(error instanceof ApiError) || error.code !== 'OPERATION_CONFLICT') throw error;
-      const previous = (await pool.query('SELECT id,version FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=$2', [accountId, input.operationId])).rows[0];
-      await service.delete(previous.id, previous.version); replaced++;
-      result = await service.create(input, accountId);
+      const { rows: [previous] } = await pool.query<SeedRecord & { version: number }>(`SELECT id,version,
+        operation_id AS "operationId",request_number AS "requestNumber",source,example_id AS "exampleId"
+        FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=$2`, [accountId, input.operationId]);
+      if (!previous) throw error;
+      assertSeedRecord(previous, index);
+      result = await repository.replaceDemoFixture(input, accountId, previous);
+      replaced++;
     }
     if (result.created) {
       created++;
       seededRecords.push({ id: result.record.id, index, operationId: input.operationId, requestNumber: input.record.requestNumber, source: 'manual', exampleId: null });
-    }
+    } else retained++;
   }
   await setRegistrationDates(pool, accountId, seededRecords);
-  return { created, retained: purchaseDemoExamples.length - created, replaced };
+  return { created, retained, replaced };
 }
 
 export async function spreadExistingPurchaseDemoActivity(pool: Pool, accountId: string) {

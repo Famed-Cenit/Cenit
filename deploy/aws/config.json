@@ -6,6 +6,7 @@
     "value": "aws-node"
   },
   "ghcrTokenParameter": "/cenit/aws/ghcr-pull-token",
+  "ssmDocument": "AWS-RunShellScript",
   "environments": {
     "production": {
       "branch": "main",

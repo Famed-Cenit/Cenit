@@ -6,5 +6,9 @@ export function databaseUrl(): string {
   return value;
 }
 export function createPool() {
-  return new pg.Pool({ connectionString: databaseUrl(), max: 10, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+  const pool = new pg.Pool({ connectionString: databaseUrl(), max: 10, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+  pool.on('error', () => {
+    console.error('Conexión inactiva de PostgreSQL perdida; el pool intentará recuperarla.');
+  });
+  return pool;
 }

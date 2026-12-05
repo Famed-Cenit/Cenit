@@ -1,6 +1,6 @@
-import { beforeAll, afterAll, test, expect } from 'vitest';
+import { beforeAll, afterAll, test, expect, vi } from 'vitest';
 import Fastify from 'fastify';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -8,6 +8,8 @@ import { createReadiness } from '../../apps/api/src/infrastructure/database/read
 import { registerFrontend } from '../../apps/api/src/infrastructure/plugins/frontend.js';
 import { createTestPool, closeTestPool } from './support/postgres.js';
 import { createRuntimeApp } from '../../apps/api/src/runtime.js';
+import { createDemoCredentials, prepareDemoAccounts } from '../../db/seeds/auth-demo.js';
+import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 
 const suffix = randomBytes(6).toString('hex');
 const database = `cenit_runtime_${suffix}`, role = `runtime_${suffix}`, password = randomBytes(24).toString('hex');
@@ -77,6 +79,45 @@ test('BD inaccesible devuelve no disponible sin propagar errores', async () => {
   const unavailable = new URL(runtimeUrl); unavailable.port = '1';
   const failed = createReadiness(unavailable.toString(), folder);
   try { expect(await failed.check()).toBe(false); } finally { await failed.close(); }
+});
+test('el pool principal sobrevive una conexión ociosa perdida y conserva la compra confirmada', async () => {
+  const previousAppEnv = process.env.APP_ENV;
+  process.env.APP_ENV = 'test';
+  const credentials = createDemoCredentials();
+  try { await prepareDemoAccounts(provisioner, credentials); }
+  finally {
+    if (previousAppEnv === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previousAppEnv;
+  }
+
+  const administrative = credentials.find(credential => credential.role === 'administrativo')!;
+  const origin = 'http://127.0.0.1:5174';
+  const login = await frontend.inject({ method: 'POST', url: '/api/v1/auth/login', headers: { origin },
+    payload: { email: administrative.email, password: administrative.password } });
+  expect(login.statusCode).toBe(200);
+  const cookie = String(login.headers['set-cookie']).split(';', 1)[0]!;
+  const purchase = structuredClone(manualPurchaseExample);
+  purchase.operationId = randomUUID();
+  const created = await frontend.inject({ method: 'POST', url: '/api/v1/purchases', headers: { origin, cookie }, payload: purchase });
+  expect(created.statusCode).toBe(201);
+  const id = created.json().data.id as string;
+
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const disconnected = await admin.query<{ terminated: boolean }>(`SELECT pg_terminate_backend(pid) AS terminated
+      FROM pg_stat_activity WHERE datname=$1 AND usename=$2 AND state='idle' AND pid <> pg_backend_pid()`, [database, role]);
+    expect(disconnected.rows.some(row => row.terminated)).toBe(true);
+    const deadline = Date.now() + 2000;
+    while (log.mock.calls.length === 0 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+    expect(log.mock.calls.length).toBeGreaterThan(0);
+    expect(log.mock.calls.every(([message]) => message === 'Conexión inactiva de PostgreSQL perdida; el pool intentará recuperarla.')).toBe(true);
+
+    expect((await frontend.inject({ url: '/health/live' })).statusCode).toBe(200);
+    const recovered = await frontend.inject({ url: '/api/v1/purchases', headers: { cookie } });
+    expect(recovered.statusCode).toBe(200);
+    expect(recovered.json().data.some((record: { id: string }) => record.id === id)).toBe(true);
+    expect((await provisioner.query('SELECT id FROM cenit.purchase_requests WHERE id=$1', [id])).rowCount).toBe(1);
+  } finally { log.mockRestore(); }
 });
 test('SPA sirve HTML en rutas directas y HEAD; assets reales conservan MIME', async () => {
   for (const path of ['/', '/login', '/compras', '/academico', '/administracion/compras/nueva']) {

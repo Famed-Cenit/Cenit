@@ -14,11 +14,14 @@ import { createReadiness } from '../../apps/api/src/infrastructure/database/read
 
 const folder = resolve('db/migrations');
 const migrations = readMigrationFiles({ migrationsFolder: folder });
+const registerIndex = (JSON.parse(readFileSync(resolve(folder, 'meta/_journal.json'), 'utf8')) as {
+  entries: { tag: string }[];
+}).entries.findIndex(entry => entry.tag === '0014_purchase_register');
 const progress = migrations[7]!;
 const adminUrl = process.env.ACADEMIC_TEST_ADMIN_URL_FILE ? readFileSync(process.env.ACADEMIC_TEST_ADMIN_URL_FILE, 'utf8').trim()
   : process.env.DATABASE_URL ?? (() => { const url = new URL('postgres://cenit_admin@127.0.0.1:55432/cenit_demo'); url.password = readFileSync('.local/secrets/postgres-password', 'utf8').trim(); return url.toString(); })();
 
-for (const source of ['academic', 'purchases']) {
+for (const source of ['academic', 'purchases', 'pre-registro']) {
   test(`integra el historial previo de ${source} sin alterar datos ni entradas aplicadas`, async () => {
     process.env.APP_ENV = 'test';
     // These are the hash/timestamp already used by malla-interactiva, not a new migration.
@@ -43,7 +46,9 @@ for (const source of ['academic', 'purchases']) {
       await admin.query(`CREATE DATABASE ${database}`);
       await provisioner.query(`CREATE SCHEMA cenit AUTHORIZATION ${role}; REVOKE CREATE ON SCHEMA public FROM PUBLIC`);
       await pool.query('CREATE TABLE cenit.__drizzle_migrations (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint)');
-      const previous = source === 'academic' ? [...migrations.slice(0, 3), progress] : migrations.slice(0, 7);
+      expect(registerIndex).toBeGreaterThan(0);
+      const previous = source === 'academic' ? [...migrations.slice(0, 3), progress]
+        : migrations.slice(0, source === 'purchases' ? 7 : registerIndex);
       for (const migration of previous) {
         for (const sql of migration.sql) if (sql.trim()) await pool.query(sql);
         await pool.query('INSERT INTO cenit.__drizzle_migrations(hash,created_at) VALUES($1,$2)', [migration.hash, source === 'academic' && migration === progress ? 1791853110098 : migration.folderMillis]);
@@ -69,6 +74,8 @@ for (const source of ['academic', 'purchases']) {
       const record = async () => source === 'academic' ? (await pool.query('SELECT * FROM cenit.academic_attempts ORDER BY id')).rows
         : (await pool.query('SELECT id,request_number,description,total_amount::text,sent_date::text FROM cenit.purchase_requests WHERE id=$1', [purchaseId])).rows;
       const dataBefore = await record();
+      const previousPurchaseQuery = () => pool.query('SELECT review_status,unit_name FROM cenit.purchase_requests WHERE id=$1', [purchaseId]);
+      if (source === 'pre-registro') expect((await previousPurchaseQuery()).rowCount).toBe(1);
       health = createReadiness(migrationUrl.toString(), folder);
       expect(await health.check()).toBe(false);
       // Reject a duplicated known entry even while the history is still incomplete.
@@ -85,14 +92,23 @@ for (const source of ['academic', 'purchases']) {
       expect(await accountFingerprint()).toBe(accountsBefore);
       expect(await record()).toEqual(dataBefore);
       expect(await health.check()).toBe(true);
-      if (source === 'purchases') {
+      if (source !== 'academic') {
         // La migración al registro de gastos usa la fecha de envío como Fecha y deja la compra pendiente de pago.
-        expect((await new PurchaseRepository(pool).get(purchaseId!))!.record).toMatchObject({ recordDate: manualPurchaseExample.record.recordDate,
+        const repository = new PurchaseRepository(pool);
+        expect((await repository.get(purchaseId!))!.record).toMatchObject({ recordDate: manualPurchaseExample.record.recordDate,
           requestNumber: manualPurchaseExample.record.requestNumber, document: 'SISTEMA DE COMPRAS', paymentSituation: 'PENDIENTE' });
         // The previous purchases image checks this prefix by timestamp. Its readiness
         // must still succeed after the additive academic migration, including rollback.
         const ordered = (await pool.query('SELECT hash,created_at FROM cenit.__drizzle_migrations ORDER BY created_at,id')).rows;
         expect(ordered.slice(0, previous.length)).toEqual(previous.map(migration => ({ hash: migration.hash, created_at: String(migration.folderMillis) })));
+        if (source === 'pre-registro') {
+          await expect(previousPurchaseQuery()).rejects.toMatchObject({ code: '42703' });
+          const account = credentials.find(account => account.role === 'administrativo')!;
+          const written = await repository.create({ ...manualPurchaseExample, operationId: randomUUID() }, account.id);
+          expect(written.created).toBe(true);
+          expect(await repository.get(written.record.id)).not.toBeNull();
+          expect(await record()).toEqual(dataBefore);
+        }
       }
       // A known migration repeated in the ledger is still corruption, even with a valid hash.
       const first = rowsAfter[0]!;

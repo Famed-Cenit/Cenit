@@ -64,6 +64,6 @@ La arquitectura y los contratos resumidos pertenecen a [Arquitectura](Docs/ARQUI
 
 Una tarea está terminada cuando satisface sus criterios, tiene evidencia, fue revisada e integrada. Las historias de aplicación deben funcionar en el recorrido completo sobre el build de demostración. Para una tarea documental se revisa su entregable y sus referencias, sin exigir un build ajeno a su alcance. Una prueba técnica correcta no sustituye aceptación de usuarios.
 
-La entrega habitual es automática: `develop` despliega staging y `main` producción de la demostración, después de CI y verificación de imágenes del SHA integrado. El [procedimiento Azure](deploy/azure/README.md) describe sus controles y recuperación. No sustituirlo por SSH, `git pull`, builds manuales en la VM o releases para eludir gates.
+La entrega habitual es automática: `develop` despliega staging y `main` producción de la demostración, después de CI y verificación de imágenes del SHA integrado. El [procedimiento AWS](deploy/aws/README.md) describe sus controles y recuperación. No sustituirlo por SSH, `git pull`, builds manuales en la VM o releases para eludir gates.
 
 Conservar una ejecución local comprobada de la misma versión como contingencia. Antes de declarar operación completa, verificar entrega y recuperación en el destino, registrar SHA/digests y mantener los datos. No retirar el servidor anterior sin transferencia y recorridos comprobados.

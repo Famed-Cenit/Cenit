@@ -75,6 +75,7 @@ services:
       PORT: '3000'
       AUTH_COOKIE_SECURE: 'true'
       AUTH_ALLOWED_ORIGINS: ${CENIT_ORIGIN:?}
+      CENIT_TRUSTED_PROXY_IP: ${CENIT_TRUSTED_PROXY_IP:-}
       DATABASE_URL_FILE: /run/secrets/app-url
       OCR_URL: http://ocr:8090
       CAPTURE_RECEIPT_KEY_FILE: /run/secrets/capture-receipt-key

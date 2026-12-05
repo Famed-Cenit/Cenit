@@ -39,7 +39,7 @@ const origin = 'http://127.0.0.1:3000';
 let now = new Date('2026-10-11T22:00:00.000Z');
 let app: ReturnType<typeof buildAcademicApp>;
 const service = () => new AuthService(new AuthRepository(runtimes[0]!), () => new Date(now));
-const build = (secure = false) => buildAcademicApp({ repository: new AcademicRepository(runtimes[0]!), purchases: new PurchaseRepository(runtimes[0]!), purchaseCapabilities: { sheetsSyncEnabled: false }, auth: { service: service(), config: { allowedOrigins: [origin], cookieSecure: secure } } });
+const build = (secure = false, trustedProxyAddresses: string[] = []) => buildAcademicApp({ repository: new AcademicRepository(runtimes[0]!), purchases: new PurchaseRepository(runtimes[0]!), purchaseCapabilities: { sheetsSyncEnabled: false }, trustedProxyAddresses, auth: { service: service(), config: { allowedOrigins: [origin], cookieSecure: secure } } });
 let ipCounter = 1;
 const login = (role = 'docente', body?: Record<string, unknown>, cookie?: string, remoteAddress?: string) => {
   const credential = credentials.find(c => c.role === role)!;
@@ -279,6 +279,22 @@ describe('login real, permisos y sesión', () => {
     const response = await app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress, headers: { origin, 'x-forwarded-for': '198.51.100.101' }, payload: { email: credential.email, password: credential.password } });
     expect(response.statusCode).toBe(429); expect(response.json().error.code).toBe('RATE_LIMIT_EXCEEDED'); expect(Value.Check(ErrorResponseSchema, response.json())).toBe(true);
     expect(response.headers['retry-after']).toBeDefined();
+  });
+  it('limita por cliente detrás del proxy inmediato y descarta la IP falsa antepuesta por el cliente', async () => {
+    const proxy = build(false, ['10.0.0.10']);
+    const credential = credentials[0]!, client = '198.51.100.100';
+    const request = (clientAddress: string, spoofedAddress: string, password: string) => proxy.inject({ method: 'POST', url: '/api/v1/auth/login',
+      remoteAddress: '10.0.0.10', headers: { origin, 'x-forwarded-for': `${spoofedAddress}, ${clientAddress}` },
+      payload: { email: credential.email, password } });
+    try {
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const response = await request(client, `203.0.113.${attempt + 1}`, randomBytes(24).toString('hex'));
+        expect(response.statusCode).toBe(401);
+      }
+      expect((await request('198.51.100.101', client, credential.password)).statusCode).toBe(200);
+      const blocked = await request(client, '198.51.100.101', credential.password);
+      expect(blocked.statusCode).toBe(429); expect(blocked.json().error.code).toBe('RATE_LIMIT_EXCEEDED');
+    } finally { await proxy.close(); }
   });
   it('Secure se incluye cuando está configurado', async () => {
     const secureApp = build(true); await secureApp.ready();

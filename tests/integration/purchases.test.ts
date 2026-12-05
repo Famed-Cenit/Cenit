@@ -462,7 +462,8 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
   });
   it('elimina compras pendientes y pagadas con sus líneas, exige versión y rechaza formatos inválidos', async () => {
     for (const paid of [false, true]) {
-      const saved = (await request('POST', '/api/v1/purchases', body())).json().data;
+      const input = body();
+      const saved = (await request('POST', '/api/v1/purchases', input)).json().data;
       if (paid) expect((await pay(saved)).statusCode).toBe(200);
       const version = paid ? 2 : 1;
       for (const payload of [{}, { expectedVersion: 0 }, { expectedVersion: '1' }, { expectedVersion: version, role: 'administrativo' }]) {
@@ -476,11 +477,17 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
       expect((await request('GET', `/api/v1/purchases/${saved.id}`)).statusCode).toBe(404);
       expect((await pools[0]!.query('SELECT count(*)::int AS n FROM cenit.purchase_request_lines WHERE request_id=$1', [saved.id])).rows[0].n).toBe(0);
       expect((await request('DELETE', `/api/v1/purchases/${saved.id}`, { expectedVersion: version })).statusCode).toBe(404);
+      const replay = await request('POST', '/api/v1/purchases', input);
+      expect(replay.statusCode).toBe(409);
+      expect(replay.json().error.code).toBe('OPERATION_DELETED');
+      expect((await pools[0]!.query('SELECT count(*)::int AS n FROM cenit.purchase_requests WHERE operation_id=$1', [input.operationId])).rows[0].n).toBe(0);
     }
     expect((await request('DELETE', '/api/v1/purchases/invalid', { expectedVersion: 1 })).statusCode).toBe(400);
   });
   it('eliminación revierte ítems si falla la cabecera y serializa solicitudes concurrentes', async () => {
-    const saved = (await request('POST', '/api/v1/purchases', body())).json().data;
+    const input = body();
+    const saved = (await request('POST', '/api/v1/purchases', input)).json().data;
+    const hash = createHash('sha256').update(`${saved.createdBy.id}:${input.operationId}`).digest('hex');
     const client = await pools[0]!.connect();
     const proxy = { query: (sql: string, values?: unknown[]) => {
       if (sql.startsWith('DELETE FROM cenit.purchase_requests ')) throw new Error('failure-after-lines');
@@ -489,20 +496,30 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     const failing = new PurchaseRepository({ connect: async () => proxy } as unknown as Pool);
     await expect(failing.delete(saved.id, 1)).rejects.toThrow('failure-after-lines');
     expect(await repository.get(saved.id)).toEqual(saved);
+    expect((await pools[0]!.query('SELECT 1 FROM cenit.deleted_purchase_operations WHERE operation_hash=$1', [hash])).rowCount).toBe(0);
     const responses = await Promise.all([request('DELETE', `/api/v1/purchases/${saved.id}`, { expectedVersion: 1 }), request('DELETE', `/api/v1/purchases/${saved.id}`, { expectedVersion: 1 })]);
     expect(responses.map(response => response.statusCode).sort()).toEqual([200, 404]);
     expect(await repository.get(saved.id)).toBeNull();
   });
-  it('admite JSON grande sólo en alta y aplica límite combinado de 512 KiB', async () => {
+  it('admite JSON entre 128 y 512 KiB al crear y editar la misma compra', async () => {
     const input = body();
     input.lines = Array.from({ length: 100 }, () => ({ ...structuredClone(input.lines[0]!), description: 'x'.repeat(1000), provider: 'y'.repeat(255), costCenter: 'z'.repeat(255) }));
     expect(Buffer.byteLength(JSON.stringify(input))).toBeGreaterThan(128 * 1024);
-    expect((await request('POST', '/api/v1/purchases', input)).statusCode).toBe(201);
+    const created = await request('POST', '/api/v1/purchases', input);
+    expect(created.statusCode).toBe(201);
+    const update = { expectedVersion: 1, record: input.record, oracle: input.oracle, lines: input.lines };
+    expect(Buffer.byteLength(JSON.stringify(update))).toBeGreaterThan(128 * 1024);
+    expect(Buffer.byteLength(JSON.stringify(update))).toBeLessThan(512 * 1024);
+    const edited = await request('PUT', `/api/v1/purchases/${created.json().data.id}`, update);
+    expect(edited.statusCode).toBe(200); expect(edited.json().data.version).toBe(2); expect(edited.json().data.lines).toHaveLength(100);
     input.operationId = randomUUID();
     for (const line of input.lines) for (const key of ['description', 'provider', 'costCenter', 'lineUnit', 'quantity', 'chargeAccount', 'universityCode', 'campusCode', 'unitCode', 'projectCode', 'accountingCode']) Object.assign(line, { [key]: '界'.repeat(key === 'description' ? 1000 : 255) });
     expect(Buffer.byteLength(JSON.stringify(input))).toBeGreaterThan(512 * 1024);
     const response = await request('POST', '/api/v1/purchases', input);
     expect(response.statusCode).toBe(413); expect(response.json().error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(Buffer.byteLength(JSON.stringify(update))).toBeGreaterThan(512 * 1024);
+    const rejectedEdit = await request('PUT', `/api/v1/purchases/${created.json().data.id}`, { ...update, expectedVersion: 2 });
+    expect(rejectedEdit.statusCode).toBe(413); expect(rejectedEdit.json().error.code).toBe('PAYLOAD_TOO_LARGE');
   });
   it('búsqueda literal ignora tildes/mayúsculas y preserva ceros y puntuación', async () => {
     const input = body(); input.record.requestNumber = 'SEARCH-00001'; input.record.description = 'Consulta Clínica 100%_\\ literal';
@@ -629,16 +646,25 @@ describe('preparación explícita de compras ficticias', () => {
     expect(await seedPurchaseDemo(pool, actor)).toEqual({ created: 0, retained: purchaseDemoExamples.length, replaced: 0 });
     expect(await Promise.all(seeded.rows.map(row => repository.get(row.id)))).toEqual(snapshots);
     expect(await repository.get(changed.id)).toEqual(changed);
+
+    const legacy = purchaseDemoExamples.at(-1)!.input;
+    const { rows: [previous] } = await pool.query('SELECT id FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=$2', [actor, legacy.operationId]);
+    await pool.query("UPDATE cenit.purchase_requests SET request_number='CENIT-2026-001' WHERE id=$1", [previous.id]);
+    expect(await seedPurchaseDemo(pool, actor)).toEqual({ created: 1, retained: purchaseDemoExamples.length - 1, replaced: 1 });
+    const replacement = (await repository.create(legacy, actor)).record;
+    expect(replacement.id).not.toBe(previous.id);
+    await repository.delete(replacement.id, replacement.version);
+    expect(await seedPurchaseDemo(pool, actor)).toEqual({ created: 0, retained: purchaseDemoExamples.length - 1, replaced: 0 });
   });
   it('rechaza cuentas ajenas al rol administrativo y operaciones reservadas con contenido ajeno', async () => {
     const pool = pools[0]!, actor = credentials.find(account => account.role === 'administrativo')!.id;
     await expect(seedPurchaseDemo(pool, credentials.find(account => account.role === 'estudiante')!.id)).rejects.toThrow('cuenta administrativa');
     const fixture = purchaseDemoExamples[0]!.input;
     const current = (await pool.query('SELECT id,version FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=$2', [actor, fixture.operationId])).rows[0];
-    await repository.delete(current.id, current.version);
-    const foreign = (await repository.create({ ...structuredClone(fixture), record: { ...fixture.record, requestNumber: 'OTRA-COMPRA' } }, actor)).record;
+    await pool.query("UPDATE cenit.purchase_requests SET request_number='OTRA-COMPRA' WHERE id=$1", [current.id]);
+    const foreign = await repository.get(current.id);
     await expect(seedPurchaseDemo(pool, actor)).rejects.toThrow('datos inesperados');
-    expect(await repository.get(foreign.id)).toEqual(foreign);
+    expect(await repository.get(current.id)).toEqual(foreign);
   });
 });
 

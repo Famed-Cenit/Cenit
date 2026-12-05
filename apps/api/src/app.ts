@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { ApiError } from './infrastructure/errors.js';
@@ -22,9 +23,16 @@ import { defaultPurchaseCapabilities } from './modules/purchases/services/config
 import type { PurchaseSheetsRepository } from './modules/purchases/repositories/sheets.js';
 import type { CaptureReceipts } from './modules/purchases/services/capture-receipts.js';
 
-export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
+const normalizeAddress = (address: string) => address.toLowerCase().replace(/^::ffff:/, '');
+
+export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
   if (options.auth && options.authenticate) throw new Error('No combinar sesión real con adaptador de identidad de prueba.');
-  const app = Fastify({ bodyLimit: 128 * 1024, genReqId: () => randomUUID(), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
+  const trustedProxyAddresses = new Set((options.trustedProxyAddresses ?? []).map(address => {
+    if (isIP(address) === 0) throw new Error('CENIT_TRUSTED_PROXY_IP inválida.');
+    return normalizeAddress(address);
+  }));
+  const trustProxy = trustedProxyAddresses.size ? (address: string, hop: number) => hop === 0 && trustedProxyAddresses.has(normalizeAddress(address)) : false;
+  const app = Fastify({ bodyLimit: 128 * 1024, trustProxy, genReqId: () => randomUUID(), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   // Query-only coercion keeps HTTP pagination usable without accepting role/body coercion.
   app.addHook('preValidation', async request => {
     if (request.routeOptions.url !== '/api/v1/academic/students') return;
