@@ -32,6 +32,13 @@ class ImageCheck:
                                 capture_output=True, timeout=timeout)
         if result.returncode:
             # Never echo SQL, database URLs, complete container logs or credentials.
+            if self.phase == 'nginx body limits':
+                diagnostic = re.search(
+                    r'^NGINX probe (GET|POST|PUT) /[a-z0-9/-]+ \([0-9]+ bytes\): '
+                    r'expected HTTP [0-9]{3}, got (HTTP [0-9]{3}|[A-Z_0-9]+)$',
+                    result.stderr, re.MULTILINE)
+                if diagnostic:
+                    raise RuntimeError(diagnostic[0])
             raise RuntimeError('Image verification command failed: ' + args[0] + ' (' + self.phase + ')')
         return result.stdout
 
@@ -161,31 +168,66 @@ SELECT json_build_array(
                 self.phase = 'nginx body limits'
                 self.run('exec', self.application, 'node', '-e', """
 const http = require('node:http');
-async function request(path, method, bytes) {
+function request(method, path, bytes, expected) {
+ const headers = {'Content-Type':'application/json','Content-Length':bytes};
+ if (expected === 413) headers.Expect = '100-continue';
  return new Promise((resolve,reject) => {
-  const r=http.request({hostname:'proxy',port:8080,path,method,
-    headers:{'Content-Type':'application/json','Content-Length':bytes}}, response => {
-      response.resume(); response.on('end',()=>resolve(response.statusCode));
-    });
-  r.on('error',reject); r.setTimeout(4000,()=>r.destroy(new Error('timeout')));
-  r.end('x'.repeat(bytes));
+  const r=http.request({hostname:'proxy',port:8080,path,method,headers,agent:false}, response => {
+   response.on('error',reject);
+   response.resume();
+   response.on('end',()=>resolve(response.statusCode));
+  });
+  r.on('error',reject);
+  r.setTimeout(4000,()=>r.destroy(Object.assign(new Error(),{code:'TIMEOUT'})));
+  if(expected === 413) {
+   // Nginx can reject Content-Length before reading a body. Do not race that
+   // response by uploading the oversized request and risking a socket reset.
+   r.once('continue',()=>r.destroy(Object.assign(new Error(),{code:'UNEXPECTED_CONTINUE'})));
+   r.flushHeaders();
+  } else {
+   r.end('x'.repeat(bytes));
+  }
  });
 }
-(async()=>{
- // No session: permitted-size POST/PUT bodies reach authentication (401), not 413.
- if(await request('/api/v1/purchases','POST',200*1024)!==401) process.exit(1);
- if(await request('/api/v1/purchases/123e4567-e89b-12d3-a456-426614174000','PUT',200*1024)!==401) process.exit(1);
- if(await request('/api/v1/purchases/extractions','POST',2*1024*1024)!==401) process.exit(1);
- for(const [path,method,bytes] of [
-  ['/api/v1/purchases','POST',513*1024],
-  ['/api/v1/purchases/123e4567-e89b-12d3-a456-426614174000','PUT',513*1024],
-  ['/api/v1/purchases/extractions','POST',6*1024*1024+1],
-  ['/api/v1/purchases','GET',200*1024],
-  ['/api/v1/auth/login','POST',200*1024]]) {
-   if(await request(path,method,bytes)!==413) process.exit(1);
+async function outcome(method,path,bytes,expected) {
+ try {
+  return 'HTTP ' + await request(method,path,bytes,expected);
+ } catch(error) {
+  return /^[A-Z_0-9]+$/.test(error.code ?? '') ? error.code : 'REQUEST_ERROR';
  }
-})().catch(()=>process.exit(1));
-""", timeout=30)
+}
+function assertStatus(method,path,bytes,expected,actual) {
+ if(actual !== 'HTTP ' + expected) {
+  throw new Error(`NGINX probe ${method} ${path} (${bytes} bytes): expected HTTP ${expected}, got ${actual}`);
+ }
+}
+(async()=>{
+ // nginx -t checks syntax in a separate process, not readiness of the listener.
+ const deadline=Date.now()+15000;
+ let ready;
+ do {
+  ready=await outcome('GET','/health/ready',0,200);
+  if(ready === 'HTTP 200' || Date.now() >= deadline) break;
+  await new Promise(resolve=>setTimeout(resolve,250));
+ } while(true);
+ assertStatus('GET','/health/ready',0,200,ready);
+ const purchases='/api/v1/purchases';
+ const edit=purchases+'/123e4567-e89b-12d3-a456-426614174000';
+ const extractions=purchases+'/extractions';
+ // With no session, a permitted body reaches authentication.
+ for(const [method,path,bytes,expected] of [
+  ['POST',purchases,200*1024,401],
+  ['PUT',edit,200*1024,401],
+  ['POST',extractions,2*1024*1024,401],
+  ['POST',purchases,513*1024,413],
+  ['PUT',edit,513*1024,413],
+  ['POST',extractions,6*1024*1024+1,413],
+  ['GET',purchases,200*1024,413],
+  ['POST','/api/v1/auth/login',200*1024,413]]) {
+   assertStatus(method,path,bytes,expected,await outcome(method,path,bytes,expected));
+ }
+})().catch(error=>{ console.error(error.message); process.exitCode=1; });
+""", timeout=60)
                 self.run('stop', '--time', '10', self.database)
                 self.phase = 'database disconnect'
                 # Allow pools to observe disconnects, then require readiness to reject DB failure.
