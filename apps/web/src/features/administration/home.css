@@ -98,7 +98,7 @@
 .home-chart__grid small { position: absolute; right: 100%; margin-right: 10px; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateY(-50%); }
 .home-chart__columns { position: absolute; inset: 0; display: flex; gap: var(--chart-gap); }
 .home-chart__column { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
-.home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 13px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 13px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-chart__bar { flex: none; width: 100%; max-width: 64px; height: calc((100% - 24px) * var(--r)); border-radius: 6px 6px 0 0; background: var(--color-chart-bar); }
 .home-chart__column.is-current .home-chart__bar { background: var(--color-focus); }
 .home-chart__column.is-current .home-chart__value { color: var(--color-ink); font-weight: 600; }
@@ -231,23 +231,41 @@
 .home-card .home-heading { margin-bottom: 10px; }
 .home-card .home-heading h2 { font-size: 16px; line-height: 22px; }
 .home-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.home-kpis .home-figure { align-content: start; gap: 2px; padding-block: 12px; }
+.home-kpis .home-figure { align-content: center; gap: 2px; padding-block: 12px; }
 .home-kpis .home-figure dt { font-size: 14px; }
 .home-kpis .home-figure__value { font-size: clamp(22px, 2vw, 30px); line-height: 34px; }
 .home-kpis .home-figure__detail { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.home-kpis .home-figure__share { width: 100%; height: 5px; margin: 3px 0 0; }
+.home-kpis .home-figure__value { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.home-kpis .home-figure__value > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* La barra va junto al porcentaje: así las cuatro tarjetas tienen las mismas tres líneas y el mismo aire arriba y abajo. */
+.home-kpis .home-figure__share { flex: 1; width: auto; height: 8px; margin: 0; }
 .home-project__row { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
 .home-project .home-chart { --chart-axis: 0px; --chart-gap: clamp(6px, .8vw, 14px); }
 .home-project .home-chart__grid { display: none; }
 .home-project .home-chart__value { font-size: 12px; }
 /* Cuentas y proveedores: nombre y monto en una línea, la barra debajo a todo el ancho. */
-.home-project .home-bars { gap: 10px; }
+.home-project .home-bars { gap: 14px; }
 .home-project .home-bars li { grid-template-areas: "name value" "track track"; gap: 4px 12px; }
-.home-project .home-bars__name { -webkit-line-clamp: 1; font-size: 14px; }
+.home-project .home-bars__name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
+.home-project .home-bars__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-project .home-bars__name small { flex: none; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
 .home-project .home-bars__value { display: flex; align-items: baseline; gap: 6px; }
 .home-project .home-bars__value b { font-size: 14px; }
-.home-project .home-bars__track { height: 6px; }
-.home-card__rest { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--color-line-soft); color: var(--admin-muted); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-project .home-bars__track { height: 8px; }
+.home-project .home-bars__track i { background: var(--color-focus); }
+.home-project .home-bars__track i.is-muted { background: var(--color-line-input); }
+.home-card__rest { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--color-line-soft); color: var(--admin-muted); font-size: 14px; line-height: 20px; }
+
+/* El contenido nunca toca la barra de desplazamiento. Sin alto ajustado a la ventana, una lista larga también
+   desplaza dentro de su tarjeta. */
+.home-project .home-fit__scroll { max-height: 336px; overflow-y: auto; }
+.home-fit__scroll[data-scrolls] { padding-right: 12px; }
+.home-project-options { padding-right: 6px; }
+
+/* El mismo aire arriba y abajo en cada tarjeta: la lista empieza bajo su título y termina en el borde inferior. */
+.home-table--purchases tbody tr:last-child > * { border-bottom: 0; }
+.home-card--table { padding-bottom: 6px; }
+.home-project .home-bars:has(> li:only-child) { align-content: center; }
 
 /* Proyecto sin compras: el recuadro llena el alto, con el mensaje al centro y otros proyectos al pie. */
 .home-project-empty { display: flex; flex-direction: column; gap: 24px; min-height: 480px; padding: 24px; border: 1px dashed var(--color-line-dashed); border-radius: var(--radius-lg); }
@@ -284,6 +302,7 @@
 }
 @media (max-width: 1360px) {
   .home-kpis .home-figure { padding-inline: 12px; }
+  .home-kpis .home-figure__detail { font-size: 13px; }
 }
 @media (max-width: 1100px) {
   .home-layout, .home-project__row { grid-template-columns: minmax(0, 1fr); }
@@ -337,7 +356,7 @@
      se separan un poco (hasta 96 px por fila), de modo que la tarjeta llega al fondo sin huecos dispares. Las
      integraciones opcionales (tercera fila) miden su contenido. */
   .home-rail { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
-  .home-rail__card { display: grid; grid-template-rows: minmax(0, auto) minmax(0, auto); grid-auto-rows: max-content; align-content: stretch; min-height: 0; overflow: hidden; }
+  .home-rail__card { display: grid; grid-template-rows: fit-content(50%) minmax(0, 1fr); grid-auto-rows: max-content; align-content: stretch; min-height: 0; overflow: hidden; }
   .home-rail__section { display: flex; flex-direction: column; min-height: 0; padding: 18px 0; }
   /* En la columna lateral cada caja pide el alto natural de su lista (`--fit-natural`) y la lista se dibuja encima, sin
      sumar al cálculo: así el recorte por filas completas no cambia cuánto alto recibe cada sección. Las filas resaltan
@@ -345,6 +364,9 @@
   .home-rail .home-fit { position: relative; flex: 1 1 auto; height: var(--fit-natural, auto); }
   .home-rail .home-fit__scroll { position: absolute; top: 0; right: -10px; bottom: 0; left: -10px; max-height: 100%; padding-inline: 10px; }
   .home-rail .home-fit__scroll > .home-bars { flex-grow: 1; align-content: space-evenly; max-height: calc(var(--rows, 99) * 96px); }
+  .home-rail .home-fit__scroll > .home-recent { display: flex; flex: 1 0 auto; flex-direction: column; }
+  .home-recent li { display: grid; flex: 1 0 auto; align-content: stretch; }
+  .home-recent a { align-content: center; }
   /* La lista sobresale 10 px a cada lado: la caja no recorta de lado para que su barra de desplazamiento se vea. */
   .home-rail .home-fit { overflow: visible clip; }
   /* Filas compactas en la columna lateral: caben cuatro préstamos y unas cuatro compras en 1280×720. */
@@ -366,7 +388,9 @@
   .home-project__row--chart { flex: 1 1 0; min-height: 196px; }
   .home-project__row--list { flex: 1.15 1 0; min-height: 200px; }
   .home-card .home-fit { flex: 1 1 auto; }
-  .home-project .home-card:not(.home-card--table) .home-fit__scroll > .home-bars { flex-grow: 1; align-content: space-evenly; max-height: calc(var(--rows, 99) * 72px); }
+  .home-project .home-fit__scroll { max-height: none; }
+  .home-rail .home-fit__scroll[data-scrolls] { padding-right: 12px; }
+  .home-project .home-card:not(.home-card--table) .home-fit__scroll > .home-bars { flex-grow: 1; align-content: space-evenly; }
   .home-project-empty { flex: 1; min-height: 0; }
   .home-loading .home-spend { flex: 1 1 0; }
 }
@@ -381,10 +405,10 @@
   .home-recent small { line-height: 17px; }
   .home-project, .home-project__row, .home-kpis { gap: 12px; }
   .home-card { padding: 10px 16px; }
+  .home-card--table { padding-bottom: 4px; }
   .home-card .home-heading { margin-bottom: 8px; }
   .home-kpis .home-figure { padding-block: 8px; }
   .home-kpis .home-figure__value { font-size: clamp(22px, 1.8vw, 26px); line-height: 30px; }
-  .home-project .home-bars { gap: 6px; }
   .home-card__rest { margin-top: 6px; padding-top: 6px; }
   .home-table--purchases :is(tbody th, td) { padding-block: calc(8px + var(--fit-extra, 0px) / 2); }
 }
@@ -392,27 +416,17 @@
    van debajo, con la columna del monto fija para que las barras sigan siendo comparables. */
 @media (min-width: 1101px) and (min-height: 880px) {
   .home-card { padding-block: 12px; }
+  .home-card--table { padding-bottom: 4px; }
   .home-card .home-heading { margin-bottom: 8px; }
-  .home-project .home-bars { gap: 6px; }
+  .home-project .home-bars { gap: 10px; }
   .home-project .home-bars li { grid-template-columns: minmax(0, 1fr) 128px; grid-template-areas: "name name" "track value"; row-gap: 2px; }
   .home-project .home-bars__name, .home-project .home-bars__value b, .home-project .home-bars__value small { line-height: 19px; }
   .home-project .home-bars__value { justify-content: end; }
   .home-card__rest { margin-top: 8px; padding-top: 6px; }
 }
-/* Alto intermedio (portátiles): barra fina pegada a su nombre y el aire entre filas, para que cada par se lea junto. */
-@media (min-width: 1101px) and (min-height: 760px) and (max-height: 879px) {
-  .home-project .home-bars { gap: 12px; }
-  .home-project .home-bars li { row-gap: 2px; }
-  .home-project .home-bars__name, .home-project .home-bars__value b, .home-project .home-bars__value small { line-height: 18px; }
-  .home-project .home-bars__track { height: 4px; }
-}
-/* Ventanas bajas (1280×720): sin barras, una lista limpia de nombre y monto; el porcentaje ya dice la proporción. */
+/* 1280×720: filas más juntas; las barras se mantienen y la lista desplaza. */
 @media (min-width: 1101px) and (min-height: 700px) and (max-height: 759px) {
   .home-project__row--chart { min-height: 176px; }
+  .home-project .home-chart__plot { min-height: 84px; }
   .home-project__row--list { min-height: 218px; }
-  .home-project .home-bars { gap: 0; }
-  .home-project .home-bars li { grid-template-areas: "name value"; padding-block: 5px; }
-  .home-project .home-bars li + li { border-top: 1px solid var(--color-line-soft); }
-  .home-project .home-bars__track { display: none; }
-  .home-card__rest { margin-top: 0; padding-top: 6px; }
 }

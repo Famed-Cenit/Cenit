@@ -36,6 +36,8 @@ export function useWholeRows<Box extends HTMLElement, List extends HTMLElement>(
       scroller.style.bottom = '';
       let available = height();
       const limited = scroller.scrollHeight > available + 1;
+      // Con barra de desplazamiento, el contenido se separa de ella (home.css, `[data-scrolls]`).
+      scroller.toggleAttribute('data-scrolls', limited);
       if (limited) {
         const top = scroller.getBoundingClientRect().top - scroller.scrollTop;
         const bottoms = [...scroller.querySelectorAll<HTMLElement>('[data-row]')].map(row => row.getBoundingClientRect().bottom - top);

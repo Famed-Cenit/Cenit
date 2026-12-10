@@ -166,9 +166,9 @@ test('Inicio por proyecto: toda la fila abre la compra y las migas vuelven al re
   const purchaseId = '00000000-0000-4000-8000-000000000101';
   await page.route('**/api/v1/purchases/projects/99000002*', route => route.fulfill({ json: { data: {
     code: '99000002', name: 'Proyecto de prueba', inCatalog: true, year: '2026', availableYears: [2026], count: 1, amount: '1200000', lineCount: 1, linesWithoutAmount: 0,
-    yearLineTotal: '4800000', providerCount: 1, units: [{ code: '990101', name: 'Unidad de prueba', count: 1, amount: '1200000' }],
+    yearLineTotal: '4800000', providerCount: 12, units: [{ code: '990101', name: 'Unidad de prueba', count: 1, amount: '1200000' }],
     accounts: ['420405', '420401', '420105', '420632'].map(code => ({ code, name: `Cuenta contable de prueba ${code}`, count: 1, amount: '300000' })),
-    providers: [{ name: 'Proveedor de prueba', count: 1, amount: '600000' }, ...['B', 'C', 'D'].map(letter => ({ name: `Proveedor ficticio ${letter}`, count: 0, amount: '200000' }))],
+    providers: [{ name: 'Proveedor de prueba', count: 1, amount: '600000' }, ...Array.from({ length: 11 }, (_, index) => ({ name: `Proveedor ficticio ${index + 1}`, count: 0, amount: '50000' }))],
     monthlyTotals: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, count: index === 9 ? 1 : 0, amount: index === 9 ? '1200000' : '0' })),
     purchases: [{ id: purchaseId, requestNumber: 'QA-PROY-01', sentDate: '2026-10-22', description: 'Materiales de laboratorio', provider: 'Proveedor de prueba', accountingCode: '420405', accountName: 'Comestibles y Bebidas', documentType: 'FACTURA', amount: '1200000' }],
     lastSentDate: '2026-10-22',
@@ -189,11 +189,15 @@ test('Inicio por proyecto: toda la fila abre la compra y las migas vuelven al re
   for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(size);
     await expect.poll(() => page.locator('.admin-content').evaluate(element => element.scrollHeight <= element.clientHeight + 1 && element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.home-project .home-fit__scroll:not(.home-fit__scroll--table)')]
-      .every(list => list.scrollHeight <= list.clientHeight + 1))).toBe(true);
+    // Una lista que no cabe desplaza dentro de su tarjeta y su contenido no toca la barra.
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.home-project .home-fit__scroll')]
+      .every(list => list.scrollHeight <= list.clientHeight + 1 || parseFloat(getComputedStyle(list).paddingRight) >= 12))).toBe(true);
     const [chart, list] = await Promise.all(['chart', 'list'].map(row => page.locator(`.home-project__row--${row} > section`).first().boundingBox()));
     expect(Math.abs(chart!.width - list!.width)).toBeLessThanOrEqual(1);
   }
+  // Every account and provider is listed, even the ones that only show after scrolling.
+  await expect(page.getByRole('region', { name: 'Gasto del proyecto por cuenta contable' }).getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('region', { name: 'Proveedores con más gasto' }).getByRole('listitem')).toHaveCount(12);
   // The project summary reads as its own screen: the breadcrumb goes back to the general Inicio, keeping the year.
   await page.getByRole('navigation', { name: 'Ubicación' }).getByRole('link', { name: 'Inicio', exact: true }).click();
   await expect(page).toHaveURL(/\/administracion\?year=2026$/);

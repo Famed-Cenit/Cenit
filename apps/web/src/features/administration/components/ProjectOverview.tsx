@@ -35,7 +35,7 @@ export function ProjectOverview({ data, currentMonth, suggestions, projectHref, 
     <dl className="home-kpis">
       <Figure label={`Gasto en ${data.year}`} value={amountLabel(data.amount)} detail={`${purchasesLabel(data.count)}${data.lastSentDate ? ` · última ${ago(data.lastSentDate)}` : ''}`} />
       <Figure label={`Parte del gasto de ${data.year}`} value={percent(part)} detail={`de ${amountLabel(data.yearLineTotal)}`}>
-        <dd className="home-figure__share" aria-hidden="true"><i style={{ width: `${Math.max(part * 100, part > 0 ? 1 : 0)}%` }} /></dd>
+        <span className="home-figure__share" aria-hidden="true"><i style={{ width: `${Math.max(part * 100, part > 0 ? 1 : 0)}%` }} /></span>
       </Figure>
       <Figure label="Promedio por compra" value={amountLabel(average.toString())}
         detail={peak && BigInt(peak.amount) > 0n ? `Mes más alto: ${monthLabel(peak.month)}, ${compactAmount(peak.amount)}` : 'Sin montos registrados'} />
@@ -61,39 +61,34 @@ export function ProjectOverview({ data, currentMonth, suggestions, projectHref, 
 
 function Figure({ label, value, detail, children }: { label: string; value: string; detail: string; children?: ReactNode }) {
   return <div className="home-figure home-card"><dt>{label}</dt>
-    <dd className="home-figure__value" title={value}>{value}</dd>
+    <dd className="home-figure__value" title={value}><span>{value}</span>{children}</dd>
     <dd className="home-figure__detail" title={detail}>{detail}</dd>
-    {children}
   </div>;
 }
 
-/** Las tres cuentas con más gasto del proyecto y el resto agrupado. */
+/** Todas las cuentas del proyecto, de mayor a menor; si no caben, la lista desplaza dentro de su tarjeta. */
 function Accounts({ data }: { data: PurchaseProjectSummary }) {
-  const shown = data.accounts.slice(0, 3), rest = BigInt(data.amount) - shown.reduce((sum, account) => sum + BigInt(account.amount), 0n);
-  const rows = [...shown, ...(rest > 0n ? [{ code: null, name: 'Otras cuentas', amount: rest.toString() }] : [])];
-  const largest = largestOf(rows);
+  const largest = largestOf(data.accounts);
+  const named = data.accounts.map(account => ({ ...account, label: account.name ?? (account.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable') }));
   return <section className="home-card" aria-labelledby="accounts-title">
-    <div className="home-heading"><h2 id="accounts-title">Por cuenta contable</h2></div>
-    {rows.length && BigInt(data.amount) > 0n ? <BarList label="Gasto del proyecto por cuenta contable" items={rows.map(row => ({ key: row.code ?? row.name ?? 'none', code: row.code,
-      label: row.name ?? (row.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable'), amount: row.amount, length: relativeLength(row.amount, largest), muted: !row.code, detail: percent(share(row.amount, data.amount)) }))} />
+    <div className="home-heading"><h2 id="accounts-title">Por cuenta contable</h2><span>{data.accounts.length}</span></div>
+    {named.length && BigInt(data.amount) > 0n ? <BarList label="Gasto del proyecto por cuenta contable" items={named.map(row => ({ key: row.code ?? row.label,
+      // El código sólo se muestra cuando dos cuentas se llaman igual; siempre está al pasar el cursor.
+      code: row.code, showCode: named.filter(other => other.label === row.label).length > 1, label: row.label,
+      amount: row.amount, length: relativeLength(row.amount, largest), muted: !row.code, detail: percent(share(row.amount, data.amount)) }))} />
       : <p className="home-muted">Sin cuentas contables registradas.</p>}
   </section>;
 }
 
-/** Los cuatro proveedores con más gasto; los demás se suman en una línea. */
+/** Los proveedores del proyecto, de mayor a menor gasto; si no caben, la lista desplaza dentro de su tarjeta. */
 function Providers({ data }: { data: PurchaseProjectSummary }) {
-  const shown = data.providers.slice(0, 4), largest = largestOf(shown);
-  const rest = BigInt(data.amount) - shown.reduce((sum, provider) => sum + BigInt(provider.amount), 0n);
-  const restCount = data.count - shown.reduce((sum, provider) => sum + provider.count, 0);
-  const others = data.providerCount - shown.filter(provider => provider.name).length;
+  const largest = largestOf(data.providers);
+  const others = data.providerCount - data.providers.filter(provider => provider.name).length;
   return <section className="home-card" aria-labelledby="providers-title">
     <div className="home-heading"><h2 id="providers-title">Proveedores</h2><span>{data.providerCount}</span></div>
-    <BarList label="Proveedores con más gasto" items={shown.map((provider, position) => ({ key: `${position}-${provider.name ?? ''}`, label: provider.name ? nameCase(provider.name) : 'Sin proveedor informado', amount: provider.amount,
+    <BarList label="Proveedores con más gasto" items={data.providers.map((provider, position) => ({ key: `${position}-${provider.name ?? ''}`, label: provider.name ? nameCase(provider.name) : 'Sin proveedor informado', amount: provider.amount,
       length: relativeLength(provider.amount, largest), detail: percent(share(provider.amount, data.amount)) }))} />
-    {restCount > 0 && <p className="home-card__rest">
-      <span>{others > 0 ? `Otros ${others} ${others === 1 ? 'proveedor' : 'proveedores'}` : 'Sin proveedor informado'}</span>
-      <span>{amountLabel(rest.toString())} · {percent(share(rest, data.amount))}</span>
-    </p>}
+    {others > 0 && <p className="home-card__rest">Y {others} {others === 1 ? 'proveedor' : 'proveedores'} más con montos menores.</p>}
   </section>;
 }
 

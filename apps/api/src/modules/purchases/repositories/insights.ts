@@ -95,7 +95,7 @@ export async function projectSummary(db: Db, code: string, year: number | null):
   const unitRows = breakdown(units.rows, 0);
   for (const unit of catalogUnits.rows) if (!unitRows.some(row => row.code === unit.code)) unitRows.push({ code: unit.code, name: unit.name, count: 0, amount: '0' });
   const providers = await db.query<{ name: string | null; count: number; amount: string }>(`SELECT min(p.provider) AS name, count(*)::int AS count,
-      coalesce(sum(p.total_amount), 0)::text AS amount FROM ${scope} GROUP BY p.provider_search ORDER BY coalesce(sum(p.total_amount), 0) DESC, 2 DESC, 1 NULLS LAST LIMIT 8`, [code, year]);
+      coalesce(sum(p.total_amount), 0)::text AS amount FROM ${scope} GROUP BY p.provider_search ORDER BY coalesce(sum(p.total_amount), 0) DESC, 2 DESC, 1 NULLS LAST LIMIT 500`, [code, year]);
   const months = await db.query<{ month: string; count: number; amount: string }>(`WITH months AS (
       SELECT generate_series(make_date(y.year, 1, 1), make_date(y.year, 12, 1), '1 month')::date AS start FROM ${selectedYear('$2')}
     ) SELECT to_char(m.start, 'YYYY-MM') AS month, count(p.id)::int AS count, coalesce(sum(p.total_amount), 0)::text AS amount
