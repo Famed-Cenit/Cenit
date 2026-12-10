@@ -1,3 +1,4 @@
+import { accountRoleLabels } from '@cenit/contracts/auth';
 import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { HouseIcon } from '@phosphor-icons/react/dist/csr/House';
@@ -62,7 +63,8 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
       {({ isActive }) => <><Icon size={18} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" /><span>{link.label}</span></>}
     </NavLink>;
   }
-  const current = navigation.find(link => link.end ? location.pathname === link.to : location.pathname.startsWith(link.to));
+  const links = account.role === 'administrador' ? [...navigation, { to: '/administracion/usuarios', label: 'Usuarios', end: true, icon: UsersIcon }] : navigation;
+  const current = links.find(link => link.end ? location.pathname === link.to : location.pathname.startsWith(link.to));
   const page = location.pathname === '/administracion/perfil' ? 'Mi perfil' : location.pathname === '/administracion/compras/nueva' ? 'Registrar compra'
     : location.pathname === '/administracion/compras/captura' ? 'Registrar capturas'
     : location.pathname === '/administracion/compras/laboratorio' ? 'Revisar datos'
@@ -70,7 +72,7 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
     : location.pathname.startsWith('/administracion/compras/') ? 'Detalle del registro'
     : location.pathname.startsWith('/administracion/bienes') ? assetPage(location.pathname)
     : personnelDocuments[location.pathname] ?? current?.label ?? 'Inicio';
-  const parent = page === current?.label ? null : current?.to === '/administracion/personal' ? { label: 'Personal', to: current.to }
+  const parent = location.pathname === '/administracion/perfil' || page === current?.label ? null : current?.to === '/administracion/personal' ? { label: 'Personal', to: current.to }
     : current?.to === '/administracion/bienes' ? { label: 'Bienes', to: current.to } : { label: 'Compras', to: returnTo };
   const purchaseRegister = location.pathname === '/administracion/compras' || page === 'Detalle del registro';
   const contentPath = purchaseRegister ? '/administracion/compras' : location.pathname;
@@ -81,11 +83,11 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
     main.current?.scrollTo(0, 0); window.scrollTo(0, 0); main.current?.focus({ preventScroll: true });
   }, [contentPath]);
   return <WorkspaceShell sidebarState={sidebarState} className="admin-workspace" skip={{ href: '#admin-content', label: 'Ir al contenido' }}
-    navigationId="admin-navigation" navigationLabel="Navegación administrativa" account={{ name: account.name, role: 'Administrativo' }} accountActions={<AccountProfileLink to="/administracion/perfil" onClick={follow} />} logout={logout}
+    navigationId="admin-navigation" navigationLabel="Navegación administrativa" account={{ name: account.name, role: accountRoleLabels[account.role] }} accountActions={<AccountProfileLink to="/administracion/perfil" onClick={follow} />} logout={logout}
     brand={<NavLink to="/administracion" onClick={follow} className="workspace-brand" aria-label="Cenit, inicio administrativo">Cenit<span>Espacio administrativo</span></NavLink>}
     navigation={<nav className="workspace-nav" aria-label="Sistemas administrativos">
       <p className="workspace-eyebrow">Administración</p>
-      {navigation.map(link => navItem(link))}
+      {links.map(link => navItem(link))}
     </nav>}
     toolbarStart={<nav className="admin-breadcrumb" aria-label="Ubicación"><NavLink to="/administracion" onClick={follow}>Administración</NavLink><CaretRightIcon size={12} aria-hidden="true" />{parent && <><NavLink to={parent.to} onClick={follow}>{parent.label}</NavLink><CaretRightIcon size={12} aria-hidden="true" /></>}<span aria-current="page" data-confirm-fallback tabIndex={-1}>{page}</span></nav>}>
     <main className={`admin-content${location.pathname === '/administracion/personal' ? ' admin-content--fill' : ''}`} id="admin-content" ref={main} tabIndex={-1} onFocusCapture={event => revealFocus(event.target)}>

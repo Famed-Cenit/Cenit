@@ -1,3 +1,4 @@
+import { accountRoleLabels } from '@cenit/contracts/auth';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { NavLink, useSearchParams } from 'react-router';
@@ -81,7 +82,15 @@ export function Academic() {
   useEffect(() => { document.title = 'Cenit · Malla curricular'; return () => { document.title = 'Cenit'; }; }, []);
   const plans = useQuery({ queryKey: ['academic', account.id, 'plans'], queryFn: ({ signal }) => getPlans(signal), retry: retryAcademicRead });
   const available = plans.data?.find(plan => plan.planId === 'nutricion-dietetica');
-  const version = available?.versions.find(v => v.version === 'diagrama-r2')?.version;
+  const hasStudent = account.role === 'estudiante' || studentId !== null;
+  const progress = useQuery({
+    queryKey: ['academic', account.id, 'progress', account.role === 'estudiante' ? 'me' : studentId],
+    queryFn: ({ signal }) => getProgress(account.role === 'estudiante' ? null : studentId, signal),
+    enabled: hasStudent, retry: retryAcademicRead,
+  });
+  const fallbackVersion=available?.versions.find(v=>v.version==='diagrama-r2')?.version ?? available?.versions.filter(v=>v.version.startsWith('argos-')).at(-1)?.version;
+  const importedVersion=progress.data?.origin==='imported' && progress.data.plan.planId===available?.planId ? progress.data.plan.version : undefined;
+  const version=importedVersion ?? fallbackVersion;
   const catalog = useQuery({
     queryKey: ['academic', account.id, available?.planId, version],
     queryFn: ({ signal }) => getPlan(available!.planId, version!, signal), enabled: Boolean(available && version), retry: retryAcademicRead,
@@ -92,21 +101,16 @@ export function Academic() {
   function showRelations(code: string) {
     if (plan) setRelationPreview(previous => previous?.plan === plan && previous.code === code ? previous : { plan, code });
   }
-  const hasStudent = account.role === 'estudiante' || studentId !== null;
-  const progress = useQuery({
-    queryKey: ['academic', account.id, 'progress', account.role === 'estudiante' ? 'me' : studentId, version],
-    queryFn: ({ signal }) => getProgress(account.role === 'estudiante' ? null : studentId, signal),
-    enabled: Boolean(plan) && hasStudent, retry: retryAcademicRead,
-  });
   const restoredStudent = !selectedStudent && pendingStudent && progress.data?.student.id === pendingStudent ? progress.data.student : null;
   useEffect(() => { if (restoredStudent) { setSelectedStudent(restoredStudent); setPendingStudent(null); } }, [restoredStudent]);
   const restoringStudent = Boolean(pendingStudent) && !selectedStudent && !progress.error;
   const matchingProgress = progress.data?.plan.planId === plan?.planId && progress.data?.plan.version === plan?.version ? progress.data : undefined;
+  const importSummary = matchingProgress?.importSummary;
   const courseProgress = useMemo(() => new Map(matchingProgress?.courses.map(course => [course.code, course])), [matchingProgress]);
   const groups = useMemo(() => plan ? groupBySemester(plan.courses) : [], [plan]);
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
-  const role = account.role === 'docente' ? 'Docente' : 'Estudiante';
+  const role = accountRoleLabels[account.role];
   useEffect(() => {
     const element = board.current;
     if (!element) return;
@@ -152,8 +156,13 @@ export function Academic() {
               {hasStudent && <>
               {progress.isPending && <ProgressSkeleton />}
               {progress.error && <div className="academic-inline-error"><p role="alert">{progress.error instanceof HttpError && progress.error.status === 404 ? 'Este estudiante aún no tiene un perfil académico preparado.' : progress.error.message}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
+              {!progress.error && importSummary && <p className="academic-inline-error" role="status">
+                {importSummary.totalRows === 0
+                  ? `El respaldo de Argos no trae registros de historial para este estudiante. La malla del catálogo ${importSummary.catalog} se muestra con todos los ramos como «Sin información».`
+                  : `Carga piloto del catálogo ${importSummary.catalog}. Se muestran los intentos que coinciden con la malla y las electivas que Argos asignó a un bloque. Hay ${importSummary.excludedRows} registros excluidos en la fuente, ${importSummary.unmappedRows} sin correspondencia y ${importSummary.conflictRows} en conflicto. Sin información no significa no cursada.`}
+              </p>}
               {!progress.error && plan && matchingProgress && <StudentProgressSummary plan={plan} progress={matchingProgress} />}
-              {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
+              {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).filter(([status])=>status!=='unknown' || matchingProgress.origin==='imported').map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
               </>}
             </section>
             {plan && (boardScroll.previous || boardScroll.next) && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
@@ -215,11 +224,11 @@ export function Academic() {
                         setDetail(course);
                       }}>
                         <span className="academic-course__origin-ring" aria-hidden="true" />
-                        <span className="academic-course__name">{label}</span>
+                        <span className="academic-course__name" title={course.name}>{label}</span>
                         <span id={`academic-course-meta-${course.code}`} className="academic-course__footer">
                           {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : relation === 'direct' ? 'Relación directa' : 'Relación indirecta'}. Relación de referencia.</span>}
-                          {record && <span className={`academic-progress-badge academic-progress-badge--${record.status}`}>{progressLabels[record.status]}</span>}
-                          <span>{course.credits === null ? 'SCT no informados' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
+                          {record && <span className={record.status==='unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`} title={progressLabels[record.status]}>{progressLabels[record.status]}</span>}
+                          <span title={course.credits===null?'Créditos no informados':plan.version.startsWith('argos-')?'Créditos del respaldo':'Créditos SCT'}>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
                         </span>
                       </button></li>;
                     })}</ul>
@@ -227,7 +236,9 @@ export function Academic() {
                 })}
               </div>
             </div>
-            {relationOrigin && <div className="academic-relation-legend" aria-label="Relaciones resaltadas"><span className="academic-relation-key academic-relation-key--origin">Origen</span><span className="academic-relation-key academic-relation-key--direct">Directa</span><span className="academic-relation-key academic-relation-key--indirect">Indirecta</span>{!plan.isExample && <span>Relaciones de referencia</span>}</div>}
+            <div className="academic-relation-legend-space">
+              {relationOrigin && <div className="academic-relation-legend" aria-label="Relaciones resaltadas"><span className="academic-relation-key academic-relation-key--origin">Origen</span><span className="academic-relation-key academic-relation-key--direct">Directa</span><span className="academic-relation-key academic-relation-key--indirect">Indirecta</span>{!plan.isExample && <span>Relaciones de referencia</span>}</div>}
+            </div>
           </>}
         </main>
     {detail !== null && plan && !error && <CatalogDetails key={detail.code} course={detail} plan={plan} progress={!progress.error ? courseProgress.get(detail.code) : undefined} student={matchingProgress?.student} statuses={!progress.error ? courseProgress : undefined} onClose={() => setDetail(null)} />}

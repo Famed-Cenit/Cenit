@@ -56,9 +56,20 @@ export class AcademicRepository {
     return this.snapshot(async db => {
       const { rows } = await db.query<{ id: string; name: string; rut: string; enrollment_id: string; version_id: string; plan_id: string; version: string }>(`SELECT s.id,s.name,s.rut,e.id AS enrollment_id,e.version_id,v.plan_id,v.version FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id JOIN cenit.academic_versions v ON v.id=e.version_id WHERE s.id=$1 AND v.plan_id='nutricion-dietetica' AND v.status='published'`, [studentId]);
       const student = rows[0]; if (!student) return null;
+      const imported = (await db.query<{source_catalog:string;total:string;included:string;excluded:string;unmapped:string;conflicts:string}>(`SELECT b.source_catalog,
+        count(r.id)::text AS total,count(r.id) FILTER(WHERE r.disposition='included')::text AS included,
+        count(r.id) FILTER(WHERE r.disposition='excluded')::text AS excluded,count(r.id) FILTER(WHERE r.disposition='unmapped')::text AS unmapped,
+        count(r.id) FILTER(WHERE r.disposition='conflict')::text AS conflicts
+        FROM cenit.academic_import_students i JOIN cenit.academic_import_batches b ON b.id=i.batch_id
+        LEFT JOIN cenit.academic_import_records r ON r.batch_id=i.batch_id AND r.student_id=i.student_id
+        WHERE i.student_id=$1 AND i.enrollment_id=$2 GROUP BY b.source_catalog`,[student.id,student.enrollment_id])).rows[0];
       const { rows: courses } = await db.query<{ code: string }>('SELECT code FROM cenit.academic_courses WHERE version_id=$1 ORDER BY display_order', [student.version_id]);
       const { rows: attempts } = await db.query<{ course_code: string; attempt_number: number; status: Attempt['status']; grade: string | null }>('SELECT course_code,attempt_number,status,grade FROM cenit.academic_attempts WHERE enrollment_id=$1 ORDER BY course_code,attempt_number', [student.enrollment_id]);
-      return { data: { student: { id: student.id, name: student.name, rut: student.rut }, plan: { planId: student.plan_id, version: student.version }, origin: 'demo', courses: buildProgress(courses, attempts.map(a => ({ code: a.course_code, attempt: { attemptNumber: a.attempt_number, status: a.status, grade: formatAcademicGrade(a.grade) } as Attempt }))) } };
+      const progress=buildProgress(courses, attempts.map(a => ({ code: a.course_code, attempt: { attemptNumber: a.attempt_number, status: a.status, grade: formatAcademicGrade(a.grade) } as Attempt })));
+      return { data: { student: { id: student.id, name: student.name, rut: student.rut }, plan: { planId: student.plan_id, version: student.version },
+        origin: imported ? 'imported' : 'demo',
+        ...(imported ? {importSummary:{catalog:imported.source_catalog,status:'partial' as const,totalRows:Number(imported.total),projectedAttempts:Number(imported.included),excludedRows:Number(imported.excluded),unmappedRows:Number(imported.unmapped),conflictRows:Number(imported.conflicts)}} : {}),
+        courses: imported ? progress.map(course=>course.status==='notTaken'?{...course,status:'unknown' as const}:course) : progress } };
     });
   }
 }

@@ -67,13 +67,17 @@ export const AttemptSchema = Type.Union([
 export type Attempt = Static<typeof AttemptSchema>;
 export const CourseProgressSchema = Type.Object({
   code: CourseCodeSchema,
-  status: Type.Union([Type.Literal('passed'), Type.Literal('failed'), Type.Literal('inProgress'), Type.Literal('notTaken')]),
+  status: Type.Union([Type.Literal('passed'), Type.Literal('failed'), Type.Literal('inProgress'), Type.Literal('notTaken'), Type.Literal('unknown')]),
   attemptCount: Type.Integer({ minimum: 0 }), passingGrade: Type.Union([PassingGradeSchema, Type.Null()]),
   attempts: Type.Array(AttemptSchema),
 }, strict);
 export const ProgressResponseSchema = Type.Object({ data: Type.Object({
   student: StudentSchema, plan: Type.Object({ planId: SlugSchema, version: SlugSchema }, strict),
-  courses: Type.Array(CourseProgressSchema, { maxItems: 500 }), origin: Type.Literal('demo'),
+  courses: Type.Array(CourseProgressSchema, { maxItems: 500 }), origin: Type.Union([Type.Literal('demo'),Type.Literal('imported')]),
+  importSummary: Type.Optional(Type.Object({ catalog: SlugSchema, status: Type.Literal('partial'),
+    totalRows: Type.Integer({ minimum: 0 }), projectedAttempts: Type.Integer({ minimum: 0 }),
+    excludedRows: Type.Integer({ minimum: 0 }), unmappedRows: Type.Integer({ minimum: 0 }), conflictRows: Type.Integer({ minimum: 0 }),
+  }, strict)),
 }, strict) }, strict);
 export type ProgressResponse = Static<typeof ProgressResponseSchema>;
 export type PlansResponse = Static<typeof PlansResponseSchema>;

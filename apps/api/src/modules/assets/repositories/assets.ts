@@ -24,8 +24,12 @@ const assetRows = `SELECT a.*, ${code('a')} AS code, a.registered_on::text AS re
     WHEN p.id IS NOT NULL AND NOT p.active THEN 'revisar' WHEN p.id IS NOT NULL THEN 'asignado' ELSE 'sin_responsable' END AS status,
   a.search_text || ' ' || lower(${code('a')}) || ' ' || coalesce(cenit.normalize_purchase_search(p.name || ' ' || coalesce(p.unit, '')), '') AS haystack
   FROM cenit.assets a LEFT JOIN cenit.asset_people p ON p.id = a.custodian_id
-  LEFT JOIN cenit.asset_loan_items li ON li.asset_id = a.id AND EXISTS (SELECT 1 FROM cenit.asset_loans x WHERE x.id = li.loan_id AND x.returned_on IS NULL)
-  LEFT JOIN cenit.asset_loans l ON l.id = li.loan_id LEFT JOIN cenit.asset_people b ON b.id = l.borrower_id`;
+  LEFT JOIN LATERAL (
+    SELECT loan.id, loan.year, loan.number, loan.borrower_id, loan.loaned_on, loan.due_on
+    FROM cenit.asset_loan_items li JOIN cenit.asset_loans loan ON loan.id = li.loan_id
+    WHERE li.asset_id = a.id AND loan.returned_on IS NULL
+    ORDER BY loan.loaned_on DESC, loan.created_at DESC, loan.id DESC LIMIT 1
+  ) l ON true LEFT JOIN cenit.asset_people b ON b.id = l.borrower_id`;
 
 // «Por revisar»: el responsable ya no pertenece, aunque el bien siga prestado (el estado mostrado conserva la prioridad del préstamo).
 const reviewPredicate = (alias: string) => `(${alias}.person_id IS NOT NULL AND NOT ${alias}.person_active)`;

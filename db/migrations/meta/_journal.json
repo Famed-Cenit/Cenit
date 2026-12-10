@@ -113,6 +113,27 @@
       "when": 1796435100617,
       "tag": "0015_deleted_purchase_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796864508858,
+      "tag": "0014_user_administration",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796864508859,
+      "tag": "0015_academic_pilot_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796867625562,
+      "tag": "0018_academic_import_options",
+      "breakpoints": true
     }
   ]
 }

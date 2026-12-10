@@ -1,3 +1,4 @@
+import { accountRoleLabels } from '@cenit/contracts/auth';
 import type { MouseEvent } from 'react';
 import { NavLink } from 'react-router';
 import { GearIcon } from '@phosphor-icons/react/dist/csr/Gear';
@@ -5,7 +6,7 @@ import { useAuth } from '../model/session.js';
 import { useProfile } from '../model/profile.js';
 import { ProfileAvatar } from './ProfileAvatar.js';
 
-const roleLabels = { administrativo: 'Administrativo', docente: 'Docente', estudiante: 'Estudiante' };
+const roleLabels = accountRoleLabels;
 export function AccountProfileLink({ to, onClick }: { to: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const account = useAuth().session!.account;
   const profile = useProfile();

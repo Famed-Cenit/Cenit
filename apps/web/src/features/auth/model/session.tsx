@@ -12,7 +12,7 @@ type State = { status: Status; session: Session | null; message: string; notice?
 type Auth = State & { login: (input: LoginRequest) => Promise<void>; loginGoogle: (credential: string, signal: AbortSignal) => Promise<void>; logout: () => Promise<void>; refresh: () => Promise<void> };
 const Context = createContext<Auth | null>(null);
 const expiredMessage = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
-export const destination = (session: Session) => session.account.role === 'administrativo' ? '/administracion' : '/academico';
+export const destination = (session: Session) => ['administrativo', 'administrador'].includes(session.account.role) ? '/administracion' : '/academico';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();

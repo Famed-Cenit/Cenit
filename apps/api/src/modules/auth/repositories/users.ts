@@ -1,0 +1,85 @@
+import { randomUUID } from 'node:crypto';
+import type pg from 'pg';
+import type { ManagedUser, UserCreate, UserUpdate, UsersQuery, UsersResponse } from '@cenit/contracts/auth';
+import { ApiError } from '../../../infrastructure/errors.js';
+import { readGoogleEmailPolicy, type GoogleEmailPolicy } from '../services/google-policy.js';
+
+// Bootstrap and changes share this lock, including changes to the last administrator.
+export const USER_MANAGEMENT_LOCK = 1390001;
+const projection = `a.id,a.email,a.name,a.role,a.active,coalesce(w.email,a.email) AS "googleEmail",
+  (a.google_access_enabled AND w.account_id IS NOT NULL) AS "googleEnabled",
+  (g.account_id IS NOT NULL) AS "googleLinked",a.user_version AS version`;
+const joins = 'FROM cenit.accounts a LEFT JOIN cenit.google_authorizations w ON w.account_id=a.id LEFT JOIN cenit.google_identities g ON g.account_id=a.id';
+
+export class UsersRepository {
+  constructor(private readonly pool: pg.Pool, private readonly emailAllowed: GoogleEmailPolicy = readGoogleEmailPolicy()) {}
+  async list(query: UsersQuery): Promise<UsersResponse> {
+    const page = query.page ?? 1;
+    const values = [query.q?.trim() ?? '', query.role ?? null, query.status === undefined ? null : query.status === 'active'];
+    const where = `WHERE ($1='' OR strpos(lower(a.name),lower($1))>0 OR strpos(lower(a.email),lower($1))>0 OR strpos(lower(coalesce(w.email,'')),lower($1))>0)
+      AND ($2::text IS NULL OR a.role=$2) AND ($3::boolean IS NULL OR a.active=$3)`;
+    const db = await this.pool.connect();
+    try {
+      await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const total = Number((await db.query(`SELECT count(*) AS total ${joins} ${where}`, values)).rows[0].total);
+      const data = (await db.query<ManagedUser>(`SELECT ${projection} ${joins} ${where} ORDER BY lower(a.name),a.id LIMIT 20 OFFSET $4`, [...values, (page-1)*20])).rows;
+      await db.query('COMMIT'); return { data, total, page, pageSize: 20 };
+    } catch (error) { await db.query('ROLLBACK'); throw error; } finally { db.release(); }
+  }
+  private async manage<T>(actorId: string, action: (db: pg.PoolClient) => Promise<T>): Promise<T> {
+    const db = await this.pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query('SELECT pg_advisory_xact_lock($1)', [USER_MANAGEMENT_LOCK]);
+      const actor = (await db.query('SELECT role,active FROM cenit.accounts WHERE id=$1 FOR UPDATE', [actorId])).rows[0];
+      if (!actor?.active || actor.role !== 'administrador') throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a la gestión de usuarios.');
+      const result = await action(db);
+      await db.query('COMMIT'); return result;
+    } catch (error) {
+      await db.query('ROLLBACK');
+      if ((error as { code?: string }).code === '23505') throw new ApiError(409, 'USER_EMAIL_CONFLICT', 'El correo ya corresponde a una cuenta o autorización.');
+      throw error;
+    } finally { db.release(); }
+  }
+  private async read(db: pg.PoolClient, id: string): Promise<ManagedUser> {
+    return (await db.query<ManagedUser>(`SELECT ${projection} ${joins} WHERE a.id=$1`, [id])).rows[0]!;
+  }
+  async create(actorId: string, input: UserCreate): Promise<ManagedUser> {
+    const email = input.email.trim().toLowerCase(), name = input.name.trim();
+    if (!name) throw new ApiError(400, 'VALIDATION_ERROR', 'Indica el nombre de la persona.');
+    if (!this.emailAllowed(email)) throw new ApiError(400, 'GOOGLE_EMAIL_NOT_ALLOWED', 'Usa un correo de los dominios institucionales autorizados.');
+    return this.manage(actorId, async db => {
+      if ((await db.query('SELECT 1 FROM cenit.accounts WHERE email=$1 UNION ALL SELECT 1 FROM cenit.google_authorizations WHERE email=$1', [email])).rowCount) {
+        throw new ApiError(409, 'USER_EMAIL_CONFLICT', 'El correo ya corresponde a una cuenta o autorización.');
+      }
+      const id = randomUUID();
+      await db.query('INSERT INTO cenit.accounts(id,email,name,role,password_hash) VALUES($1,$2,$3,$4,NULL)', [id,email,name,input.role]);
+      await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2)', [id,email]);
+      return this.read(db,id);
+    });
+  }
+  async update(actorId: string, id: string, input: UserUpdate): Promise<ManagedUser> {
+    if (!input.name.trim()) throw new ApiError(400, 'VALIDATION_ERROR', 'Indica el nombre de la persona.');
+    return this.manage(actorId, async db => {
+      const target = (await db.query<{ password_hash: string | null }>('SELECT password_hash FROM cenit.accounts WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!target) throw new ApiError(404, 'USER_NOT_FOUND', 'La cuenta no existe.');
+      const current = await this.read(db,id);
+      if (current.version !== input.expectedVersion) throw new ApiError(409, 'USER_CONFLICT', 'La cuenta cambió. Recarga su versión antes de volver a guardar.');
+      if (current.role !== input.role && (current.role === 'estudiante' || input.role === 'estudiante')) throw new ApiError(400, 'STUDENT_ROLE_FIXED', 'Las cuentas de estudiantes conservan su rol y su asociación académica.');
+      if (actorId === id && (current.role !== input.role || !input.active)) throw new ApiError(409, 'SELF_ACCOUNT_CHANGE', 'No puedes cambiar tu propio rol ni desactivar tu cuenta.');
+      if (actorId === id && !input.googleEnabled && !target.password_hash) throw new ApiError(409, 'SELF_GOOGLE_ACCESS', 'Google es tu único acceso. Otro administrador debe gestionar su retirada.');
+      if (current.active && current.role === 'administrador' && (!input.active || input.role !== 'administrador')) {
+        const count = Number((await db.query("SELECT count(*) AS n FROM cenit.accounts WHERE active AND role='administrador'")).rows[0].n);
+        if (count <= 1) throw new ApiError(409, 'LAST_ADMINISTRATOR', 'Debe permanecer al menos un administrador activo.');
+      }
+      if (input.googleEnabled && !this.emailAllowed(current.googleEmail)) throw new ApiError(400, 'GOOGLE_EMAIL_NOT_ALLOWED', 'Ese correo no pertenece a un dominio autorizado en este entorno.');
+      if (input.googleEnabled) await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2) ON CONFLICT(account_id) DO NOTHING', [id,current.googleEmail]);
+      await db.query('UPDATE cenit.accounts SET name=$2,role=$3,active=$4,google_access_enabled=$5,user_version=user_version+1,updated_at=greatest(now(),updated_at) WHERE id=$1', [id,input.name.trim(),input.role,input.active,input.googleEnabled]);
+      if (current.role !== input.role || !input.active || (current.googleEnabled && !input.googleEnabled)) {
+        await db.query('UPDATE cenit.sessions SET revoked_at=greatest(now(),created_at) WHERE account_id=$1 AND revoked_at IS NULL', [id]);
+        await db.query('DELETE FROM cenit.google_challenges WHERE account_id=$1', [id]);
+      }
+      return this.read(db,id);
+    });
+  }
+}
