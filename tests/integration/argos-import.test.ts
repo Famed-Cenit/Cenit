@@ -15,8 +15,14 @@ import { loadCatalog } from '../../db/seeds/load-academic.js';
 
 const suffix=randomBytes(6).toString('hex');
 const database=`cenit_academic_pilot_test_${suffix}`;
-const url=new URL(process.env.ACADEMIC_TEST_ADMIN_URL_FILE ? readFileSync(process.env.ACADEMIC_TEST_ADMIN_URL_FILE,'utf8').trim() : 'postgres://cenit_admin@127.0.0.1:55432/postgres');
-if(!process.env.ACADEMIC_TEST_ADMIN_URL_FILE) url.password=readFileSync('.local/secrets/postgres-password','utf8').trim();
+// La misma conexión de pruebas que las demás integraciones: archivo indicado, la de CI o la local.
+const adminUrl=(()=>{
+  if(process.env.ACADEMIC_TEST_ADMIN_URL_FILE) return readFileSync(process.env.ACADEMIC_TEST_ADMIN_URL_FILE,'utf8').trim();
+  if(process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const local=new URL('postgres://cenit_admin@127.0.0.1:55432/postgres');
+  local.password=readFileSync('.local/secrets/postgres-password','utf8').trim(); return local.href;
+})();
+const url=new URL(adminUrl);
 const admin=createTestPool({connectionString:url.href});
 const target=new URL(url); target.pathname=`/${database}`;
 const pool=createTestPool({connectionString:target.href});
