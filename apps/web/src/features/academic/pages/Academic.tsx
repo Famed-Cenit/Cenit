@@ -17,7 +17,7 @@ import { getPlans, getPlan, getProgress, retryAcademicRead } from '../api/academ
 import { groupBySemester, semesterLabel } from '../model/group-by-semester.js';
 import { courseLabel } from '../model/course-label.js';
 import { CatalogDetails } from '../components/CatalogDetails.js';
-import { StudentLookup, type Student } from '../components/StudentLookup.js';
+import { StudentLookup, type StudentLookupHandle, type Student } from '../components/StudentLookup.js';
 import { StudentProgressSummary } from '../components/StudentProgressSummary.js';
 import { progressLabels } from '../model/progress-presentation.js';
 import { courseRelations } from '../model/course-relations.js';
@@ -27,7 +27,8 @@ import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import '../academic.css';
 
 // Estado de la fuente principal del catálogo; una malla validada institucionalmente no necesita etiqueta.
-const catalogStatusLabels = { example: 'Catálogo de ejemplo', teamReviewed: 'Validación institucional pendiente', clientValidated: null } as const;
+// La cabecera sólo avisa cuando el catálogo es inventado; la revisión de cada fuente se lee en el detalle del ramo.
+const catalogStatusLabels = { example: 'Catálogo de ejemplo', teamReviewed: null, clientValidated: null } as const;
 
 function BoardSkeleton() {
   return <>
@@ -49,8 +50,9 @@ function ProgressSkeleton() {
   return <>
     <LoadingLabel>Cargando el avance curricular…</LoadingLabel>
     <div className="academic-student-summary" aria-hidden="true">
-      <div className="academic-student-summary__person"><Skeleton className="academic-loading-avatar" width="34px" height="34px" /><div><Skeleton width="8rem" /><Skeleton width="6rem" /></div></div>
-      <div className="academic-student-summary__credits"><Skeleton width="56%" height="18px" /><Skeleton height="8px" /><Skeleton width="85%" height="18px" /></div>
+      <div className="academic-student-card"><div className="academic-student-summary__person"><Skeleton className="academic-loading-avatar" width="40px" height="40px" /><div><Skeleton width="8rem" /><Skeleton width="6rem" /></div></div></div>
+      <div className="academic-student-card academic-student-summary__credits"><Skeleton width="56%" height="18px" /><Skeleton height="8px" /></div>
+      <div className="academic-student-card"><Skeleton width="18rem" height="34px" /></div>
     </div>
   </>;
 }
@@ -66,6 +68,7 @@ export function Academic() {
   const [boardScroll, setBoardScroll] = useState({ previous: false, next: false });
   const [boardDragging, setBoardDragging] = useState(false);
   const [detail, setDetail] = useState<AcademicCourse | null>(null);
+  const lookup = useRef<StudentLookupHandle>(null);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   // El docente conserva al estudiante elegido en la URL para que recargar o volver no pierda el contexto.
   const [params, setParams] = useSearchParams();
@@ -105,7 +108,6 @@ export function Academic() {
   useEffect(() => { if (restoredStudent) { setSelectedStudent(restoredStudent); setPendingStudent(null); } }, [restoredStudent]);
   const restoringStudent = Boolean(pendingStudent) && !selectedStudent && !progress.error;
   const matchingProgress = progress.data?.plan.planId === plan?.planId && progress.data?.plan.version === plan?.version ? progress.data : undefined;
-  const importSummary = matchingProgress?.importSummary;
   const courseProgress = useMemo(() => new Map(matchingProgress?.courses.map(course => [course.code, course])), [matchingProgress]);
   const groups = useMemo(() => plan ? groupBySemester(plan.courses) : [], [plan]);
   const error = plans.error ?? catalog.error;
@@ -141,36 +143,28 @@ export function Academic() {
       </details>
     </nav>}
     toolbarClassName="academic-toolbar cenit-page-enter"
-    toolbarStart={<div><h1 ref={heading} tabIndex={-1}>Malla curricular</h1><p className="academic-toolbar__subtitle">{plan?.name ?? 'Nutrición y Dietética'}</p></div>}
-    toolbarEnd={plan && catalogStatusLabels[plan.source.validationStatus] && <div className="academic-toolbar__meta">
-      <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>
+    toolbarStart={<>
+      <div><h1 ref={heading} tabIndex={-1}>Malla curricular</h1><p className="academic-toolbar__subtitle">{plan?.name ?? 'Nutrición y Dietética'}</p></div>
+      {account.role === 'docente' && !restoringStudent && !error && (loading || plan) && <StudentLookup ref={lookup} accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
+    </>}
+    toolbarEnd={plan && !error && <div className="academic-toolbar__meta">
+      {(boardScroll.previous || boardScroll.next) && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres anteriores" aria-controls="academic-semesters" disabled={!boardScroll.previous} onClick={() => board.current?.scrollBy({ left: -board.current.clientWidth * .8 })}><CaretLeftIcon size={16} weight="regular" aria-hidden="true" /></button>
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres siguientes" aria-controls="academic-semesters" disabled={!boardScroll.next} onClick={() => board.current?.scrollBy({ left: board.current.clientWidth * .8 })}><CaretRightIcon size={16} weight="regular" aria-hidden="true" /></button>
+      </div>}
+      {catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
     </div>}>
         <main id="academic-content" className="academic-content" tabIndex={-1}>
           <SessionWarning expiresAt={auth.session!.expiresAt} logout={auth.logout} />
           {error && <div className="cenit-empty"><span className="cenit-empty__icon"><InfoIcon size={26} aria-hidden="true" /></span><h2>{error instanceof HttpError && error.status === 403 ? 'Acceso no autorizado' : 'No pudimos cargar la malla'}</h2><p role="alert">{error.message}</p><button className="cenit-button" type="button" onClick={() => { void (plans.error ? plans.refetch() : catalog.refetch()); }}>Reintentar</button></div>}
           {!loading && !error && !version && <div className="cenit-empty"><span className="cenit-empty__icon"><BookOpenIcon size={26} aria-hidden="true" /></span><h2>La malla todavía no está disponible</h2><p>La malla vigente de Nutrición y Dietética aún no está publicada.</p><button className="cenit-button" type="button" onClick={() => { void plans.refetch(); }}>Volver a consultar</button></div>}
           {!error && (loading || plan) && <>
-            <div className="academic-board-context">
-            <section className="academic-progress-context" aria-label="Avance curricular">
-              {account.role === 'docente' && !restoringStudent && <StudentLookup accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
-              {hasStudent && <>
+            {hasStudent && <section className="academic-progress-context" aria-label="Avance curricular">
               {progress.isPending && <ProgressSkeleton />}
               {progress.error && <div className="academic-inline-error"><p role="alert">{progress.error instanceof HttpError && progress.error.status === 404 ? 'Este estudiante aún no tiene un perfil académico preparado.' : progress.error.message}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
-              {!progress.error && importSummary && <p className="academic-inline-error" role="status">
-                {importSummary.totalRows === 0
-                  ? `El respaldo de Argos no trae registros de historial para este estudiante. La malla del catálogo ${importSummary.catalog} se muestra con todos los ramos como «Sin información».`
-                  : `Carga piloto del catálogo ${importSummary.catalog}. Se muestran los intentos que coinciden con la malla y las electivas que Argos asignó a un bloque. Hay ${importSummary.excludedRows} registros excluidos en la fuente, ${importSummary.unmappedRows} sin correspondencia y ${importSummary.conflictRows} en conflicto. Sin información no significa no cursada.`}
-              </p>}
-              {!progress.error && plan && matchingProgress && <StudentProgressSummary plan={plan} progress={matchingProgress} />}
+              {!progress.error && plan && matchingProgress && <StudentProgressSummary key={matchingProgress.student.id} plan={plan} progress={matchingProgress} onClear={account.role === 'docente' ? () => lookup.current?.drop() : undefined} />}
               {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).filter(([status])=>status!=='unknown' || matchingProgress.origin==='imported').map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
-              </>}
-            </section>
-            {plan && (boardScroll.previous || boardScroll.next) && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
-              <span className="academic-board-hint">Arrastra para recorrer</span>
-              <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres anteriores" aria-controls="academic-semesters" disabled={!boardScroll.previous} onClick={() => board.current?.scrollBy({ left: -board.current.clientWidth * .8 })}><CaretLeftIcon size={16} weight="regular" aria-hidden="true" /></button>
-              <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres siguientes" aria-controls="academic-semesters" disabled={!boardScroll.next} onClick={() => board.current?.scrollBy({ left: board.current.clientWidth * .8 })}><CaretRightIcon size={16} weight="regular" aria-hidden="true" /></button>
-            </div>}
-            </div>
+            </section>}
             {loading && <BoardSkeleton />}
           </>}
           {!error && plan && <>

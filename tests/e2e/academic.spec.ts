@@ -54,7 +54,11 @@ test('piloto importado usa su catálogo y distingue historial ausente', async ({
   await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:importedProgress}}));
   await login(page,'estudiante');
   await expect(page.getByText('Historial parcial · Catálogo 202610',{exact:true})).toBeVisible();
-  await expect(page.getByText(/Sin información no significa/)).toBeVisible();
+  await expect(page.getByText('«Sin información» no significa no cursada.')).toBeVisible();
+  await page.getByRole('button', { name: 'Ver detalle', exact: true }).click();
+  await expect(page.getByText(/1 registros excluidos en la fuente, 1 sin correspondencia/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ocultar detalle', exact: true }).click();
+  await expect(page.getByText(/registros excluidos/)).toHaveCount(0);
   await expect(page.locator('.academic-progress-dot--unknown')).not.toHaveCount(0);
   await expect(page.getByText('Créditos SCT aprobados',{exact:true})).toHaveCount(0);
   await expect(page.locator('.academic-course--unknown .academic-progress-badge')).toHaveCount(0);
@@ -85,7 +89,7 @@ test('piloto importado usa su catálogo y distingue historial ausente', async ({
 async function chooseStudent(page: import('@playwright/test').Page, name: string) {
   await expect(page.locator('.academic-students')).toBeVisible();
   await page.getByLabel('Buscar estudiante', { exact: true }).fill(name);
-  await page.locator('.academic-students__results').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await page.locator('.academic-students__results').getByRole('option', { name: new RegExp(`^${name}`) }).click();
 }
 
 async function expectLatestGrade(page: import('@playwright/test').Page, grade: string) {
@@ -549,11 +553,11 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   const results = page.locator('.academic-students__results');
   await expect(results).toHaveCount(0);
   await page.getByLabel('Buscar estudiante', { exact: true }).fill('Demo');
-  await expect(results.getByRole('button')).toHaveCount(3);
+  await expect(results.getByRole('option')).toHaveCount(3);
   await page.screenshot({ path: testInfo.outputPath('busqueda-docente-1440.png') });
   await page.getByLabel('Buscar estudiante', { exact: true }).fill('211234563');
-  await expect(results.getByRole('button')).toHaveCount(1);
-  await results.getByRole('button', { name: /^Camila Demo/ }).click();
+  await expect(results.getByRole('option')).toHaveCount(1);
+  await results.getByRole('option', { name: /^Camila Demo/ }).click();
   await expect(page.getByLabel('Buscar estudiante', { exact: true })).toBeFocused();
   await expect(page.getByRole('region', { name: 'Avance curricular', exact: true })).toContainText('Camila Demo');
   const board = page.getByRole('region', { name: 'Asignaturas por semestre', exact: true });
@@ -567,10 +571,12 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   await expectLatestGrade(page, '6,5');
   await expect(page.getByRole('button', { name: 'Cambiar estudiante', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Buscar estudiante', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('21.123.456-3');
+  // Cerrado, el campo queda libre para el siguiente: el nombre se lee en la ficha de la misma barra.
+  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('');
+  await expect(page.locator('.academic-student-summary__person')).toContainText('Camila Demo');
   await expectLatestGrade(page, '6,5');
   await page.getByLabel('Buscar estudiante', { exact: true }).fill('Estudiante');
-  await expect(results.getByRole('button')).toHaveCount(1);
+  await expect(results.getByRole('option')).toHaveCount(1);
   await expect(first).not.toContainText('Aprobada');
   await page.getByRole('button', { name: 'Limpiar', exact: true }).click();
   await expect(results).toHaveCount(0);
@@ -596,10 +602,10 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`avance-${viewport.width}.png`) });
   }
-  // Recargar conserva al estudiante elegido y el RUT editable, con foco en el título.
+  // Recargar conserva al estudiante elegido en el campo, con foco en el título.
   await expect(page).toHaveURL(/estudiante=/);
   await page.reload();
-  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('20.123.456-5');
+  await expect(page.locator('.academic-student-summary__person')).toContainText('Estudiante Demo');
   await expect(page.locator('#academic-students-search')).toBeVisible();
   await expect(page.locator('.academic-students__results')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Malla curricular', exact: true })).toBeFocused();
@@ -632,16 +638,19 @@ test('búsqueda automática por coincidencias y formato/verificación de RUT mie
   const name = page.getByLabel('Buscar estudiante', { exact: true });
   const rut = page.getByLabel('Buscar estudiante', { exact: true });
   await expect(results).toHaveCount(0);
+  await name.click();
+  await expect(name).toHaveAttribute('placeholder', 'Busca por nombre o RUT');
+  await expect(page.locator('.academic-students__panel')).toHaveCount(0);
   await name.pressSequentially('cam');
-  await expect(results.getByRole('button')).toHaveCount(1);
+  await expect(results.getByRole('option')).toHaveCount(1);
   await expect(results).toContainText('Camila Demo');
   await name.fill('');
   await rut.pressSequentially('21');
-  await expect(results.getByRole('button')).toHaveCount(1);
+  await expect(results.getByRole('option')).toHaveCount(1);
   await expect(results).toContainText('Camila Demo');
   await rut.pressSequentially('1234563');
   await expect(rut).toHaveValue('21.123.456-3');
-  await expect(results.getByRole('button')).toHaveCount(1);
+  await expect(results.getByRole('option')).toHaveCount(1);
   await rut.press('Backspace');
   await expect(rut).toHaveValue('21.123.456');
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -686,7 +695,7 @@ test('una respuesta de búsqueda tardía no reemplaza las coincidencias actuales
   const results = page.locator('.academic-students__results');
   await expect(results).toContainText('Tomás Demo');
   release!();
-  await expect(results.getByRole('button')).toHaveCount(1);
+  await expect(results.getByRole('option')).toHaveCount(1);
   await expect(results).not.toContainText('Camila Demo');
 });
 
@@ -703,30 +712,50 @@ test('40 coincidencias se recorren en páginas de seis y un filtro nuevo vuelve 
   await login(page);
   const students = page.getByRole('region', { name: 'Estudiantes de Nutrición' });
   const results = students.locator('.academic-students__results');
+  const field = page.getByLabel('Buscar estudiante', { exact: true });
+  const pagination = students.getByRole('navigation', { name: 'Páginas de resultados' });
+  const currentPage = pagination.locator('[aria-current="page"]');
   await expect(results).toHaveCount(0);
-  await page.getByLabel('Buscar estudiante', { exact: true }).fill('20');
-  await expect(results.getByRole('button')).toHaveCount(6);
-  await expect(students.getByRole('status')).toContainText('40 estudiantes encontrados · Mostrando 1–6');
-  await expect(page.getByRole('button', { name: 'Anterior', exact: true })).toBeDisabled();
-  await results.getByRole('button', { name: /^Estudiante de prueba 1 / }).click();
-  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('20.123.456-5');
+  await field.fill('20');
+  await expect(results.getByRole('option')).toHaveCount(6);
+  await expect(students.getByRole('status')).toHaveText('40 coincidencias');
+  await expect(students).toContainText('1–6 de 40');
+  await expect(results.locator('mark').first()).toHaveText('20');
+  await expect(pagination.getByRole('button', { name: 'Página anterior', exact: true })).toBeDisabled();
+  await pagination.getByRole('button', { name: 'Página siguiente', exact: true }).click();
+  await expect(currentPage).toHaveText('2');
+  await results.getByRole('option', { name: /Estudiante de prueba 8 / }).click();
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
   await expect(results).toHaveCount(0);
-  await page.getByLabel('Buscar estudiante', { exact: true }).fill('20');
-  await expect(results.getByRole('button')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect(page.locator('.academic-students__pagination')).toContainText('Página 2 de 7');
-  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
-  await expect(page.locator('.academic-students__pagination')).toContainText('Página 1 de 7');
-  for (let current = 2; current <= 7; current++) {
-    await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
-    await expect(page.locator('.academic-students__pagination')).toContainText(`Página ${current} de 7`);
-  }
-  await expect(results.getByRole('button')).toHaveCount(4);
-  await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeDisabled();
+  // Volver al campo conserva lo escrito y la página, y marca al estudiante que se está viendo.
+  await field.click();
+  await expect(field).toHaveValue('20');
+  await expect(currentPage).toHaveText('2');
+  await expect(results.getByRole('option', { name: /Estudiante de prueba 8 .*Viendo ahora/ })).toBeVisible();
+  // La fila elegida sigue activa; las flechas continúan desde ahí y cruzan de página en ambos sentidos.
+  const active = results.locator('[aria-selected="true"]');
+  await expect(active).toContainText('Estudiante de prueba 8');
+  for (let step = 0; step < 5; step++) await field.press('ArrowDown');
+  await expect(currentPage).toHaveText('3');
+  await expect(active).toContainText('Estudiante de prueba 13');
+  await field.press('ArrowUp');
+  await expect(currentPage).toHaveText('2');
+  await expect(active).toContainText('Estudiante de prueba 12');
+  await field.press('Escape');
+  await expect(results).toHaveCount(0);
+  await expect(field).toHaveValue('');
+  await field.press('ArrowDown');
+  await expect(results.getByRole('option')).toHaveCount(6);
+  await pagination.getByRole('button', { name: 'Página 4', exact: true }).click();
+  await pagination.getByRole('button', { name: 'Página 6', exact: true }).click();
+  await pagination.getByRole('button', { name: 'Página 7', exact: true }).click();
+  await expect(results.getByRole('option')).toHaveCount(4);
+  await expect(pagination.getByRole('button', { name: 'Página siguiente', exact: true })).toBeDisabled();
   await page.getByLabel('Buscar estudiante', { exact: true }).fill('prueba');
-  await expect(results.getByRole('button')).toHaveCount(1);
+  await expect(results.getByRole('option')).toHaveCount(1);
   await expect(results).toContainText('Estudiante de prueba 1');
-  await expect(page.locator('.academic-students__pagination')).toHaveCount(0);
+  await expect(pagination).toHaveCount(0);
 });
 
 test('historial ausente o inválido no se convierte a no cursado y permite reintentar', async ({ page }) => {
@@ -756,8 +785,13 @@ test('malla compacta conserva contexto, espacio de lectura y navegación plegabl
   await expect(page.getByText('Prerrequisitos en revisión', { exact: true })).toHaveCount(0);
   expect((await page.getByLabel('Buscar estudiante', { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(36);
   await expect(page.locator('.academic-semester__header h2')).toHaveText(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX–X']);
+  const fieldBox = () => page.getByLabel('Buscar estudiante', { exact: true }).boundingBox();
+  const emptyBox = await fieldBox();
   await chooseStudent(page, 'Estudiante Demo');
   await expect(page.locator('.academic-progress-badge')).toHaveCount(52);
+  expect(await fieldBox(), 'el buscador de la cabecera no se mueve al elegir').toEqual(emptyBox);
+  const heights = await page.locator('.academic-student-card').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height));
+  expect(new Set(heights).size, 'las tres tarjetas miden lo mismo').toBe(1);
   await page.getByRole('heading', { name: 'Malla curricular', exact: true }).focus();
   await page.evaluate(() => { document.querySelector('.academic-content')!.scrollTop = 0; });
   await expect(courses(page).first()).toBeInViewport({ ratio: 1 });

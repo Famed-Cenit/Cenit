@@ -4,6 +4,9 @@ import { compactRut } from '@cenit/contracts/academic';
 import { validateCatalog } from '../services/catalog.js';
 import { buildProgress, formatAcademicGrade } from '../services/progress.js';
 
+// Mismo criterio que el resaltado del navegador. strpos trata lo escrito como texto literal.
+const plain = (expression: string) => `lower(regexp_replace(normalize(${expression}, NFD), U&'[\\0300-\\036F]', '', 'g'))`;
+
 export class AcademicRepository {
   constructor(private readonly pool: Pool) {}
   private async snapshot<T>(read: (db: PoolClient) => Promise<T>): Promise<T> {
@@ -39,12 +42,12 @@ export class AcademicRepository {
   }
   async students(search: StudentSearch): Promise<StudentsResponse> {
     return this.snapshot(async db => {
-      // LIKE metacharacters are literal user input; values never become SQL.
-      const name = search.name ? `%${search.name.replace(/[\\%_]/g, '\\$&')}%` : null;
+      // Cada palabra debe aparecer en el nombre, en cualquier orden y sin distinguir tildes ni mayúsculas.
+      const words = search.name ? search.name.trim().split(/\s+/) : null;
       const rut = search.rut ? `${compactRut(search.rut)}%` : null;
-      const where = `FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id JOIN cenit.academic_versions v ON v.id=e.version_id WHERE v.plan_id='nutricion-dietetica' AND v.status='published' AND ($1::text IS NULL OR s.name ILIKE $1) AND ($2::text IS NULL OR replace(s.rut_search, '-', '') LIKE $2)`;
-      const { rows: count } = await db.query<{ total: string }>(`SELECT count(*)::text AS total ${where}`, [name, rut]);
-      const { rows: data } = await db.query<StudentsResponse['data'][number]>(`SELECT s.id,s.name,s.rut ${where} ORDER BY s.name,s.id LIMIT $3 OFFSET $4`, [name, rut, search.pageSize, (search.page - 1) * search.pageSize]);
+      const where = `FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id JOIN cenit.academic_versions v ON v.id=e.version_id WHERE v.plan_id='nutricion-dietetica' AND v.status='published' AND ($1::text[] IS NULL OR (SELECT bool_and(strpos(${plain('s.name')}, ${plain('word')}) > 0) FROM unnest($1::text[]) AS word)) AND ($2::text IS NULL OR replace(s.rut_search, '-', '') LIKE $2)`;
+      const { rows: count } = await db.query<{ total: string }>(`SELECT count(*)::text AS total ${where}`, [words, rut]);
+      const { rows: data } = await db.query<StudentsResponse['data'][number]>(`SELECT s.id,s.name,s.rut ${where} ORDER BY s.name,s.id LIMIT $3 OFFSET $4`, [words, rut, search.pageSize, (search.page - 1) * search.pageSize]);
       return { data, page: search.page, pageSize: search.pageSize, totalItems: Number(count[0]!.total) };
     });
   }
