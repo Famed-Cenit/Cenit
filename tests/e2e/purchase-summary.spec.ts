@@ -162,12 +162,13 @@ test('Inicio cabe en la ventana sin desplazar la página de 1280×720 a 2560×14
   }
 });
 
-test('Inicio por proyecto: toda la fila abre la compra y la flecha vuelve al resumen general del mismo año', async ({ page }) => {
+test('Inicio por proyecto: toda la fila abre la compra y las migas vuelven al resumen general del mismo año', async ({ page }) => {
   const purchaseId = '00000000-0000-4000-8000-000000000101';
   await page.route('**/api/v1/purchases/projects/99000002*', route => route.fulfill({ json: { data: {
     code: '99000002', name: 'Proyecto de prueba', inCatalog: true, year: '2026', availableYears: [2026], count: 1, amount: '1200000', lineCount: 1, linesWithoutAmount: 0,
     yearLineTotal: '4800000', providerCount: 1, units: [{ code: '990101', name: 'Unidad de prueba', count: 1, amount: '1200000' }],
-    accounts: [{ code: '420405', name: 'Comestibles y Bebidas', count: 1, amount: '1200000' }], providers: [{ name: 'Proveedor de prueba', count: 1, amount: '1200000' }],
+    accounts: ['420405', '420401', '420105', '420632'].map(code => ({ code, name: `Cuenta contable de prueba ${code}`, count: 1, amount: '300000' })),
+    providers: [{ name: 'Proveedor de prueba', count: 1, amount: '600000' }, ...['B', 'C', 'D'].map(letter => ({ name: `Proveedor ficticio ${letter}`, count: 0, amount: '200000' }))],
     monthlyTotals: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, count: index === 9 ? 1 : 0, amount: index === 9 ? '1200000' : '0' })),
     purchases: [{ id: purchaseId, requestNumber: 'QA-PROY-01', sentDate: '2026-10-22', description: 'Materiales de laboratorio', provider: 'Proveedor de prueba', accountingCode: '420405', accountName: 'Comestibles y Bebidas', documentType: 'FACTURA', amount: '1200000' }],
     lastSentDate: '2026-10-22',
@@ -177,13 +178,45 @@ test('Inicio por proyecto: toda la fila abre la compra y la flecha vuelve al res
   await expect(page.getByRole('heading', { level: 1, name: 'Proyecto de prueba' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Unidades del proyecto' })).toContainText('990101');
   // Clicking anywhere on the row (here, the provider) opens the purchase; the number stays the keyboard link.
-  const purchases = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Proveedor y detalle', exact: true }) });
+  const purchases = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Proveedor', exact: true }) });
   await expect(purchases.getByRole('link', { name: 'Abrir la compra QA-PROY-01 de Proveedor de prueba', exact: true })).toBeVisible();
   await purchases.getByText('Proveedor de prueba', { exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/administracion/compras/${purchaseId}$`));
   await page.goBack();
-  // The project summary reads as its own screen: an arrow goes back to the general Inicio, keeping the year.
-  await page.getByRole('link', { name: 'Volver a Inicio', exact: true }).click();
+  // Four figures and two rows of cards aligned at two thirds and one third; the page itself never scrolls.
+  await expect(page.locator('.home-kpis > div')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Quitar el filtro de proyecto' })).toHaveCount(0);
+  for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.locator('.admin-content').evaluate(element => element.scrollHeight <= element.clientHeight + 1 && element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.home-project .home-fit__scroll:not(.home-fit__scroll--table)')]
+      .every(list => list.scrollHeight <= list.clientHeight + 1))).toBe(true);
+    const [chart, list] = await Promise.all(['chart', 'list'].map(row => page.locator(`.home-project__row--${row} > section`).first().boundingBox()));
+    expect(Math.abs(chart!.width - list!.width)).toBeLessThanOrEqual(1);
+  }
+  // The project summary reads as its own screen: the breadcrumb goes back to the general Inicio, keeping the year.
+  await page.getByRole('navigation', { name: 'Ubicación' }).getByRole('link', { name: 'Inicio', exact: true }).click();
   await expect(page).toHaveURL(/\/administracion\?year=2026$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Inicio', exact: true })).toBeVisible();
+});
+
+test('Inicio por proyecto sin compras: el recuadro llena el alto y ofrece registrar u otro proyecto', async ({ page }) => {
+  await page.route('**/api/v1/purchases/projects/99000003*', route => route.fulfill({ json: { data: {
+    code: '99000003', name: 'Proyecto sin movimiento', inCatalog: true, year: '2026', availableYears: [2026], count: 0, amount: '0', lineCount: 0, linesWithoutAmount: 0,
+    yearLineTotal: '4800000', providerCount: 0, units: [], accounts: [], providers: [],
+    monthlyTotals: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, count: 0, amount: '0' })), purchases: [], lastSentDate: null,
+  } } }));
+  await page.route('**/api/v1/purchases/projects?*', route => route.fulfill({ json: { data: { year: '2026', projects: [
+    { code: '99000002', name: 'Proyecto con gasto', units: [], inCatalog: true, count: 2, amount: '1200000' },
+  ] } } }));
+  await login(page, 'administrativo');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/administracion?year=2026&project=99000003');
+  await expect(page.getByRole('heading', { level: 2, name: /no tiene compras en 2026|aún no tiene compras en 2026/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver compras' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Registrar capturas', exact: true })).toBeVisible();
+  const [box, content] = await Promise.all([page.locator('.home-project-empty').boundingBox(), page.locator('.admin-content').boundingBox()]);
+  expect(content!.y + content!.height - (box!.y + box!.height)).toBeLessThanOrEqual(24);
+  await page.getByRole('link', { name: /Proyecto con gasto/ }).click();
+  await expect(page).toHaveURL(/year=2026&project=99000002$/);
 });

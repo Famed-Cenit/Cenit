@@ -2,14 +2,13 @@ import { Link } from 'react-router';
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
-import type { PurchaseBreakdown, PurchaseSummaryResponse } from '@cenit/contracts/purchases';
+import type { PurchaseSummaryResponse } from '@cenit/contracts/purchases';
 import { PurchaseCapabilitiesProvider } from '../../purchases/model/capabilities.js';
 import { SheetsSyncStatus } from '../../purchases/components/SheetsSyncStatus.js';
 import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
 import { MonthlyChart } from './MonthlyChart.js';
 import { AccountsMap } from './AccountsMap.js';
 import { AssetsSection } from './AssetsOverview.js';
-import { BarList, largestOf, percent, relativeLength, share } from './charts.js';
 import { useWholeRows } from './useWholeRows.js';
 
 type Summary = PurchaseSummaryResponse['data'];
@@ -21,19 +20,6 @@ const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase('es') + t
 
 function Integrations() {
   return <SheetsSyncStatus />;
-}
-
-/** Ranking por cuenta contable en la columna lateral: las seis mayores y el resto agrupado. */
-export function AccountsSection({ accounts, total, label }: { accounts: PurchaseBreakdown[]; total: string; label: string }) {
-  const shown = accounts.slice(0, 6), rest = BigInt(total) - shown.reduce((sum, account) => sum + BigInt(account.amount), 0n);
-  const rows = [...shown, ...(rest > 0n ? [{ code: null, name: 'Otras cuentas', count: accounts.slice(6).reduce((sum, account) => sum + account.count, 0), amount: rest.toString() }] : [])];
-  const largest = largestOf(rows);
-  return <section className="home-rail__section" aria-labelledby="accounts-title">
-    <div className="home-heading"><h2 id="accounts-title">Por cuenta contable</h2></div>
-    {rows.length && BigInt(total) > 0n ? <BarList label={label} items={rows.map(row => ({ key: row.code ?? row.name ?? 'none', code: row.code, label: row.name ?? (row.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable'),
-      amount: row.amount, length: relativeLength(row.amount, largest), muted: !row.code, detail: percent(share(row.amount, total)) }))} />
-      : <p className="home-muted">Sin cuentas contables registradas.</p>}
-  </section>;
 }
 
 /** Cifras del año junto a su gráfico mensual: el número y su evolución se leen como una sola pieza. */

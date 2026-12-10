@@ -4,7 +4,6 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
-import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import type { PurchaseProjectOption } from '@cenit/contracts/purchases';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
 import { compactAmount } from './charts.js';
@@ -45,9 +44,9 @@ export function ProjectPicker({ value, year, projects, loading, error, onChange 
   return <div className="home-project-filter">
     <Popover.Root open={mounted} onOpenChange={next => { if (next) setOpen(true); else close(); }}>
       <Popover.Trigger asChild><button type="button" className="cenit-button home-project-trigger" aria-haspopup="listbox"
-        aria-label={`Proyecto: ${value ? `${value} ${selected?.name ?? ''}`.trim() : 'todos los proyectos'}`} onClick={event => { if (closing) { event.preventDefault(); setOpen(true); } }}>
+        aria-label={value ? `Cambiar proyecto: ${value} ${selected?.name ?? ''}`.trim() : 'Proyecto: todos los proyectos'} onClick={event => { if (closing) { event.preventDefault(); setOpen(true); } }}>
         <FolderSimpleIcon size={17} aria-hidden="true" />
-        <span>{value ? <><small>{value}</small>{selected?.name ?? 'Proyecto'}</> : 'Todos los proyectos'}</span>
+        <span>{value ? 'Cambiar proyecto' : 'Todos los proyectos'}</span>
         <CaretDownIcon size={14} aria-hidden="true" />
       </button></Popover.Trigger>
       <Popover.Portal><Popover.Content className={`cenit-popover home-project-menu${closing ? ' cenit-closing' : ''}`} inert={closing} align="end" sideOffset={6} collisionPadding={16}
@@ -68,6 +67,5 @@ export function ProjectPicker({ value, year, projects, loading, error, onChange 
         </div>
       </Popover.Content></Popover.Portal>
     </Popover.Root>
-    {value && <button type="button" className="cenit-button cenit-button--icon home-project-clear" aria-label="Quitar el filtro de proyecto" title="Ver todos los proyectos" onClick={() => onChange('')}><XIcon size={16} aria-hidden="true" /></button>}
   </div>;
 }

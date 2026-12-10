@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountLabel, normalizeAmountInput, purchaseProblemLabel } from './fields.js';
+import { amountLabel, normalizeAmountInput, purchaseProblemLabel, nameCase } from './fields.js';
 
 describe('montos de presentación de compras', () => {
   it('conserva enteros superiores al límite de precisión de Number', () => {
@@ -34,4 +34,18 @@ it('nombra recuadros y errores con las columnas de la planilla', () => {
   expect(purchaseProblemLabel('/header/totalAmount')).toBe('Monto');
   expect(purchaseProblemLabel('/header/sender')).toBe('Desde');
   expect(purchaseProblemLabel('/lines/0/chargeAccount')).toBe('Línea 1 · Cuenta de cargo');
+});
+
+describe('nombres de proveedor en pantalla', () => {
+  it('pasa las mayúsculas a nombre propio y respeta formas legales, siglas y conectores', () => {
+    expect(nameCase('GRÁFICA EL QUISCO SPA')).toBe('Gráfica El Quisco SpA');
+    expect(nameCase('MATÍAS ALEJANDRO NÚÑEZ ROJAS')).toBe('Matías Alejandro Núñez Rojas');
+    expect(nameCase('TURISMO ALTIPLANO LTDA')).toBe('Turismo Altiplano Ltda');
+    expect(nameCase('JUAN DE LA FUENTE Y CÍA S.A.')).toBe('Juan de la Fuente y Cía S.A.');
+    expect(nameCase('BANCO BBVA')).toBe('Banco BBVA');
+    expect(nameCase('DHL CHILE')).toBe('DHL Chile');
+  });
+  it('no cambia un nombre que ya trae minúsculas', () => {
+    expect(nameCase('Comercial ABC SpA')).toBe('Comercial ABC SpA');
+  });
 });

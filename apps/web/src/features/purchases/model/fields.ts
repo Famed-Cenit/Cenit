@@ -35,6 +35,23 @@ export function normalizeAmountInput(value: string) {
 }
 // Oracle suele guardar en mayúsculas («COTIZACIÓN»); sólo se suaviza lo que se muestra, nunca la copia guardada.
 export const sentenceCase = (value: string) => value === value.toLocaleUpperCase('es-CL') ? value.charAt(0) + value.slice(1).toLocaleLowerCase('es-CL') : value;
+// Los nombres de proveedor llegan a menudo en mayúsculas («GRÁFICA EL QUISCO SPA»): se muestran como nombre propio,
+// sin tocar la copia guardada. Un nombre que ya trae minúsculas se respeta tal cual.
+const nameForms = new Map([['spa', 'SpA'], ['spa.', 'SpA.'], ['eirl', 'EIRL'], ['eirl.', 'EIRL.'], ['ucn', 'UCN'], ['bci', 'BCI'], ['bbva', 'BBVA']]);
+export function nameCase(value: string) {
+  if (value !== value.toLocaleUpperCase('es-CL')) return value;
+  let previous = '';
+  return value.split(' ').map((word, index) => {
+    const lower = word.toLocaleLowerCase('es-CL'), before = previous;
+    previous = lower;
+    const known = nameForms.get(lower);
+    if (known) return known;
+    // Siglas: letras separadas por puntos o palabras sin vocales («S.A.», «BBVA»); «LTDA» es la excepción.
+    if (/\p{L}\.\p{L}/u.test(word) || (!/[aeiouáéíóúü]/iu.test(word) && !/^(ltda\.?|y)$/.test(lower))) return word;
+    if (index && (['de', 'del', 'y', 'e'].includes(lower) || (before === 'de' && ['la', 'las', 'los'].includes(lower)))) return lower;
+    return lower.replace(/(^|[-'("/])(\p{L})/gu, (_, mark: string, letter: string) => mark + letter.toLocaleUpperCase('es-CL'));
+  }).join(' ');
+}
 export const isPaid = (situation: string | null) => situation === 'PAGADO';
 /** Lo que dice la pastilla de una compra sin pagar: «Pendiente» o el valor que se anotó antes (p. ej. «En revisión»). */
 export const unpaidLabel = (situation: string) => situation === 'PENDIENTE' ? 'Pendiente' : sentenceCase(situation);
