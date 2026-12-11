@@ -11,13 +11,13 @@ import { AccountsMap } from './AccountsMap.js';
 import { AssetsSection } from './AssetsOverview.js';
 import { useWholeRows } from './useWholeRows.js';
 import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
+import { capitalizeFirst } from '../../../shared/lib/text-case.js';
 
 type Summary = PurchaseSummaryResponse['data'];
 type Overview = NonNullable<Summary['overview']>;
 const monthName = new Intl.DateTimeFormat('es-CL', { month: 'long', timeZone: 'UTC' });
 export const monthLabel = (month: string) => monthName.format(new Date(`${month}-01T12:00:00Z`));
 export const purchasesLabel = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
-const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
 
 function Integrations() {
   return <SheetsSyncStatus />;
@@ -36,13 +36,13 @@ function YearSpending({ overview, year, current }: { overview: Overview; year: s
       <div className="home-figure home-figure--main"><dt>Gasto en {year}</dt>
         <dd className="home-figure__value" title={overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : undefined}>{overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : '—'}</dd>
         <dd className="home-figure__detail">{purchasesLabel(overview.registeredThisYear)}{overview.projectCount ? ` · ${overview.projectCount} ${overview.projectCount === 1 ? 'proyecto' : 'proyectos'}` : ''}</dd></div>
-      {current ? <div className="home-figure home-figure--month"><dt>{capitalized(monthLabel(overview.registrationMonth))}</dt>
+      {current ? <div className="home-figure home-figure--month"><dt>{capitalizeFirst(monthLabel(overview.registrationMonth))}</dt>
         <dd className="home-figure__value" title={amountLabel(overview.documentTotalThisMonth)}>{amountLabel(overview.documentTotalThisMonth)}</dd>
         <dd className="home-figure__detail">{purchasesLabel(overview.registeredThisMonth)}</dd>
         {trend !== null && previous && <dd className="home-figure__trend">{trend > 0 ? <ArrowUpIcon size={15} aria-hidden="true" /> : trend < 0 ? <ArrowDownIcon size={15} aria-hidden="true" /> : null}
           <span className="purchase-sr-only">{trend > 0 ? 'Sube' : trend < 0 ? 'Baja' : 'Igual'} </span>{Math.abs(Math.round(trend))}% frente a {monthLabel(previous.month)}</dd>}</div>
         : <div className="home-figure"><dt>Mes de mayor gasto</dt><dd className="home-figure__value">{peak && BigInt(peak.amount) ? amountLabel(peak.amount) : '—'}</dd>
-          <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalized(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
+          <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalizeFirst(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
     </dl>
     {empty ? <p className="home-muted home-spend__empty">Aún no hay compras registradas en {year}.</p>
       : <MonthlyChart months={months} current={current ? overview.registrationMonth : null} />}

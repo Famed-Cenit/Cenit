@@ -20,6 +20,7 @@ import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { inspectCapture } from '../model/capture-file.js';
 import { captureSourcePath } from '../model/fields.js';
+import { companyName } from '../../../shared/lib/text-case.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
 import '../records.css';
 import '../capture.css';
@@ -201,7 +202,7 @@ export function PurchaseCapture() {
         {items.map((item, index) => <div key={item.key} className="capture-queue__item" aria-current={item.key === selected ? 'true' : undefined} data-status={item.status === 'failed' && item.manual ? 'ready' : item.status} data-missing={pending(item) && item.status === 'ready' && missingRut(item) ? 'true' : undefined}>
           <button type="button" className="capture-queue__open" onClick={() => choose(item.key)} disabled={mutation.isPending} title={item.file.name}>
             <strong>{item.draft.record.requestNumber ?? `Captura ${index + 1}`}</strong>
-            {item.draft.record.requestNumber && <span className="capture-queue__provider">{item.draft.record.provider ?? 'Sin proveedor'}</span>}
+            {item.draft.record.requestNumber && <span className="capture-queue__provider">{item.draft.record.provider ? companyName(item.draft.record.provider) : 'Sin proveedor'}</span>}
               <span className="capture-queue__status">{item.status === 'reading' ? <CircleNotchIcon className="capture-spin" size={13} aria-hidden="true" /> : item.status === 'saved' || (item.status === 'ready' && !missingRut(item)) ? <CheckIcon size={13} weight="bold" aria-hidden="true" /> : item.status === 'failed' && !item.manual ? <WarningCircleIcon size={13} aria-hidden="true" /> : null}{statusText(item)}</span>
           </button>
           {pending(item) && <button type="button" className="cenit-button cenit-button--icon cenit-button--quiet capture-queue__remove" aria-label={`Quitar ${item.file.name}`} disabled={mutation.isPending} onClick={event => remove(item, event.currentTarget)}><XIcon size={14} aria-hidden="true" /></button>}

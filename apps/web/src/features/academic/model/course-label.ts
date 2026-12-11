@@ -1,3 +1,5 @@
+import { capitalizeFirst, isAllCaps } from '../../../shared/lib/text-case.js';
+
 // Etiquetas de presentación; el catálogo y el detalle conservan el nombre recibido.
 const labels = new Map<string, string>([
   ['Ciencia de los alimentos', 'Cs. alimentos'],
@@ -89,9 +91,8 @@ export function courseLabel(name: string) {
   const lowercase = name.toLocaleLowerCase(academicLocale);
   const compact = compactLabels.get(lowercase);
   if (compact !== undefined) return compact;
-  if (name !== name.toLocaleUpperCase(academicLocale)) return name;
+  if (!isAllCaps(name)) return name;
 
   // Argos sends unabridged titles in uppercase. Keep the stored title for the detail.
-  return lowercase.replace(academicAbbreviations, abbreviation => abbreviation.toLocaleUpperCase(academicLocale))
-    .replace(/^\P{L}*\p{L}/u, initial => initial.toLocaleUpperCase(academicLocale));
+  return capitalizeFirst(lowercase.replace(academicAbbreviations, abbreviation => abbreviation.toLocaleUpperCase(academicLocale)));
 }

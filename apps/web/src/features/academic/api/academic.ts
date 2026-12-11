@@ -1,7 +1,7 @@
 import { Value } from '@sinclair/typebox/value';
 import { PlansResponseSchema, PlanResponseSchema, StudentsResponseSchema, ProgressResponseSchema, type PlansResponse, type AcademicPlan, type StudentSearch, type StudentsResponse, type ProgressResponse } from '@cenit/contracts/academic';
 import { api, HttpError } from '../../../shared/lib/http.js';
-import { displayName } from '../../../shared/lib/names.js';
+import { personName } from '../../../shared/lib/text-case.js';
 
 async function read(path: string, signal?: AbortSignal) {
   const bounded = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15000)]);
@@ -37,7 +37,7 @@ export async function getStudents(search: StudentSearch, signal?: AbortSignal): 
     ...(search.name ? { name: search.name } : {}), ...(search.rut ? { rut: search.rut } : {}) });
   const body: unknown = await read(`/academic/students?${query}`, signal);
   if (!Value.Check(StudentsResponseSchema, body)) throw new HttpError(502, 'El servidor devolvió una lista de estudiantes inválida.');
-  return { ...body, data: body.data.map(student => ({ ...student, name: displayName(student.name) })) };
+  return { ...body, data: body.data.map(student => ({ ...student, name: personName(student.name) })) };
 }
 
 export async function getProgress(studentId: string | null, signal?: AbortSignal): Promise<ProgressResponse['data']> {
@@ -45,5 +45,5 @@ export async function getProgress(studentId: string | null, signal?: AbortSignal
   const body: unknown = await read(path, signal);
   if (!Value.Check(ProgressResponseSchema, body)) throw new HttpError(502, 'El servidor devolvió un historial inválido.');
   if (studentId !== null && body.data.student.id !== studentId) throw new HttpError(502, 'El historial no corresponde al estudiante seleccionado.');
-  return { ...body.data, student: { ...body.data.student, name: displayName(body.data.student.name) } };
+  return { ...body.data, student: { ...body.data.student, name: personName(body.data.student.name) } };
 }

@@ -11,6 +11,7 @@ import { getPurchase, getPurchaseCatalog } from '../api/purchases.js';
 import { usePaymentToggle } from '../model/payment.js';
 import { usePurchaseDialog } from '../model/dialog.js';
 import { amountLabel, dateLabel, isPaid, oracleLabels, recordLabels, unpaidLabel } from '../model/fields.js';
+import { companyName } from '../../../shared/lib/text-case.js';
 import { displayDateTime } from '../../../shared/lib/dates.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { DeleteRecord } from './DeleteRecord.js';
@@ -74,7 +75,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, s
           <div className="purchase-sheet__identity" hidden={query.isError}>
             <div>
               {record && <p className="purchase-sheet__label">{recordLabels.provider}</p>}
-              <h2 id="purchase-sheet-title" className={!record ? 'purchase-sr-only' : undefined} ref={heading} tabIndex={-1}>{record ? record.record.provider ?? 'Proveedor sin dato' : 'Ficha de compra'}</h2>
+              <h2 id="purchase-sheet-title" className={!record ? 'purchase-sr-only' : undefined} ref={heading} tabIndex={-1}>{record ? record.record.provider ? companyName(record.record.provider) : 'Proveedor sin dato' : 'Ficha de compra'}</h2>
               {record ? <p className="purchase-sheet__rut">{record.record.rut ? `RUT ${formatRut(record.record.rut)}` : 'RUT sin dato'}</p>
                 : loading && <div className="purchase-sheet__identity-placeholder"><Skeleton width="5rem" /><Skeleton width="16rem" height="23px" /><Skeleton width="8rem" /></div>}
             </div>
@@ -141,7 +142,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, s
       {!query.isError && <footer className="purchase-sheet__footer">
         {record ? <>
           <DeleteRecord id={record.id} version={record.version} requestNumber={record.record.requestNumber} fallbackFocus={heading} onDeleted={() => onClose(true)}
-            summary={<><div><dt>Proveedor</dt><dd>{record.record.provider ?? 'Sin dato'}</dd></div><div><dt>Monto</dt><dd>{amountLabel(record.record.totalAmount)}</dd></div></>} />
+            summary={<><div><dt>Proveedor</dt><dd>{record.record.provider ? companyName(record.record.provider) : 'Sin dato'}</dd></div><div><dt>Monto</dt><dd>{amountLabel(record.record.totalAmount)}</dd></div></>} />
           {record.source === 'contract_example' ? <span className="purchase-origin-badge">Ejemplo de demostración</span>
             : <Link className="cenit-button" to={`/administracion/compras/${record.id}/editar`} state={{ purchasesReturnTo: returnTo }}><PencilSimpleIcon size={16} aria-hidden="true" />Editar</Link>}
         </> : <>

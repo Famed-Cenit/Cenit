@@ -4,7 +4,8 @@ import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import type { PurchaseProjectOption, PurchaseProjectSummary } from '@cenit/contracts/purchases';
-import { amountLabel, dateLabel, nameCase, sentenceCase } from '../../purchases/model/fields.js';
+import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
+import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { daysFromToday } from '../../assets/model/labels.js';
 import { periodRange } from '../../purchases/model/list.js';
 import { MonthlyChart } from './MonthlyChart.js';
@@ -87,7 +88,7 @@ function Providers({ data }: { data: PurchaseProjectSummary }) {
   const others = data.providerCount - data.providers.filter(provider => provider.name).length;
   return <section className="home-card" aria-labelledby="providers-title">
     <div className="home-heading"><h2 id="providers-title">Proveedores</h2><span>{data.providerCount}</span></div>
-    <BarList label="Proveedores con más gasto" items={data.providers.map((provider, position) => ({ key: `${position}-${provider.name ?? ''}`, label: provider.name ? nameCase(provider.name) : 'Sin proveedor informado', amount: provider.amount,
+    <BarList label="Proveedores con más gasto" items={data.providers.map((provider, position) => ({ key: `${position}-${provider.name ?? ''}`, label: provider.name ? companyName(provider.name) : 'Sin proveedor informado', amount: provider.amount,
       length: relativeLength(provider.amount, largest), detail: percent(share(provider.amount, data.amount)) }))} />
     {others > 0 && <p className="home-card__rest">Y {others} {others === 1 ? 'proveedor' : 'proveedores'} más con montos menores.</p>}
   </section>;
@@ -132,7 +133,7 @@ function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
   return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll home-fit__scroll--table"><table className="home-table home-table--purchases">
     <thead><tr><th scope="col">Documento</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col" className="home-table__detail">Detalle</th><th scope="col" className="home-table__account">Cuenta</th><th scope="col" className="home-table__num">Monto</th></tr></thead>
     <tbody>{data.purchases.map(purchase => {
-      const provider = purchase.provider && nameCase(purchase.provider);
+      const provider = purchase.provider && companyName(purchase.provider);
       const detail = `${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${purchase.description}`;
       return <tr key={purchase.id} data-row className={`is-link${purchase.id === selected ? ' is-open' : ''}`} onClick={event => openRow(event, purchase.id)}>
         <th scope="row" className="home-num" title={purchase.requestNumber}><Link id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${provider ? ` de ${provider}` : ''}`}>{purchase.requestNumber}</Link></th>

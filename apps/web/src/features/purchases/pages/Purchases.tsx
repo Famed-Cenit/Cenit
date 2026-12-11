@@ -17,7 +17,8 @@ import { PurchaseSheet } from '../components/PurchaseSheet.js';
 import { usePaymentToggle } from '../model/payment.js';
 import { PurchasePagination } from '../components/PurchasePagination.js';
 import { Select } from '../../../shared/components/Select.js';
-import { dateLabel, amountLabel, isPaid, sentenceCase, unpaidLabel } from '../model/fields.js';
+import { dateLabel, amountLabel, isPaid, unpaidLabel } from '../model/fields.js';
+import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { periodRange, selectedPeriod } from '../model/list.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
@@ -117,11 +118,11 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
       {overflowing && <p id="purchase-table-overflow" className="purchase-table-overflow">Desplaza la tabla para ver las demás columnas.</p>}
       <div ref={scroller} className="purchase-table-scroll" data-overflow={overflowing || undefined} tabIndex={0} role="region" aria-label={`Tabla: ${title}`} aria-describedby={overflowing ? 'purchase-table-overflow' : undefined}><table className="purchase-table--register"><caption className="purchase-sr-only">{title}</caption><thead><tr><th scope="col" aria-sort={view.sort === 'dateAsc' ? 'ascending' : 'descending'}><button type="button" className="purchase-sort-header" disabled={updating}
         aria-label={`Fecha: ${view.sort === 'dateAsc' ? 'más antiguas primero' : 'más recientes primero'}. Cambiar el orden`} onClick={() => setSort(view.sort === 'dateAsc' ? 'dateDesc' : 'dateAsc')}>
-        Fecha{view.sort === 'dateAsc' ? <ArrowUpIcon size={13} weight="bold" aria-hidden="true" /> : <ArrowDownIcon size={13} weight="bold" aria-hidden="true" />}</button></th><th scope="col">Nº Documento</th><th scope="col">PROVEEDOR</th><th scope="col">DETALLE</th><th scope="col">Tipo documento</th><th scope="col">Unidad</th><th scope="col" className="purchase-money">Monto</th><th scope="col">Situación de pago</th></tr></thead>
+        Fecha{view.sort === 'dateAsc' ? <ArrowUpIcon size={13} weight="bold" aria-hidden="true" /> : <ArrowDownIcon size={13} weight="bold" aria-hidden="true" />}</button></th><th scope="col">Nº Documento</th><th scope="col">Proveedor</th><th scope="col">Detalle</th><th scope="col">Tipo</th><th scope="col">Unidad</th><th scope="col" className="purchase-money">Monto</th><th scope="col">Situación de pago</th></tr></thead>
         <tbody>{data.data.map(record => <tr key={record.id} className="purchase-row" aria-selected={record.id === selectedId} onClick={event => openRow(event, record.id)}>
           <td className="purchase-sent-date">{dateLabel(record.recordDate)}</td>
           <th scope="row" className="purchase-request-number"><Link id={`purchase-row-${record.id}`} to={detail(record.id)} aria-disabled={updating} onClick={event => { if (updating) event.preventDefault(); }} state={{ purchasesReturnTo: returnTo }} aria-label={`Abrir la ficha de la compra ${record.requestNumber}`}>{record.requestNumber}</Link></th>
-          <td className="purchase-provider"><span>{record.provider ?? 'Sin dato'}</span></td>
+          <td className="purchase-provider"><span>{record.provider ? companyName(record.provider) : 'Sin dato'}</span></td>
           <td className="purchase-description"><span>{record.description}</span>{record.source === 'contract_example' && <span className="purchase-origin-tag">Ejemplo de demostración</span>}</td>
           <td className="purchase-document-type">{record.documentType ? sentenceCase(record.documentType) : 'Sin dato'}</td>
           <td className="purchase-unit">{record.unitCode ?? '—'}</td>
