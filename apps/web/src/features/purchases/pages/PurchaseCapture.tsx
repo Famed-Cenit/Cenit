@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, parsePath, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ImagesIcon } from '@phosphor-icons/react/dist/csr/Images';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
@@ -22,6 +21,8 @@ import { inspectCapture } from '../model/capture-file.js';
 import { captureSourcePath } from '../model/fields.js';
 import { companyName } from '../../../shared/lib/text-case.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
+import { BackTitle } from '../../../shared/components/BackTitle.js';
+import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import '../records.css';
 import '../capture.css';
 
@@ -163,32 +164,34 @@ export function PurchaseCapture() {
   const dropProps = { onDragOver: (event: React.DragEvent) => { event.preventDefault(); setDragging(true); },
     onDragLeave: (event: React.DragEvent) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); },
     onDrop: (event: React.DragEvent) => { event.preventDefault(); setDragging(false); void add(Array.from(event.dataTransfer.files)); } };
-  const back = <Link className="capture-title__back" to={returnTo} aria-label="Volver al registro" title="Volver al registro" onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); }}><ArrowLeftIcon size={18} aria-hidden="true" /></Link>;
+  const back = { to: returnTo, label: 'Volver al registro', onClick: (event: React.MouseEvent<HTMLAnchorElement>) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); } };
   const alert = notice && <p className="capture-notice" role="alert"><WarningCircleIcon size={18} aria-hidden="true" /><span>{notice}</span>
     <button type="button" className="cenit-button cenit-button--icon cenit-button--quiet" aria-label="Cerrar el aviso" onClick={() => setNotice('')}><XIcon size={14} aria-hidden="true" /></button></p>;
 
-  if (!items.length) return <section className="purchase-records capture-start">
+  if (!items.length) return <section className="purchase-records capture-start admin-fill">
     {picker}
-    <div className="purchase-page-heading"><div><div className="capture-title">{back}<h1>Registrar capturas</h1></div><p>Sube las capturas de Oracle de las compras que aprobaste. Cenit lee cada una y tú las revisas antes de guardar. Las imágenes no se guardan: de cada compra queda sólo su fila.</p></div></div>
-    <button type="button" className={`capture-dropzone${dragging ? ' capture-dropzone--over' : ''}`} disabled={adding} onClick={() => input.current?.click()} {...dropProps}>
-      <span className="capture-dropzone__icon"><ImagesIcon size={30} aria-hidden="true" /></span>
-      <strong>{adding ? 'Revisando las imágenes…' : 'Arrastra aquí tus capturas'}</strong>
-      <span>Puedes soltar varias a la vez</span>
-      <span className="cenit-button cenit-button--primary"><PlusIcon size={16} weight="bold" aria-hidden="true" />Elegir capturas</span>
-      <small>PNG o JPG · hasta 5 MB cada una</small>
-    </button>
+    <BackTitle {...back} title="Registrar capturas"><p>Sube las capturas de Oracle de las compras que aprobaste. Cenit lee cada una y tú las revisas antes de guardar. Las imágenes no se guardan: de cada compra queda sólo su fila.</p></BackTitle>
     {alert}
-    <ol className="capture-tips">
-      <li><b>1</b><span><strong>Saca la captura completa</strong>Desde el título de la solicitud hasta la cuenta de cargo.</span></li>
-      <li><b>2</b><span><strong>Súbelas todas juntas</strong>Cenit llena la fila de cada compra mientras sigues trabajando.</span></li>
-      <li><b>3</b><span><strong>Revisa y guarda</strong>Una por una; con Enter pasas a la siguiente.</span></li>
-    </ol>
-    <Link className="capture-tips__manual" to="/administracion/compras/nueva" state={{ purchasesReturnTo: returnTo }}>¿Sin captura? Registrar a mano</Link>
+    {/* Toda la zona abre el selector; el teclado usa el botón, cuyo clic llega hasta aquí. */}
+    <EmptyPanel className={`capture-panel-drop${dragging ? ' is-over' : ''}`} {...dropProps}
+      onClick={event => { if (!adding && !(event.target as Element).closest('a, li')) input.current?.click(); }}
+      icon={<ImagesIcon size={26} aria-hidden="true" />}
+      title={adding ? 'Revisando las imágenes…' : 'Arrastra aquí tus capturas'}
+      text={<>Puedes soltar varias a la vez.<br />PNG o JPG, hasta 5 MB cada una.</>}
+      actions={<>
+        <button type="button" className="cenit-button cenit-button--primary" disabled={adding}><PlusIcon size={16} weight="bold" aria-hidden="true" />Elegir capturas</button>
+        <Link className="cenit-button" to="/administracion/compras/nueva" state={{ purchasesReturnTo: returnTo }}>Registrar a mano</Link>
+      </>}
+      footer={<ol className="cenit-panel__cards capture-tips">
+        <li><b>1</b><span><strong>Saca la captura completa</strong>Desde el título de la solicitud hasta la cuenta de cargo.</span></li>
+        <li><b>2</b><span><strong>Súbelas todas juntas</strong>Cenit llena la fila de cada compra mientras sigues trabajando.</span></li>
+        <li><b>3</b><span><strong>Revisa y guarda</strong>Una por una; con Enter pasas a la siguiente.</span></li>
+      </ol>} />
   </section>;
 
   return <form className="purchase-records capture-queue-page" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); save(); }}>
     {picker}
-    <div className="purchase-page-heading"><div className="capture-title">{back}<h1>Registrar capturas</h1>
+    <div className="purchase-page-heading"><div className="capture-title"><BackTitle {...back} title="Registrar capturas" />
       {unsaved.length > 0 && current && <span className="capture-title__progress">{position} de {items.length}</span>}</div>
       {current && pending(current) && <div className="purchase-heading-actions">
         <button className="cenit-button" type="button" disabled={mutation.isPending} onClick={event => remove(current, event.currentTarget)}>Cancelar</button>

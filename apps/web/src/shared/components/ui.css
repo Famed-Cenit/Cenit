@@ -190,3 +190,19 @@ textarea.cenit-input { resize: vertical; }
 .cenit-table-skeleton > div { display: grid; grid-template-columns: var(--skeleton-columns); align-items: center; gap: 12px; min-height: var(--skeleton-row, 46px); padding: 0 14px; }
 .cenit-table-skeleton > div:first-child { min-height: 42px; background: var(--color-surface-header); }
 .cenit-table-skeleton > div + div { border-top: 1px solid var(--color-line-soft); }
+
+/* Pantalla sin datos que llena el alto (EmptyPanel): mensaje al centro y tarjetas abajo. */
+.cenit-panel { display: flex; flex: 1; flex-direction: column; gap: 24px; padding: 24px; border: 1px dashed var(--color-line-dashed); border-radius: var(--radius-lg); }
+.cenit-panel .cenit-panel__message { flex: 1; justify-content: center; padding: 16px; }
+.cenit-panel .cenit-panel__message h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.cenit-panel .cenit-panel__message > p { font-size: 15px; }
+.cenit-panel .cenit-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.cenit-panel__cards { display: grid; grid-template-columns: repeat(var(--panel-columns, 4), minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+/* Título con flecha de regreso (BackTitle). La flecha es un cuadrado del alto del título más su línea de abajo. */
+.cenit-back-title { --back-title-size: clamp(24px, 1.8vw, 30px); display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.cenit-back-title .cenit-back-title__back { --back-size: calc(var(--back-title-size) * 1.25 + 22px); flex: none; width: var(--back-size); min-width: var(--back-size); height: var(--back-size); }
+.cenit-back-title--single { align-items: center; }
+.cenit-back-title--single .cenit-back-title__back { --back-size: calc(var(--back-title-size) * 1.25 + 4px); }
+.cenit-back-title__text { flex: 1; min-width: 0; }
+.cenit-back-title .cenit-back-title__text h1 { margin: 0; font-size: var(--back-title-size); line-height: 1.25; }

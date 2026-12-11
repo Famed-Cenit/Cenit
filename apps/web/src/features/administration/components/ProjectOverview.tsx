@@ -6,6 +6,7 @@ import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import type { PurchaseProjectOption, PurchaseProjectSummary } from '@cenit/contracts/purchases';
 import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
+import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import { daysFromToday } from '../../assets/model/labels.js';
 import { periodRange } from '../../purchases/model/list.js';
 import { MonthlyChart } from './MonthlyChart.js';
@@ -100,25 +101,21 @@ function EmptyProject({ data, current, suggestions, projectHref, onYear }: {
   projectHref: (code: string) => string; onYear: (year: string) => void;
 }) {
   const others = data.availableYears.filter(year => String(year).padStart(4, '0') !== data.year);
-  return <div className="home-project-empty">
-    <div className="cenit-empty home-project-empty__message">
-      <span className="cenit-empty__icon"><FolderSimpleIcon size={26} aria-hidden="true" /></span>
-      <h2>Este proyecto {current ? 'aún no tiene' : 'no tiene'} compras en {data.year}</h2>
-      <p>{others.length ? 'Elige otro año con compras registradas.' : `Cuando registres una compra con el código ${data.code}, su gasto, cuentas y proveedores aparecerán aquí.`}</p>
-      <div className="cenit-empty__actions">
-        <Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura"><UploadSimpleIcon size={18} aria-hidden="true" />Registrar capturas</Link>
-        {others.map(year => <button key={year} type="button" className="cenit-button" onClick={() => onYear(String(year).padStart(4, '0'))}>Ver {year}</button>)}
-      </div>
-    </div>
-    {!!suggestions.length && <section className="home-project-empty__others" aria-labelledby="others-title">
+  return <EmptyPanel className="home-project-empty" icon={<FolderSimpleIcon size={26} aria-hidden="true" />}
+    title={`Este proyecto ${current ? 'aún no tiene' : 'no tiene'} compras en ${data.year}`}
+    text={others.length ? 'Elige otro año con compras registradas.' : `Cuando registres una compra con el código ${data.code}, su gasto, cuentas y proveedores aparecerán aquí.`}
+    actions={<>
+      <Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura"><UploadSimpleIcon size={18} aria-hidden="true" />Registrar capturas</Link>
+      {others.map(year => <button key={year} type="button" className="cenit-button" onClick={() => onYear(String(year).padStart(4, '0'))}>Ver {year}</button>)}
+    </>}
+    footer={!!suggestions.length && <section className="home-project-empty__others" aria-labelledby="others-title">
       <h3 id="others-title">O revisa un proyecto con gasto en {data.year}</h3>
-      <ul>{suggestions.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
+      <ul className="cenit-panel__cards">{suggestions.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
         <span title={project.name ?? undefined}>{project.name ?? `Proyecto ${project.code}`}</span>
         <b>{amountLabel(project.amount)}</b>
         <small>{purchasesLabel(project.count)}</small>
       </Link></li>)}</ul>
-    </section>}
-  </div>;
+    </section>} />;
 }
 
 /** Compras recientes del proyecto, una por línea: muestra las filas que caben completas y desplaza el resto dentro de

@@ -127,8 +127,6 @@
 .personnel-options--invalid { box-shadow: inset 0 0 0 1px var(--color-danger-border); }
 
 /* Entrada de Personal: documentos grandes e inclinados, con margen y hojas detrás. */
-.admin-content--fill { display: flex; flex-direction: column; }
-.admin-content--fill > .cenit-page-enter { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .personnel-page--home { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .personnel-documents { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(420px, 1fr); gap: 24px; margin: 0; padding: 0; list-style: none; }
 .personnel-documents a { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); text-decoration: none; transition: border-color 150ms ease-out, box-shadow 200ms ease-out; }

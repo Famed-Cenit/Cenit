@@ -9,13 +9,10 @@
 .admin-home-title { flex: 1 1 280px; min-width: 0; }
 .admin-home-title h1 { margin: 0; }
 /* Con la ventana angosta, las acciones bajan antes de acortar el nombre del proyecto. */
-.admin-home--project { --home-title-size: clamp(24px, 1.8vw, 30px); }
-.admin-home--project .admin-home-title { display: flex; align-items: center; gap: 16px; flex-basis: 420px; }
-/* La flecha es un cuadrado del alto del nombre más su línea de código y unidades (2 px de separación y 20 px de texto). */
-.admin-home-title .admin-home-back { --home-back-size: calc(var(--home-title-size) * 1.25 + 22px); flex: none; width: var(--home-back-size); min-width: var(--home-back-size); height: var(--home-back-size); }
+.admin-home--project .admin-home-title { flex-basis: 420px; }
 .admin-home-name { flex: 1; min-width: 0; }
 /* El proyecto: nombre en una línea (completo al pasar el cursor) y debajo su código y unidades, también en una. */
-.admin-home--project .admin-home-title h1 { overflow: hidden; font-size: var(--home-title-size); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.admin-home--project .admin-home-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-home-subtitle { display: flex; gap: 6px; min-width: 0; margin-top: 2px; color: var(--color-ink-muted); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .admin-home-subtitle b { color: var(--color-ink); font-weight: 600; }
 .admin-home-subtitle ul { display: flex; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
@@ -282,13 +279,8 @@
 .home-project .home-bars:has(> li:only-child) { align-content: center; }
 
 /* Proyecto sin compras: el recuadro llena el alto, con el mensaje al centro y otros proyectos al pie. */
-.home-project-empty { display: flex; flex-direction: column; gap: 24px; min-height: 480px; padding: 24px; border: 1px dashed var(--color-line-dashed); border-radius: var(--radius-lg); }
-.home-project-empty__message { flex: 1; justify-content: center; padding: 16px; }
-.home-project-empty .home-project-empty__message h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
-.home-project-empty .home-project-empty__message > p { font-size: 15px; }
-.home-project-empty__message .cenit-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.home-project-empty { min-height: 480px; }
 .home-project-empty__others h3 { margin: 0 0 10px; color: var(--color-ink-muted); font-size: 14px; font-weight: 400; }
-.home-project-empty__others ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .home-project-empty__others li { display: grid; min-width: 0; }
 .home-project-empty__others a { gap: 2px; padding: 12px 16px; color: var(--color-ink); text-decoration: none; transition: background-color 150ms ease-out; }
 .home-project-empty__others a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
