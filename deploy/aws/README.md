@@ -12,6 +12,10 @@ Con `CENIT_AWS_PUBLIC_VERIFY=true` el job AWS comprueba además `https://<domini
 
 [`config.json`](config.json) fija la región, el documento de SSM, la ruta base del parámetro de GHCR, los dominios y los puertos. `run-command-aws.py` genera el Caddyfile y los orígenes autorizados desde ese archivo. Cada entorno protegido aporta el ID exacto de la instancia.
 
+## Peso y caché del sitio
+
+Caddy comprime las respuestas (`zstd` o `gzip`). La aplicación deja que el navegador guarde un año los archivos de `/assets/`, que cambian de nombre cuando cambia su contenido; la página, el API y los errores van con `Cache-Control: no-store`, así que una entrega nueva se ve al recargar.
+
 ## Recursos (lista cerrada)
 
 Instancia EC2 `cenit-aws` (Ubuntu 24.04, disco gp3 cifrado de 30 GB, IMDSv2 obligatorio), una Elastic IP, el grupo de seguridad `cenit-aws` (sólo TCP 80/443, sin SSH), el rol/perfil `cenit-ec2-node`, un bucket S3 privado para volcados, la identidad IAM de entrega y un AWS Budget. [`provision.sh`](provision.sh) crea el rol, el grupo, la instancia y la IP de forma idempotente.

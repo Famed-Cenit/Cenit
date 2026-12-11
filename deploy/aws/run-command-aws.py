@@ -22,7 +22,7 @@ def caddyfile(config):
         lines = [', '.join(environment['hosts']) + ' {']
         if name == 'staging':
             lines.append('  header X-Robots-Tag "noindex, nofollow"')
-        lines += ['  reverse_proxy 127.0.0.1:%d' % environment['httpPort'], '}']
+        lines += ['  encode zstd gzip', '  reverse_proxy 127.0.0.1:%d' % environment['httpPort'], '}']
         blocks.append('\n'.join(lines))
     return '\n'.join(blocks) + '\n'
 

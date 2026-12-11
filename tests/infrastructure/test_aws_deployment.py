@@ -57,6 +57,7 @@ class AwsDeliveryTests(unittest.TestCase):
                 self.assertIn(host, caddy)
             self.assertIn('reverse_proxy 127.0.0.1:%d' % port, caddy)
         self.assertEqual(caddy.count('X-Robots-Tag'), 1)
+        self.assertEqual(caddy.count('encode zstd gzip'), 2)
         self.assertNotIn('azure.com', caddy)
 
     def test_names_are_not_hardcoded_outside_the_configuration(self):
