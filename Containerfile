@@ -21,7 +21,7 @@ RUN npm prune --omit=dev --ignore-scripts
 
 FROM docker.io/library/node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runtime
 ARG VCS_REF
-LABEL org.opencontainers.image.source="https://github.com/Menderin/Cenit" \
+LABEL org.opencontainers.image.source="https://github.com/Famed-Cenit/Cenit" \
       org.opencontainers.image.revision=$VCS_REF
 WORKDIR /app
 COPY --from=production-dependencies --chown=1000:1000 /app/ /app/

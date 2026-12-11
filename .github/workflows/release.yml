@@ -61,14 +61,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REPOSITORY" == Menderin/Cenit ]]
+          [[ "$GITHUB_REPOSITORY" == Famed-Cenit/Cenit ]]
           [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == develop ]]
           mkdir -p "$DOCKER_CONFIG"
           chmod 700 "$DOCKER_CONFIG"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           for pair in 'cenit-candidate:verified cenit app' 'cenit-ocr:verified cenit-ocr ocr'; do
             read -r source repository output <<< "$pair"
-            tag="ghcr.io/menderin/$repository:sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            tag="ghcr.io/famed-cenit/$repository:sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             docker tag "$source" "$tag"
             docker push "$tag"
             image=$(docker image inspect --format '{{index .RepoDigests 0}}' "$tag")

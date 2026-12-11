@@ -32,7 +32,7 @@ Tras mover las credenciales y confirmar el corte, retirar las copias de nivel re
 
 ## Entrega
 
-1. `deploy/aws/run-command-aws.py` valida: sólo `push` a `main`/`develop` de `Menderin/Cenit`, imágenes de Cenit fijadas por digest.
+1. `deploy/aws/run-command-aws.py` valida: sólo `push` a `main`/`develop` de `Famed-Cenit/Cenit`, imágenes de Cenit fijadas por digest.
 2. Guarda el token de lectura de GHCR del workflow en Parameter Store como `SecureString` bajo `/cenit/aws/ghcr-pull-token/<entorno>`. El texto del comando nunca lo contiene.
 3. Envía `AWS-RunShellScript` al ID exacto de EC2 configurado. Comprueba que la única invocación correcta corresponde a ese ID.
 4. [`deploy.sh`](deploy.sh) comparte los invariantes de Azure: verifica etiquetas de las imágenes, respaldo previo a migrar, migración con `deploy/migrate.cjs`, readiness local y Caddy. Si el esquema pudo cambiar y la activación falla, conserva la configuración candidata y requiere una imagen de recuperación compatible fijada por digest; no arranca la imagen anterior automáticamente.

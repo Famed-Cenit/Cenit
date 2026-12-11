@@ -7,7 +7,7 @@ WORKDIR /worker
 COPY extractor.py server.py /worker/
 COPY models/ch_PP-OCRv5_det_mobile.onnx models/latin_PP-OCRv5_rec_mobile.onnx /models/
 ARG VCS_REF
-LABEL org.opencontainers.image.source="https://github.com/Menderin/Cenit" \
+LABEL org.opencontainers.image.source="https://github.com/Famed-Cenit/Cenit" \
       org.opencontainers.image.revision=$VCS_REF
 USER 1000:1000
 EXPOSE 8090

@@ -30,7 +30,7 @@ def caddyfile(config):
 def deployment(environment, config=None):
     config = config or json.loads((ROOT/'deploy/aws/config.json').read_text())
     branch = environment['GITHUB_REF_NAME']
-    if environment['GITHUB_REPOSITORY'] != 'Menderin/Cenit' or branch not in ('main', 'develop') or environment['GITHUB_EVENT_NAME'] != 'push':
+    if environment['GITHUB_REPOSITORY'] != 'Famed-Cenit/Cenit' or branch not in ('main', 'develop') or environment['GITHUB_EVENT_NAME'] != 'push':
         raise ValueError('Only protected main/develop pushes can deploy.')
     commit = environment['GITHUB_SHA']
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
@@ -43,7 +43,7 @@ def deployment(environment, config=None):
         raise ValueError('Invalid run number.')
     for image_name, repository in [('APP_IMAGE', 'cenit'), ('OCR_IMAGE', 'cenit-ocr')]:
         image = environment['CENIT_'+image_name]
-        if not re.fullmatch(r'ghcr\.io/menderin/'+repository+r'@sha256:[0-9a-f]{64}', image):
+        if not re.fullmatch(r'ghcr\.io/famed-cenit/'+repository+r'@sha256:[0-9a-f]{64}', image):
             raise ValueError('Images must be from Cenit and pinned by digest.')
         values[image_name] = image
     selected = config['environments'][name]
