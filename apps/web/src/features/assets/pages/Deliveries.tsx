@@ -12,6 +12,7 @@ import { PurchasePagination } from '../../purchases/components/PurchasePaginatio
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
 import '../../purchases/records.css';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 
 /** Búsqueda con espera de 250 ms y página en la URL, compartida por los listados de documentos. */
 export function useListParams() {
@@ -73,8 +74,9 @@ export function DeliveryDetail() {
   const { id = '' } = useParams();
   const query = useQuery({ queryKey: ['assets', 'delivery', id], queryFn: ({ signal }) => getDelivery(id, signal) });
   const delivery = query.data;
+  const arrived = useArrival(!delivery);
   if (!delivery) return <section className="assets-page assets-page--doc"><BackLink to="/administracion/bienes/entregas">Volver a Entregas</BackLink><LoadState query={query} label="la entrega" /></section>;
-  return <section className="assets-page assets-page--doc">
+  return <section className={`assets-page assets-page--doc${arrived}`}>
     <BackLink to="/administracion/bienes/entregas">Volver a Entregas</BackLink>
     <header className="assets-heading"><div><h1>Entrega N° {delivery.number}</h1><p>Entregada el {displayDate(delivery.deliveredOn)}. Imprime el acta y pide las firmas; Cenit no guarda el papel firmado.</p></div>
       <div className="assets-actions"><PdfButton primary path={documentPath.delivery(delivery.id)} fileName={`entrega-${delivery.number.replace('/', '-')}`}>Descargar acta para firmar</PdfButton></div></header>

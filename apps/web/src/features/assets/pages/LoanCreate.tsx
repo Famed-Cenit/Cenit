@@ -13,6 +13,7 @@ import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
 import '../assets.css';
+import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 
 const addDays = (value: string, days: number) => { const d = new Date(`${value}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
@@ -65,7 +66,7 @@ export function LoanCreate() {
           <AssetPicker id="loan-asset" label="Buscar en el inventario" forLoan disabled={assets.length >= 1} exclude={assets.map(asset => asset.id)} error={errors.assets}
             onPick={asset => { setAssets([...assets, asset]); setErrors({ ...errors, assets: '' }); }} />
           <div style={{ marginTop: 12 }}><ItemsTable items={items} onRemove={key => setAssets(assets.filter(asset => asset.id !== key))}
-            empty={<p className="assets-sub" style={{ margin: 0 }}>Busca el bien arriba. Sólo aparecen los que no están prestados.</p>} /></div>
+            empty={preset && presetAsset.isPending ? <div style={{ display: 'grid', gap: 10 }}><LoadingLabel>Cargando los bienes elegidos…</LoadingLabel><Skeleton width="70%" /><Skeleton width="45%" /></div> : <p className="assets-sub" style={{ margin: 0 }}>Busca el bien arriba. Sólo aparecen los que no están prestados.</p>} /></div>
           {assets.length >= 1 && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El formulario de préstamo es para un bien. Si va con accesorios (cargador, mouse), anótalos en Observaciones.</p>}
         </fieldset>
         <fieldset><legend>2. ¿Quién lo recibe?</legend>

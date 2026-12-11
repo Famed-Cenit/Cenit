@@ -2,5 +2,13 @@
 <html lang="es"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="color-scheme" content="light" /><title>Cenit</title>
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+  <style>
+    /* Se ve mientras baja la aplicación; espera un momento para no parpadear en conexiones rápidas. */
+    .cenit-boot { min-height: 90vh; margin: 0; display: grid; place-content: center; justify-items: center; gap: 14px; font: 14px system-ui, sans-serif; color: #62626c; opacity: 0; animation: cenit-boot-in 200ms 250ms forwards; }
+    .cenit-boot::before { content: ''; width: 26px; height: 26px; border: 3px solid #dcdce3; border-top-color: #62626c; border-radius: 50%; }
+    @media (prefers-reduced-motion: no-preference) { .cenit-boot::before { animation: cenit-boot-spin 800ms linear infinite; } }
+    @keyframes cenit-boot-in { to { opacity: 1; } }
+    @keyframes cenit-boot-spin { to { rotate: 1turn; } }
+  </style>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<body><div id="root"><p class="cenit-boot" role="status">Cargando Cenit…</p></div><script type="module" src="/src/main.tsx"></script></body></html>

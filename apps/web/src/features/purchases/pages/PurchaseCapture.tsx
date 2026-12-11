@@ -189,7 +189,7 @@ export function PurchaseCapture() {
       </ol>} />
   </section>;
 
-  return <form className="purchase-records capture-queue-page" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); save(); }}>
+  return <form className="purchase-records capture-queue-page cenit-page-enter" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); save(); }}>
     {picker}
     <div className="purchase-page-heading"><div className="capture-title"><BackTitle {...back} title="Registrar capturas" />
       {unsaved.length > 0 && current && <span className="capture-title__progress">{position} de {items.length}</span>}</div>

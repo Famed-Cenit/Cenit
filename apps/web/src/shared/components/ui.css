@@ -206,3 +206,11 @@ textarea.cenit-input { resize: vertical; }
 .cenit-back-title--single .cenit-back-title__back { --back-size: calc(var(--back-title-size) * 1.25 + 4px); }
 .cenit-back-title__text { flex: 1; min-width: 0; }
 .cenit-back-title .cenit-back-title__text h1 { margin: 0; font-size: var(--back-title-size); line-height: 1.25; }
+
+/* Cambio de pantalla: entra bajando apenas y desde media luz, nunca desde blanco, para que no parpadee. */
+@media (prefers-reduced-motion: no-preference) {
+  .cenit-page-enter, .cenit-arrival ~ * { animation: cenit-page-enter 220ms ease-out; }
+  .cenit-skeleton { animation: cenit-skeleton-pulse 1.1s ease-in-out infinite alternate; }
+}
+@keyframes cenit-skeleton-pulse { to { opacity: .45; } }
+@keyframes cenit-page-enter { from { opacity: .3; translate: 0 -6px; } }

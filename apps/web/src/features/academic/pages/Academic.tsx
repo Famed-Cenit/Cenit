@@ -25,6 +25,7 @@ import { courseRelations } from '../model/course-relations.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import '../academic.css';
 
 // Estado de la fuente principal del catálogo; una malla validada institucionalmente no necesita etiqueta.
@@ -109,6 +110,7 @@ export function Academic() {
   const groups = useMemo(() => plan ? groupBySemester(plan.courses) : [], [plan]);
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
+  const arrived = useArrival(loading);
   const role = accountRoleLabels[account.role];
   const { ref: board, previous, next, scrollable, dragging, cancel: cancelDrag, wasDragged, page: pageBoard, handlers: boardHandlers } =
     useDragScroll<HTMLDivElement>(plan, () => setRelationPreview(null));
@@ -139,7 +141,7 @@ export function Academic() {
       </div>}
       {catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
     </div>}>
-        <main id="academic-content" className="academic-content" tabIndex={-1}>
+        <main id="academic-content" className="academic-content cenit-page-enter" tabIndex={-1}>
           <SessionWarning expiresAt={auth.session!.expiresAt} logout={auth.logout} />
           {error && <div className="cenit-empty"><span className="cenit-empty__icon"><InfoIcon size={26} aria-hidden="true" /></span><h2>{error instanceof HttpError && error.status === 403 ? 'Acceso no autorizado' : 'No pudimos cargar la malla'}</h2><p role="alert">{error.message}</p><button className="cenit-button" type="button" onClick={() => { void (plans.error ? plans.refetch() : catalog.refetch()); }}>Reintentar</button></div>}
           {!loading && !error && !version && <div className="cenit-empty"><span className="cenit-empty__icon"><BookOpenIcon size={26} aria-hidden="true" /></span><h2>La malla todavía no está disponible</h2><p>La malla vigente de Nutrición y Dietética aún no está publicada.</p><button className="cenit-button" type="button" onClick={() => { void plans.refetch(); }}>Volver a consultar</button></div>}
@@ -154,7 +156,7 @@ export function Academic() {
           </>}
           {!error && plan && <>
             <p id="academic-scroll-hint" className="academic-sr-only">Asignaturas por semestre. Abre una asignatura para consultar su nombre completo, historial y prerrequisitos. Arrastra con el mouse o usa los controles de semestres y las flechas del teclado para recorrer el tablero cuando no quepa completo.</p>
-            <div ref={board} id="academic-semesters" className={`academic-board${scrollable ? ' academic-board--scrollable' : ''}${dragging ? ' academic-board--dragging' : ''}`} tabIndex={0} role="region" aria-label="Asignaturas por semestre" aria-describedby="academic-scroll-hint"
+            <div ref={board} id="academic-semesters" className={`academic-board${scrollable ? ' academic-board--scrollable' : ''}${dragging ? ' academic-board--dragging' : ''}${arrived}`} tabIndex={0} role="region" aria-label="Asignaturas por semestre" aria-describedby="academic-scroll-hint"
               {...boardHandlers}
               onKeyDown={event => { cancelDrag(); if (event.key === 'Escape') setRelationPreview(null); }}
               onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setRelationPreview(null); }}>

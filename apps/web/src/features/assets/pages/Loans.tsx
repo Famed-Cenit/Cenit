@@ -14,6 +14,7 @@ import { PurchasePagination } from '../../purchases/components/PurchasePaginatio
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
 import '../../purchases/records.css';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 
 const tabs: { value: LoanStatus | 'all' | 'abierto'; label: string }[] = [{ value: 'abierto', label: 'Por devolver' }, { value: 'vencido', label: 'Vencidos' }, { value: 'devuelto', label: 'Devueltos' }, { value: 'all', label: 'Todos' }];
 
@@ -57,8 +58,9 @@ export function LoanDetail() {
   const { id = '' } = useParams();
   const query = useQuery({ queryKey: ['assets', 'loan', id], queryFn: ({ signal }) => getLoan(id, signal) });
   const loan = query.data;
+  const arrived = useArrival(!loan);
   if (!loan) return <section className="assets-page assets-page--doc"><BackLink to="/administracion/bienes/prestamos">Volver a Préstamos</BackLink><LoadState query={query} label="el préstamo" /></section>;
-  return <section className="assets-page assets-page--doc">
+  return <section className={`assets-page assets-page--doc${arrived}`}>
     <BackLink to="/administracion/bienes/prestamos">Volver a Préstamos</BackLink>
     <header className="assets-heading" style={{ alignItems: 'center' }}>
       <div className="assets-title"><div><h1>Préstamo N° {loan.number}</h1><p>Prestado el {displayDate(loan.loanedOn)}.</p></div><LoanChip status={loan.status} /></div>

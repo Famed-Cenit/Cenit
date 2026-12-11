@@ -14,6 +14,7 @@ import { amountLabel, dateLabel, isPaid, oracleLabels, recordLabels, unpaidLabel
 import { companyName } from '../../../shared/lib/text-case.js';
 import { displayDateTime } from '../../../shared/lib/dates.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { DeleteRecord } from './DeleteRecord.js';
 import { PurchaseReadError } from './PurchaseReadError.js';
 import { SheetsSyncStatus } from './SheetsSyncStatus.js';
@@ -43,6 +44,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, s
   const paymentPending = payment.isPending && payment.variables?.id === id;
   const record = query.isError ? undefined : query.data?.data;
   const loading = !record && !query.isError;
+  const arrived = useArrival(loading);
   const contentKey = record ? id : `loading-${id}`;
   const transition = previousHeaderHeight !== undefined && record ? 'purchase-sheet__change' : undefined;
   const index = neighbours.indexOf(id);
@@ -92,7 +94,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, s
         </div>
       </header>
 
-      <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : ''}`}>
+      <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : record ? arrived : ''}`}>
         {query.isError ? <PurchaseReadError error={query.error} returnTo={returnTo} onRetry={() => { void query.refetch(); }} /> : !record ? <div className="purchase-sheet__loading purchase-sheet__placeholder">
           <div className="purchase-sheet__card"><Skeleton width="5rem" /><Skeleton width="85%" /><Skeleton width="55%" /></div>
           <div className="purchase-sheet__card"><Skeleton width="9rem" /><Skeleton width="75%" height="22px" /><Skeleton width="60%" /></div>

@@ -56,6 +56,6 @@ export function AcademicProfile() {
     brand={<div className="workspace-brand">Cenit<span>Consulta académica</span></div>}
     navigation={<nav className="workspace-nav" aria-label="Navegación académica">{account.role === 'administrador' && <NavLink to="/administracion" className="workspace-nav-item">Volver a Administración</NavLink>}<NavLink to="/academico" className="workspace-nav-item">Malla curricular</NavLink></nav>}
     toolbarStart={<span>Mi perfil</span>}>
-    <main ref={main} id="profile-content" className="profile-content" tabIndex={-1}><Profile /></main>
+    <main ref={main} id="profile-content" className="profile-content cenit-page-enter" tabIndex={-1}><Profile /></main>
   </WorkspaceShell>;
 }
