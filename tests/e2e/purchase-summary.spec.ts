@@ -36,6 +36,17 @@ test('Inicio coincide con compras y el «por pagar» se actualiza al guardar y p
   await expect(monthDetail).toHaveText(purchases(before.overview.registeredThisMonth + 1));
   await expect(card('Gasto en \\d{4}')).toHaveText(amountLabel((BigInt(before.overview.documentTotalThisYear) + BigInt(input.record.totalAmount)).toString()));
   expect(await summary()).toMatchObject({ pending: before.pending + 1, pendingAmount: (BigInt(before.pendingAmount) + BigInt(input.record.totalAmount)).toString() });
+  // «Últimas compras» opens the sheet on the left without leaving Inicio; editing from it comes back here.
+  await home();
+  await page.locator('.home-recent a').filter({ hasText: input.record.requestNumber }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toHaveClass(/purchase-sheet--left/);
+  await expect(page).toHaveURL(/\/administracion\?compra=/);
+  await sheet.getByRole('link', { name: 'Editar', exact: true }).click();
+  await page.getByRole('link', { name: 'Volver a la compra', exact: true }).click();
+  await expect(page).toHaveURL(/\/administracion\?compra=/);
+  await sheet.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
+  await expect(page).toHaveURL(/\/administracion$/);
   const row = await openRecord();
   await row.getByRole('button', { name: new RegExp(`^Situación de pago de ${input.record.requestNumber}: pendiente`) }).click();
   await expect(row.getByRole('button', { name: new RegExp(`^Situación de pago de ${input.record.requestNumber}: pagado`) })).toBeVisible();
@@ -181,8 +192,15 @@ test('Inicio por proyecto: toda la fila abre la compra y las migas vuelven al re
   const purchases = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Proveedor', exact: true }) });
   await expect(purchases.getByRole('link', { name: 'Abrir la compra QA-PROY-01 de Proveedor de prueba', exact: true })).toBeVisible();
   await purchases.getByText('Proveedor de prueba', { exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/administracion/compras/${purchaseId}$`));
-  await page.goBack();
+  // The sheet opens over the project itself, on the right, and closing it gives the focus back to the row.
+  await expect(page).toHaveURL(new RegExp(`/administracion\\?year=2026&project=99000002&compra=${purchaseId}$`));
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  await expect(sheet).not.toHaveClass(/purchase-sheet--left/);
+  await sheet.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/administracion\?year=2026&project=99000002$/);
+  await expect(purchases.getByRole('link', { name: 'Abrir la compra QA-PROY-01 de Proveedor de prueba', exact: true })).toBeFocused();
   // Four figures and two rows of cards aligned at two thirds and one third; the page itself never scrolls.
   await expect(page.locator('.home-kpis > div')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Quitar el filtro de proyecto' })).toHaveCount(0);

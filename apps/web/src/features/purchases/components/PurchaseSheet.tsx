@@ -28,7 +28,8 @@ const source = (record: PurchaseRecord) => record.source === 'image_capture' ? '
  * Ficha de una compra: se abre sobre el registro, desde la derecha y con el fondo oscurecido, como el detalle de una asignatura.
  * Primero lo que importa para revisar (proveedor, monto, pago, detalle y cuenta de cargo); lo de Oracle queda plegado al final.
  */
-export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }: {
+export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, side = 'right' }: {
+  side?: 'left' | 'right';
   id: string; neighbours: string[]; onNavigate: (id: string) => void; onClose: (deleted?: boolean) => void; returnTo: string;
 }) {
   const { dialog, closing, close } = usePurchaseDialog();
@@ -56,7 +57,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }:
     <span>{value ?? 'Sin dato'}</span>{detail && <small>{detail}</small>}</dd></div>;
   const paid = record ? isPaid(record.record.paymentSituation) : false;
 
-  return <dialog ref={dialog} className={`purchase-sheet${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby="purchase-sheet-title" onClose={() => onClose()}
+  return <dialog ref={dialog} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby="purchase-sheet-title" onClose={() => onClose()}
     onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="purchase-sheet__surface" inert={closing}>
       <header className="purchase-sheet__header" ref={header} style={loading ? { minHeight: previousHeaderHeight } : undefined}>

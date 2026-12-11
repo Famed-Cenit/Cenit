@@ -8,6 +8,7 @@ import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { GeneralOverview } from '../components/GeneralOverview.js';
 import { ProjectOverview, projectPurchasesPath } from '../components/ProjectOverview.js';
 import { ProjectPicker } from '../components/ProjectPicker.js';
+import { HomePurchaseSheet } from '../components/HomePurchaseSheet.js';
 import '../home.css';
 
 const santiagoMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
@@ -65,7 +66,9 @@ export function Home() {
   // Otros proyectos con gasto, para salir de uno vacío; sólo si el listado corresponde al año que se está viendo.
   const suggestions = projects.data && projects.data.data.year === projectData?.year
     ? projects.data.data.projects.filter(option => option.count > 0 && option.code !== project).slice(0, 4) : [];
-  return <section className={`admin-home${project ? ' admin-home--project' : ''}`}>
+  // La ficha entra por el lado opuesto a la lista que la abrió, y recorre las compras de esa lista.
+  const listed = (project ? projectData?.purchases : overview?.recentRecords)?.map(purchase => purchase.id) ?? [];
+  return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
     <header className="admin-home-heading">
       <div className="admin-home-title">{project ? <>
         <h1 title={projectName ?? undefined}>{projectName ?? (detail.isPending ? <Skeleton width="22rem" height="30px" /> : `Proyecto ${project}`)}</h1>
@@ -89,5 +92,7 @@ export function Home() {
         : project ? projectData && <ProjectOverview key={project} data={projectData} currentMonth={currentMonth} suggestions={suggestions} projectHref={projectHref} onYear={value => navigate({ year: value })} />
         : summary.data && <GeneralOverview data={summary.data.data} />}
     </div>}
-  </section>;
+  </section>
+    <HomePurchaseSheet neighbours={listed} side={project ? 'right' : 'left'} headingId={project ? 'ppurchases-title' : 'recent-title'} />
+  </>;
 }

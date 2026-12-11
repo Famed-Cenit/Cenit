@@ -120,13 +120,15 @@
 .home-table .home-table__num { text-align: right; }
 .home-table__num b { display: block; font-size: 15px; font-weight: 600; line-height: 21px; white-space: nowrap; }
 .home-table tr.is-link { cursor: pointer; transition: background-color 150ms ease-out; }
-.home-table--purchases thead th:nth-child(1) { width: 88px; } .home-table--purchases thead th:nth-child(2) { width: 100px; }
+.home-table--purchases thead th:nth-child(1) { width: 96px; } .home-table--purchases thead th:nth-child(2) { width: 100px; }
 .home-table--purchases thead th:nth-child(4) { width: 28%; } .home-table--purchases thead th:nth-child(5) { width: 70px; }
-.home-table--purchases thead th:nth-child(6) { width: 108px; }
+.home-table--purchases thead th:nth-child(6) { width: 116px; }
 .home-table--purchases :is(tbody th, td) { overflow: hidden; font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .home-table--purchases thead th, .home-table--purchases :is(tbody th, td) { padding-inline: 8px; }
-.home-table--purchases :is(th, td):first-child { padding-left: 0; }
-.home-table--purchases :is(th, td):last-child { padding-right: 0; }
+/* La tabla sobresale 8 px por lado: el texto queda alineado con el título y la fila resaltada tiene aire. */
+.home-card--table .home-fit { margin-inline: -8px; }
+.home-table--purchases :is(th, td):first-child { padding-left: 8px; }
+.home-table--purchases :is(th, td):last-child { padding-right: 8px; }
 .home-table--purchases tbody th { font-weight: 500; }
 .home-table--purchases .home-table__muted { color: var(--admin-muted); }
 .home-card--table { container-type: inline-size; }
@@ -179,6 +181,9 @@
 .home-recent strong { -webkit-line-clamp: 1; }
 .home-recent b { font-size: 15px; font-weight: 600; line-height: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-recent a:focus-visible, .home-assets__list a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+/* La compra cuya ficha está abierta queda marcada en su lista. */
+.home-sheet { display: contents; }
+.home-recent a[aria-current="true"], .home-table tr.is-open { background: color-mix(in srgb, var(--color-focus) 16%, var(--color-surface)); }
 
 /* «En qué se gasta»: bloques proporcionales al gasto de cada cuenta. Cada celda deja 3 px de aire a cada lado (6 px entre
    bloques) y la caja lo compensa en el borde. Los tonos bajan de la cuenta mayor a la menor; «Otras cuentas» y lo que no

@@ -10,6 +10,7 @@ import { MonthlyChart } from './MonthlyChart.js';
 import { AccountsMap } from './AccountsMap.js';
 import { AssetsSection } from './AssetsOverview.js';
 import { useWholeRows } from './useWholeRows.js';
+import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
 
 type Summary = PurchaseSummaryResponse['data'];
 type Overview = NonNullable<Summary['overview']>;
@@ -48,14 +49,15 @@ function YearSpending({ overview, year, current }: { overview: Overview; year: s
   </section>;
 }
 
-/** Las últimas compras registradas en Cenit (por fecha de alta), cada una abre su detalle; el encabezado lleva a Compras.
+/** Las últimas compras registradas en Cenit (por fecha de alta), cada una abre su ficha aquí mismo; el encabezado lleva a Compras.
  *  Llena el resto de la columna lateral (toda, si no hay préstamos vencidos) y muestra sólo filas completas. */
 function RecentPurchases({ records }: { records: Overview['recentRecords'] }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(records.length);
+  const { selected, path } = useHomePurchase();
   return <section className="home-rail__section" aria-labelledby="recent-title">
-    <div className="home-heading"><h2 id="recent-title">Últimas compras</h2><Link to="/administracion/compras">Ir a Compras<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
+    <div className="home-heading"><h2 id="recent-title" tabIndex={-1}>Últimas compras</h2><Link to="/administracion/compras">Ir a Compras<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
     {records.length ? <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll"><ul className="home-recent">{records.map(record => <li key={record.id} data-row>
-      <Link to={`/administracion/compras/${record.id}`} title={record.description}>
+      <Link id={homePurchaseLinkId(record.id)} to={path(record.id)} state={{ homeSheet: true }} aria-current={record.id === selected || undefined} title={record.description}>
         <strong>{record.description}</strong><b>{amountLabel(record.totalAmount)}</b>
         <small>{dateLabel(record.sentDate)} · {record.requestNumber}{record.projectCode && ` · Proyecto ${record.projectCode}`}</small>
       </Link>

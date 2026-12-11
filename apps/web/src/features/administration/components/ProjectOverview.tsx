@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
@@ -11,6 +11,7 @@ import { MonthlyChart } from './MonthlyChart.js';
 import { BarList, compactAmount, largestOf, percent, relativeLength, share } from './charts.js';
 import { monthLabel, purchasesLabel } from './GeneralOverview.js';
 import { useWholeRows } from './useWholeRows.js';
+import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
 
 export const projectPurchasesPath = (code: string, year: string) => `/administracion/compras?${new URLSearchParams({ ...periodRange(year), projectCode: code })}`;
 const ago = (date: string) => {
@@ -51,7 +52,7 @@ export function ProjectOverview({ data, currentMonth, suggestions, projectHref, 
     </div>
     <div className="home-project__row home-project__row--list">
       <section className="home-card home-card--table" aria-labelledby="ppurchases-title">
-        <div className="home-heading"><h2 id="ppurchases-title">Compras del proyecto</h2><Link to={list}>{data.count > data.purchases.length ? `Ver las ${data.count} en Registro de compras` : 'Ver en Registro de compras'}<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
+        <div className="home-heading"><h2 id="ppurchases-title" tabIndex={-1}>Compras del proyecto</h2><Link to={list}>{data.count > data.purchases.length ? `Ver las ${data.count} en Registro de compras` : 'Ver en Registro de compras'}<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
         <PurchaseRows data={data} />
       </section>
       <Providers data={data} />
@@ -123,19 +124,18 @@ function EmptyProject({ data, current, suggestions, projectHref, onYear }: {
  *  la tabla. Toda la fila abre la compra; el número es el enlace para teclado y lectores de pantalla. */
 function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(data.purchases.length);
-  const navigate = useNavigate();
-  const open = (event: MouseEvent<HTMLTableRowElement>, path: string) => {
+  const { selected, path, open } = useHomePurchase();
+  const openRow = (event: MouseEvent<HTMLTableRowElement>, id: string) => {
     if ((event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
-    if (event.metaKey || event.ctrlKey) window.open(path, '_blank', 'noopener'); else navigate(path);
+    if (event.metaKey || event.ctrlKey) window.open(path(id), '_blank', 'noopener'); else open(id);
   };
   return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll home-fit__scroll--table"><table className="home-table home-table--purchases">
     <thead><tr><th scope="col">Documento</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col" className="home-table__detail">Detalle</th><th scope="col" className="home-table__account">Cuenta</th><th scope="col" className="home-table__num">Monto</th></tr></thead>
     <tbody>{data.purchases.map(purchase => {
-      const path = `/administracion/compras/${purchase.id}`;
       const provider = purchase.provider && nameCase(purchase.provider);
       const detail = `${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${purchase.description}`;
-      return <tr key={purchase.id} data-row className="is-link" onClick={event => open(event, path)}>
-        <th scope="row" className="home-num" title={purchase.requestNumber}><Link to={path} aria-label={`Abrir la compra ${purchase.requestNumber}${provider ? ` de ${provider}` : ''}`}>{purchase.requestNumber}</Link></th>
+      return <tr key={purchase.id} data-row className={`is-link${purchase.id === selected ? ' is-open' : ''}`} onClick={event => openRow(event, purchase.id)}>
+        <th scope="row" className="home-num" title={purchase.requestNumber}><Link id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${provider ? ` de ${provider}` : ''}`}>{purchase.requestNumber}</Link></th>
         <td className="home-num home-table__muted">{dateLabel(purchase.sentDate)}</td>
         <td title={provider ?? undefined}>{provider ?? 'Sin proveedor'}</td>
         <td className="home-table__muted home-table__detail" title={detail}>{purchase.description}</td>

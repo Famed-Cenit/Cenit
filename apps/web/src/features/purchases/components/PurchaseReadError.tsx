@@ -7,7 +7,7 @@ export function PurchaseReadError({ error, returnTo, onRetry }: { error: Error; 
   const message = status === 400 ? 'El enlace de esta compra no es válido.' : status === 404 ? 'No encontramos esta compra.' : error.message;
   return <div className="purchase-state" role="alert">
     <p>{message}</p>
-    {permanent ? <Link className="cenit-button" to={returnTo}>Volver al registro</Link>
+    {permanent ? <Link className="cenit-button" to={returnTo}>{returnTo.startsWith('/administracion/compras') ? 'Volver al registro' : 'Volver a Inicio'}</Link>
       : <button className="cenit-button" type="button" onClick={onRetry}>Reintentar</button>}
   </div>;
 }
