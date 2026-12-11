@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -71,12 +72,13 @@ export function Home() {
   return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
     <header className="admin-home-heading">
       <div className="admin-home-title">{project ? <>
-        <h1 title={projectName ?? undefined}>{projectName ?? (detail.isPending ? <Skeleton width="22rem" height="30px" /> : `Proyecto ${project}`)}</h1>
+        <Link className="cenit-button cenit-button--icon admin-home-back" to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} aria-label="Volver a Inicio" title="Volver a Inicio"><ArrowLeftIcon size={24} aria-hidden="true" /></Link>
+        <div className="admin-home-name"><h1 title={projectName ?? undefined}>{projectName ?? (detail.isPending ? <Skeleton width="22rem" height="30px" /> : `Proyecto ${project}`)}</h1>
         <div className="admin-home-subtitle"><span>Proyecto <b>{project}</b></span>
           {!!projectData?.units.length && <ul aria-label="Unidades del proyecto">
             {projectData.units.map(unit => { const name = unit.name ?? 'Unidad sin nombre en el catálogo';
               return <li key={unit.code ?? 'none'} title={`${unit.code ?? 'Sin código'} ${name}`}>{unit.code ?? 'Sin código'} {name}</li>; })}</ul>}
-        </div>
+        </div></div>
       </> : <h1>Inicio</h1>}</div>
       <div className="admin-home-actions">
         <div className="admin-home-year"><Select className="cenit-button admin-home-select" label="Año" value={year} onValueChange={value => navigate({ year: value })}
