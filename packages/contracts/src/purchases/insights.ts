@@ -35,7 +35,7 @@ export const PurchaseProjectSummaryResponseSchema = object({ data: object({
   count, amount, lineCount: count, linesWithoutAmount: count, yearLineTotal: amount, providerCount: count,
   units: Type.Array(PurchaseBreakdownSchema, { maxItems: 500 }),
   accounts: Type.Array(PurchaseBreakdownSchema, { maxItems: 500 }),
-  providers: Type.Array(object({ name: nullable(name), count, amount }), { maxItems: 8 }),
+  providers: Type.Array(object({ name: nullable(name), count, amount }), { maxItems: 500 }),
   monthlyTotals: Type.Array(month, { maxItems: 12 }),
   purchases: Type.Array(object({
     id: uuid, requestNumber: headerFields.requestNumber, sentDate: headerFields.sentDate, description: headerFields.description,

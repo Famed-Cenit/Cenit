@@ -11,8 +11,10 @@ import { getPurchase, getPurchaseCatalog } from '../api/purchases.js';
 import { usePaymentToggle } from '../model/payment.js';
 import { usePurchaseDialog } from '../model/dialog.js';
 import { amountLabel, dateLabel, isPaid, oracleLabels, recordLabels, unpaidLabel } from '../model/fields.js';
+import { companyName } from '../../../shared/lib/text-case.js';
 import { displayDateTime } from '../../../shared/lib/dates.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { DeleteRecord } from './DeleteRecord.js';
 import { PurchaseReadError } from './PurchaseReadError.js';
 import { SheetsSyncStatus } from './SheetsSyncStatus.js';
@@ -28,7 +30,8 @@ const source = (record: PurchaseRecord) => record.source === 'image_capture' ? '
  * Ficha de una compra: se abre sobre el registro, desde la derecha y con el fondo oscurecido, como el detalle de una asignatura.
  * Primero lo que importa para revisar (proveedor, monto, pago, detalle y cuenta de cargo); lo de Oracle queda plegado al final.
  */
-export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }: {
+export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, side = 'right' }: {
+  side?: 'left' | 'right';
   id: string; neighbours: string[]; onNavigate: (id: string) => void; onClose: (deleted?: boolean) => void; returnTo: string;
 }) {
   const { dialog, closing, close } = usePurchaseDialog();
@@ -41,6 +44,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }:
   const paymentPending = payment.isPending && payment.variables?.id === id;
   const record = query.isError ? undefined : query.data?.data;
   const loading = !record && !query.isError;
+  const arrived = useArrival(loading);
   const contentKey = record ? id : `loading-${id}`;
   const transition = previousHeaderHeight !== undefined && record ? 'purchase-sheet__change' : undefined;
   const index = neighbours.indexOf(id);
@@ -56,7 +60,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }:
     <span>{value ?? 'Sin dato'}</span>{detail && <small>{detail}</small>}</dd></div>;
   const paid = record ? isPaid(record.record.paymentSituation) : false;
 
-  return <dialog ref={dialog} className={`purchase-sheet${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby="purchase-sheet-title" onClose={() => onClose()}
+  return <dialog ref={dialog} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby="purchase-sheet-title" onClose={() => onClose()}
     onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="purchase-sheet__surface" inert={closing}>
       <header className="purchase-sheet__header" ref={header} style={loading ? { minHeight: previousHeaderHeight } : undefined}>
@@ -73,7 +77,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }:
           <div className="purchase-sheet__identity" hidden={query.isError}>
             <div>
               {record && <p className="purchase-sheet__label">{recordLabels.provider}</p>}
-              <h2 id="purchase-sheet-title" className={!record ? 'purchase-sr-only' : undefined} ref={heading} tabIndex={-1}>{record ? record.record.provider ?? 'Proveedor sin dato' : 'Ficha de compra'}</h2>
+              <h2 id="purchase-sheet-title" className={!record ? 'purchase-sr-only' : undefined} ref={heading} tabIndex={-1}>{record ? record.record.provider ? companyName(record.record.provider) : 'Proveedor sin dato' : 'Ficha de compra'}</h2>
               {record ? <p className="purchase-sheet__rut">{record.record.rut ? `RUT ${formatRut(record.record.rut)}` : 'RUT sin dato'}</p>
                 : loading && <div className="purchase-sheet__identity-placeholder"><Skeleton width="5rem" /><Skeleton width="16rem" height="23px" /><Skeleton width="8rem" /></div>}
             </div>
@@ -90,7 +94,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }:
         </div>
       </header>
 
-      <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : ''}`}>
+      <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : record ? arrived : ''}`}>
         {query.isError ? <PurchaseReadError error={query.error} returnTo={returnTo} onRetry={() => { void query.refetch(); }} /> : !record ? <div className="purchase-sheet__loading purchase-sheet__placeholder">
           <div className="purchase-sheet__card"><Skeleton width="5rem" /><Skeleton width="85%" /><Skeleton width="55%" /></div>
           <div className="purchase-sheet__card"><Skeleton width="9rem" /><Skeleton width="75%" height="22px" /><Skeleton width="60%" /></div>
@@ -140,7 +144,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo }:
       {!query.isError && <footer className="purchase-sheet__footer">
         {record ? <>
           <DeleteRecord id={record.id} version={record.version} requestNumber={record.record.requestNumber} fallbackFocus={heading} onDeleted={() => onClose(true)}
-            summary={<><div><dt>Proveedor</dt><dd>{record.record.provider ?? 'Sin dato'}</dd></div><div><dt>Monto</dt><dd>{amountLabel(record.record.totalAmount)}</dd></div></>} />
+            summary={<><div><dt>Proveedor</dt><dd>{record.record.provider ? companyName(record.record.provider) : 'Sin dato'}</dd></div><div><dt>Monto</dt><dd>{amountLabel(record.record.totalAmount)}</dd></div></>} />
           {record.source === 'contract_example' ? <span className="purchase-origin-badge">Ejemplo de demostración</span>
             : <Link className="cenit-button" to={`/administracion/compras/${record.id}/editar`} state={{ purchasesReturnTo: returnTo }}><PencilSimpleIcon size={16} aria-hidden="true" />Editar</Link>}
         </> : <>

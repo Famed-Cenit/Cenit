@@ -16,6 +16,7 @@ import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
 import { useAuth } from '../../auth/model/session.js';
 import '../assets.css';
+import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 
 type Line = { key: string; asset?: AssetListItem; fresh?: { kind: AssetKind; quantity: string; description: string; brand: string; serialNumber: string } };
 const toItem = (line: Line): DocItem => line.asset
@@ -96,7 +97,7 @@ export function DeliveryCreate() {
           <AssetPicker id="delivery-asset" label="Agregar un bien del inventario" disabled={full} exclude={lines.flatMap(line => line.asset ? [line.asset.id] : [])} error={errors.items}
             onPick={asset => { setLines([...lines, { key: asset.id, asset }]); setErrors({ ...errors, items: '' }); }} />
           <div style={{ marginTop: 12 }}><ItemsTable items={items} onRemove={key => setLines(lines.filter(line => line.key !== key))}
-            empty={<p className="assets-sub" style={{ margin: 0 }}>Todavía no agregas bienes. Búscalos arriba por código, serie o descripción.</p>} /></div>
+            empty={(preset && presetAsset.isPending) || (from && fromAssets.isPending) ? <div style={{ display: 'grid', gap: 10 }}><LoadingLabel>Cargando los bienes elegidos…</LoadingLabel><Skeleton width="70%" /><Skeleton width="45%" /></div> : <p className="assets-sub" style={{ margin: 0 }}>Todavía no agregas bienes. Búscalos arriba por código, serie o descripción.</p>} /></div>
           {full && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El acta tiene {maxDeliveryItems} filas para bienes. Guarda esta entrega y registra otra con el resto.</p>}
           {fresh ? <div className="assets-newperson" role="group" aria-label="Bien que no está en el inventario">
             <p>Bien que no está en el inventario</p>

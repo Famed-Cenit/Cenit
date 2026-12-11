@@ -1,0 +1,2 @@
+ALTER TABLE "cenit"."academic_import_records" ADD COLUMN "option_course" text;--> statement-breakpoint
+ALTER TABLE "cenit"."academic_import_records" ADD CONSTRAINT "academic_import_option_course" CHECK ("cenit"."academic_import_records"."option_course" IS NULL OR (NOT "cenit"."academic_import_records"."excluded" AND "cenit"."academic_import_records"."disposition" = 'included' AND length("cenit"."academic_import_records"."option_course") BETWEEN 1 AND 50));

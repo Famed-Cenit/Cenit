@@ -19,11 +19,11 @@ CONFIG = json.loads((ROOT/'deploy/aws/config.json').read_text())
 class AwsDeliveryTests(unittest.TestCase):
     def setUp(self):
         self.environment = {
-            'GITHUB_REF_NAME': 'main', 'GITHUB_REPOSITORY': 'Menderin/Cenit',
+            'GITHUB_REF_NAME': 'main', 'GITHUB_REPOSITORY': 'Famed-Cenit/Cenit',
             'GITHUB_EVENT_NAME': 'push', 'GITHUB_SHA': 'a'*40,
             'GITHUB_RUN_NUMBER': '12', 'GITHUB_ACTOR': 'example',
-            'CENIT_APP_IMAGE': 'ghcr.io/menderin/cenit@sha256:'+'b'*64,
-            'CENIT_OCR_IMAGE': 'ghcr.io/menderin/cenit-ocr@sha256:'+'c'*64,
+            'CENIT_APP_IMAGE': 'ghcr.io/famed-cenit/cenit@sha256:'+'b'*64,
+            'CENIT_OCR_IMAGE': 'ghcr.io/famed-cenit/cenit-ocr@sha256:'+'c'*64,
             'CENIT_BACKUP_BUCKET': 'cenit-test-ciphertext',
             'CENIT_BACKUP_AGE_RECIPIENT': 'age1example',
         }
@@ -44,7 +44,7 @@ class AwsDeliveryTests(unittest.TestCase):
     def test_untrusted_identity_or_mutable_image_is_rejected(self):
         for key, value in [('GITHUB_EVENT_NAME', 'pull_request'), ('GITHUB_REF_NAME', 'feat/aws-deploy'),
                            ('GITHUB_REPOSITORY', 'other/Cenit'), ('GITHUB_SHA', 'bad'),
-                           ('GITHUB_RUN_NUMBER', '0'), ('CENIT_APP_IMAGE', 'ghcr.io/menderin/cenit:latest'),
+                           ('GITHUB_RUN_NUMBER', '0'), ('CENIT_APP_IMAGE', 'ghcr.io/famed-cenit/cenit:latest'),
                            ('CENIT_OCR_IMAGE', 'ghcr.io/other/ocr@sha256:'+'c'*64),
                            ('CENIT_BACKUP_BUCKET', ''), ('CENIT_BACKUP_AGE_RECIPIENT', 'invalid')]:
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -57,6 +57,7 @@ class AwsDeliveryTests(unittest.TestCase):
                 self.assertIn(host, caddy)
             self.assertIn('reverse_proxy 127.0.0.1:%d' % port, caddy)
         self.assertEqual(caddy.count('X-Robots-Tag'), 1)
+        self.assertEqual(caddy.count('encode zstd gzip'), 2)
         self.assertNotIn('azure.com', caddy)
 
     def test_names_are_not_hardcoded_outside_the_configuration(self):

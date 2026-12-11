@@ -86,7 +86,7 @@ async function main() {
     DATABASE_URL_FILE: databaseFile, AUTH_COOKIE_SECURE: 'false',
     AUTH_ALLOWED_ORIGINS: 'http://127.0.0.1:5173,http://127.0.0.1:3000,http://localhost:5173,http://localhost:3000',
     CENIT_API_PROXY: 'http://127.0.0.1:3000' };
-  for (const key of ['AUTH_GOOGLE_ENABLED', 'AUTH_GOOGLE_CLIENT_ID', 'OCR_URL', 'CAPTURE_RECEIPT_KEY_FILE', 'CENIT_PURCHASE_SHEETS_SYNC_ENABLED', 'CENIT_PURCHASE_SHEETS_ID', 'CENIT_PURCHASE_SHEETS_KEY_FILE']) if (local[key]) env[key] = local[key];
+  for (const key of ['AUTH_GOOGLE_LOCAL_EMAILS', 'AUTH_GOOGLE_ENABLED', 'AUTH_GOOGLE_CLIENT_ID', 'OCR_URL', 'CAPTURE_RECEIPT_KEY_FILE', 'CENIT_PURCHASE_SECOND_REVIEW_ENABLED', 'CENIT_PURCHASE_SHEETS_SYNC_ENABLED', 'CENIT_PURCHASE_SHEETS_ID', 'CENIT_PURCHASE_SHEETS_KEY_FILE']) if (local[key]) env[key] = local[key];
   if (env.OCR_URL) {
     try {
       const response = await fetch(`${env.OCR_URL.replace(/\/$/, '')}/health/live`, { signal: AbortSignal.timeout(3000) });

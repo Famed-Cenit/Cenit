@@ -39,7 +39,7 @@ for (const source of ['academic', 'purchases', 'pre-registro']) {
     const file = resolve(root, 'migration-url'); writeFileSync(file, migrationUrl.toString(), { mode: 0o600 });
     const run = () => execFileSync(process.execPath, ['deploy/migrate.cjs'], { env: { ...process.env, DATABASE_URL_FILE: file }, stdio: 'pipe' });
     const ledger = async () => (await pool.query('SELECT id,hash,created_at FROM cenit.__drizzle_migrations ORDER BY id')).rows;
-    const accountFingerprint = async () => createHash('sha256').update(JSON.stringify((await pool.query('SELECT * FROM cenit.accounts ORDER BY id')).rows)).digest('hex');
+    const accountFingerprint = async () => createHash('sha256').update(JSON.stringify((await pool.query('SELECT id,email,name,role,active,password_hash,created_at,updated_at FROM cenit.accounts ORDER BY id')).rows)).digest('hex');
     let health: ReturnType<typeof createReadiness> | undefined;
     try {
       await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE`);
@@ -90,6 +90,7 @@ for (const source of ['academic', 'purchases', 'pre-registro']) {
       expect(rowsAfter).toHaveLength(migrations.length);
       expect(rowsAfter.slice(0, rowsBefore.length)).toEqual(rowsBefore);
       expect(await accountFingerprint()).toBe(accountsBefore);
+      expect((await pool.query('SELECT DISTINCT google_access_enabled,user_version FROM cenit.accounts')).rows).toEqual([{google_access_enabled:true,user_version:1}]);
       expect(await record()).toEqual(dataBefore);
       expect(await health.check()).toBe(true);
       if (source !== 'academic') {

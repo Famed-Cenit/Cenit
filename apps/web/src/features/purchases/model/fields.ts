@@ -1,3 +1,4 @@
+import { sentenceCase } from '../../../shared/lib/text-case.js';
 import { lineFieldLabels, oracleFieldLabels, recordFieldLabels, type ExtractionResponse, type PurchaseDraft } from '@cenit/contracts/purchases';
 
 export const recordLabels: Record<string, string> = recordFieldLabels;
@@ -33,8 +34,6 @@ export function normalizeAmountInput(value: string) {
   if (!/^\d{1,3}(?:[.\s]\d{3})+$|^\d+$/.test(trimmed)) return value;
   return trimmed.replace(/[.\s]/g, '').replace(/^0+(?=\d)/, '');
 }
-// Oracle suele guardar en mayúsculas («COTIZACIÓN»); sólo se suaviza lo que se muestra, nunca la copia guardada.
-export const sentenceCase = (value: string) => value === value.toLocaleUpperCase('es-CL') ? value.charAt(0) + value.slice(1).toLocaleLowerCase('es-CL') : value;
 export const isPaid = (situation: string | null) => situation === 'PAGADO';
 /** Lo que dice la pastilla de una compra sin pagar: «Pendiente» o el valor que se anotó antes (p. ej. «En revisión»). */
 export const unpaidLabel = (situation: string) => situation === 'PENDIENTE' ? 'Pendiente' : sentenceCase(situation);

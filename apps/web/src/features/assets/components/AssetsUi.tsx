@@ -9,6 +9,7 @@ import { downloadPdf, getAssetSummary } from '../api/assets.js';
 import { initials, loanStatuses, statuses } from '../model/labels.js';
 import { DateField } from '../../../shared/components/DateField.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { HttpError } from '../../../shared/lib/http.js';
 
 export const summaryKey = ['assets', 'summary'] as const;
@@ -71,6 +72,7 @@ export function BackLink({ to = '/administracion/bienes', children = 'Volver a B
   return <Link className="assets-back" to={to}><ArrowLeftIcon size={14} aria-hidden="true" />{children}</Link>;
 }
 export function LoadState({ query, label, columns }: { query: { isPending: boolean; isError: boolean; error: Error | null; refetch: () => unknown }; label: string; columns?: number[] }) {
+  const arrived = useArrival(query.isPending);
   if (query.isPending) return <>
     <LoadingLabel>{`Cargando ${label}…`}</LoadingLabel>
     {columns ? <TableSkeleton className="assets-table-wrap assets-table-loading" columns={columns} /> : <div className="assets-loading" aria-hidden="true">
@@ -81,7 +83,8 @@ export function LoadState({ query, label, columns }: { query: { isPending: boole
     </div>}
   </>;
   if (query.isError) return <div className="assets-state" role="alert"><p>{query.error?.message}</p><button type="button" className="cenit-button" onClick={() => { void query.refetch(); }}>Reintentar</button></div>;
-  return null;
+  // La marca hace entrar suave lo que viene a continuación, sólo si antes hubo que esperar.
+  return arrived ? <span className="cenit-arrival" hidden /> : null;
 }
 
 /** Botón que pide el PDF al servidor y lo descarga; informa el error junto al botón. */

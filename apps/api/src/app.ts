@@ -21,11 +21,13 @@ import type { ExtractionService } from './modules/purchases/services/extractions
 import type { PurchaseCapabilities } from '@cenit/contracts/purchases';
 import { defaultPurchaseCapabilities } from './modules/purchases/services/config.js';
 import type { PurchaseSheetsRepository } from './modules/purchases/repositories/sheets.js';
+import { usersRoutes } from './modules/auth/routes/users.js';
+import type { UsersRepository } from './modules/auth/repositories/users.js';
 import type { CaptureReceipts } from './modules/purchases/services/capture-receipts.js';
 
 const normalizeAddress = (address: string) => address.toLowerCase().replace(/^::ffff:/, '');
 
-export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
+export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; users?: UsersRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
   if (options.auth && options.authenticate) throw new Error('No combinar sesión real con adaptador de identidad de prueba.');
   const trustedProxyAddresses = new Set((options.trustedProxyAddresses ?? []).map(address => {
     if (isIP(address) === 0) throw new Error('CENIT_TRUSTED_PROXY_IP inválida.');
@@ -61,6 +63,7 @@ export function buildAcademicApp(options: { repository: AcademicReadRepository; 
     const session = await options.auth!.service.session(request.cookies[SESSION_COOKIE]);
     return session ? { accountId: session.data.account.id, role: session.data.account.role } : null;
   } : options.authenticate ?? (async () => null);
+  if (options.users) app.register(usersRoutes, { prefix: '/api/v1/users', repository: options.users, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   app.register(academicRoutes, { prefix: '/api/v1/academic', service: new AcademicService(options.repository), authenticate });
   app.register(personnelRoutes, { prefix: '/api/v1/personnel', authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   if (options.assets) app.register(assetRoutes, { prefix: '/api/v1/assets', repository: options.assets, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });

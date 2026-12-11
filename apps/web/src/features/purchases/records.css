@@ -230,6 +230,8 @@ button.purchase-pill { cursor: pointer; }
 
 /* Ficha lateral de una compra: como el detalle académico, pero más ancha para leer sin comprimir el registro. */
 .purchase-sheet { position: fixed; inset: 16px 16px 16px auto; margin: 0; padding: 0; width: min(720px, calc(100vw - 32px)); max-width: none; height: calc(100svh - 32px); max-height: none; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px #0000000f, 0 18px 60px #1a20302e, 0 4px 14px #1a203014; font: 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; transition: opacity 300ms ease-out; }
+/* Desde Inicio general entra por la izquierda para dejar a la vista «Últimas compras». */
+.purchase-sheet--left { inset: 16px auto 16px 16px; }
 .purchase-sheet::backdrop { background: #252a3633; }
 .purchase-sheet--closing { opacity: 0; transition-duration: 150ms; }
 @starting-style { .purchase-sheet[open] { opacity: 0; } }
@@ -237,6 +239,8 @@ button.purchase-pill { cursor: pointer; }
   .purchase-sheet { transition-property: opacity, translate; transition-duration: 300ms; transition-timing-function: ease-out; }
   .purchase-sheet--closing[open] { translate: 32px 0; transition-duration: 150ms; }
   @starting-style { .purchase-sheet[open] { translate: 40px 0; } }
+  .purchase-sheet--left.purchase-sheet--closing[open] { translate: -32px 0; }
+  @starting-style { .purchase-sheet--left[open] { translate: -40px 0; } }
 }
 .purchase-sheet__surface { display: flex; flex-direction: column; height: 100%; }
 .purchase-sheet__change { transition: opacity 150ms ease-out; }

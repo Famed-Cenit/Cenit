@@ -318,6 +318,15 @@ describe('API con identidad simulada únicamente en el harness de pruebas', () =
     expect((await request('/api/v1/academic/students?name=%25', 'teacher')).json().data).toHaveLength(0);
     expect((await request('/api/v1/academic/students?name=%27%20OR%201%3D1--', 'teacher')).json().data).toHaveLength(0);
   });
+  it('busca por palabras en cualquier orden, sin distinguir tildes ni mayúsculas', async () => {
+    const rename = (name: string) => migrationPools[0]!.query('UPDATE cenit.academic_students SET name=$2 WHERE id=$1', [firstStudent, name]);
+    const found = async (name: string) => (await request(`/api/v1/academic/students?name=${encodeURIComponent(name)}`, 'teacher')).json().data.map((student: { id: string }) => student.id);
+    await rename('Alex Andrea Muñoz González');
+    try {
+      for (const name of ['gonzalez', 'GONZÁLEZ', 'munoz alex', 'alex gonzález', '  andrea   muñoz ']) expect(await found(name)).toEqual([firstStudent]);
+      for (const name of ['alex zeta', 'gonzalez%', 'al_x']) expect(await found(name)).toEqual([]);
+    } finally { await rename('Alex Demo'); }
+  });
   it('busca prefijos de RUT con y sin puntos, combinados con nombre', async () => {
     for (const rut of ['2', '20', '20.123', '20123456', '20.123.456-5']) {
       const response = await request(`/api/v1/academic/students?name=Alex&rut=${encodeURIComponent(rut)}`, 'teacher');

@@ -1,3 +1,4 @@
+import { accountRoleLabels } from '@cenit/contracts/auth';
 import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router';
 import { useProfile } from '../model/profile.js';
@@ -10,7 +11,7 @@ import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
 import '../profile.css';
 
-const roleLabels = { administrativo: 'Administrativo', docente: 'Docente', estudiante: 'Estudiante' };
+const roleLabels = accountRoleLabels;
 export function Profile() {
   const account = useAuth().session!.account;
   const availability = useGoogleAvailability();
@@ -24,7 +25,7 @@ export function Profile() {
         <ProfileAvatar name={account.name} pictureUrl={picture} className="profile-avatar" />
         <div><h2 id="profile-account-title">{account.name}</h2><p>{roleLabels[account.role]}</p></div>
       </div>
-      <dl><div><dt>Correo de acceso local</dt><dd>{account.email}</dd></div><div><dt>Rol en Cenit</dt><dd>{roleLabels[account.role]}</dd></div></dl>
+      <dl><div><dt>Correo de la cuenta</dt><dd>{account.email}</dd></div><div><dt>Rol en Cenit</dt><dd>{roleLabels[account.role]}</dd></div></dl>
       <p className="profile-hint">La foto se actualiza al ingresar con Google. Si no está disponible, se muestra tu inicial.</p>
     </section>
     <section className="profile-card" aria-labelledby="profile-google-title">
@@ -35,7 +36,7 @@ export function Profile() {
         <p role={google.linked ? 'status' : undefined}>{google.linked ? 'Cuenta Google vinculada.' : 'Tu cuenta todavía no está vinculada a Google.'}</p>
         {google.email && <dl><div><dt>Correo Google autorizado</dt><dd>{google.email}</dd></div></dl>}
         {!google.enabled && <p>El acceso con Google está deshabilitado en este entorno.</p>}
-        {google.enabled && !google.linked && <><p>Vincula tu cuenta Google autorizada después de entrar con tu contraseña local.</p>
+        {google.enabled && !google.linked && <><p>Puedes ingresar directamente con tu correo Google autorizado desde la pantalla de acceso. También puedes vincularlo aquí.</p>
           {availability.data?.enabled && <GoogleAccess purpose="link" clientId={availability.data.clientId} onLinked={() => { void profile.refetch(); }} />}
           {availability.isError && <><p role="alert">No se pudo preparar Google.</p><button className="cenit-button" onClick={() => { void availability.refetch(); }}>Reintentar Google</button></>}
         </>}
@@ -53,8 +54,8 @@ export function AcademicProfile() {
     navigationId="academic-navigation" navigationLabel="Área académica" account={{ name: account.name, role: roleLabels[account.role] }} logout={auth.logout}
     accountActions={<AccountProfileLink to="/academico/perfil" />}
     brand={<div className="workspace-brand">Cenit<span>Consulta académica</span></div>}
-    navigation={<nav className="workspace-nav" aria-label="Navegación académica"><NavLink to="/academico" className="workspace-nav-item">Malla curricular</NavLink></nav>}
+    navigation={<nav className="workspace-nav" aria-label="Navegación académica">{account.role === 'administrador' && <NavLink to="/administracion" className="workspace-nav-item">Volver a Administración</NavLink>}<NavLink to="/academico" className="workspace-nav-item">Malla curricular</NavLink></nav>}
     toolbarStart={<span>Mi perfil</span>}>
-    <main ref={main} id="profile-content" className="profile-content" tabIndex={-1}><Profile /></main>
+    <main ref={main} id="profile-content" className="profile-content cenit-page-enter" tabIndex={-1}><Profile /></main>
   </WorkspaceShell>;
 }

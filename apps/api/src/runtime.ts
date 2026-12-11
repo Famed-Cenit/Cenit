@@ -3,6 +3,7 @@ import { buildAcademicApp } from './app.js';
 import { createPool, databaseUrl } from './infrastructure/database/connection.js';
 import { createReadiness } from './infrastructure/database/readiness.js';
 import { AcademicRepository } from './modules/academic/repositories/academic.js';
+import { UsersRepository } from './modules/auth/repositories/users.js';
 import { AuthRepository } from './modules/auth/repositories/auth.js';
 import { AuthService } from './modules/auth/services/auth.js';
 import { GoogleRepository } from './modules/auth/repositories/google.js';
@@ -31,7 +32,7 @@ export function createRuntimeApp() {
   const sheets = target ? { repository: new PurchaseSheetsRepository(pool, purchases), spreadsheetId: target.spreadsheetId } : undefined;
   const readiness = createReadiness(databaseUrl(), fileURLToPath(new URL('../../../db/migrations/', import.meta.url)));
   const trustedProxyAddresses = process.env.CENIT_TRUSTED_PROXY_IP ? [process.env.CENIT_TRUSTED_PROXY_IP] : [];
-  const app = buildAcademicApp({ extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
+  const app = buildAcademicApp({ users: new UsersRepository(pool), extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
   if (sheets && writer) {
     let stop: (() => Promise<void>) | undefined;
     app.addHook('onReady', async () => { stop = startSheetsSync(sheets.repository, sheets.spreadsheetId, writer); });

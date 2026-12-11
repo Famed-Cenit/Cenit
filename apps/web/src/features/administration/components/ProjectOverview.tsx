@@ -1,16 +1,22 @@
-import type { MouseEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import type { MouseEvent, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
-import type { PurchaseProjectSummary } from '@cenit/contracts/purchases';
-import { amountLabel, dateLabel, sentenceCase } from '../../purchases/model/fields.js';
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
+import type { PurchaseProjectOption, PurchaseProjectSummary } from '@cenit/contracts/purchases';
+import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
+import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
+import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
+import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { daysFromToday } from '../../assets/model/labels.js';
 import { periodRange } from '../../purchases/model/list.js';
 import { MonthlyChart } from './MonthlyChart.js';
-import { BarList, largestOf, percent, relativeLength, share } from './charts.js';
-import { AccountsSection, purchasesLabel } from './GeneralOverview.js';
+import { BarList, compactAmount, largestOf, percent, relativeLength, share } from './charts.js';
+import { monthLabel, purchasesLabel } from './GeneralOverview.js';
 import { useWholeRows } from './useWholeRows.js';
+import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
 
 export const projectPurchasesPath = (code: string, year: string) => `/administracion/compras?${new URLSearchParams({ ...periodRange(year), projectCode: code })}`;
 const ago = (date: string) => {
@@ -18,70 +24,138 @@ const ago = (date: string) => {
   return days <= 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`;
 };
 
-/** Inicio filtrado por proyecto, con la misma gramática que la vista general: el gasto y su evolución, sus compras, y al costado en qué y a quién. */
-export function ProjectOverview({ data, currentMonth, onYear, onClear }: { data: PurchaseProjectSummary; currentMonth: string; onYear: (year: string) => void; onClear: () => void }) {
+/** Inicio filtrado por proyecto: cuatro cifras iguales y, debajo, dos filas alineadas a dos tercios y un tercio
+ *  (gasto por mes y cuentas; compras y proveedores). */
+export function ProjectOverview({ data, currentMonth, suggestions, projectHref, onYear }: {
+  data: PurchaseProjectSummary; currentMonth: string; suggestions: PurchaseProjectOption[];
+  projectHref: (code: string) => string; onYear: (year: string) => void;
+}) {
   const current = data.year === currentMonth.slice(0, 4);
-  if (!data.count) {
-    const others = data.availableYears.filter(year => String(year).padStart(4, '0') !== data.year);
-    return <div className="cenit-empty cenit-empty--bordered home-project-empty">
-      <span className="cenit-empty__icon"><FolderSimpleIcon size={26} aria-hidden="true" /></span>
-      <h3>Sin compras de este proyecto en {data.year}</h3>
-      <p>{others.length ? 'Elige otro año con compras registradas.' : 'Cuando se registre una compra con este código aparecerá aquí.'}</p>
-      <div className="cenit-empty__actions">{others.map(year => <button key={year} type="button" className="cenit-button" onClick={() => onYear(String(year).padStart(4, '0'))}>{year}</button>)}
-        <button type="button" className="cenit-button" onClick={onClear}>Ver todos los proyectos</button></div>
-    </div>;
-  }
-  const part = share(data.amount, data.yearLineTotal), providers = largestOf(data.providers);
-  const list = projectPurchasesPath(data.code, data.year);
-  return <div className="home-layout">
-    <div className="home-main">
-      {data.linesWithoutAmount > 0 && <p className="cenit-notice cenit-notice--warning" role="status">{data.linesWithoutAmount} {data.linesWithoutAmount === 1 ? 'ítem no tiene importe y no se suma' : 'ítems no tienen importe y no se suman'} en los montos.</p>}
-      <section className="home-spend" aria-labelledby="spend-title">
-        <h2 id="spend-title" className="purchase-sr-only">Gasto del proyecto en {data.year}</h2>
-        <dl className="home-figures">
-          <div className="home-figure home-figure--main"><dt>Gasto del proyecto en {data.year}</dt>
-            <dd className="home-figure__value" title={amountLabel(data.amount)}>{amountLabel(data.amount)}</dd>
-            <dd className="home-figure__detail">{purchasesLabel(data.count)}{data.lastSentDate && ` · última ${ago(data.lastSentDate)}`}</dd></div>
-          <div className="home-figure"><dt>Parte del gasto de {data.year}</dt>
-            <dd className="home-figure__value">{percent(part)}</dd>
-            <dd className="home-figure__share" aria-hidden="true"><i style={{ width: `${Math.max(part * 100, part > 0 ? 1 : 0)}%` }} /></dd>
-            <dd className="home-figure__detail">de {amountLabel(data.yearLineTotal)}</dd></div>
-        </dl>
+  if (!data.count) return <EmptyProject data={data} current={current} suggestions={suggestions} projectHref={projectHref} onYear={onYear} />;
+  const part = share(data.amount, data.yearLineTotal), list = projectPurchasesPath(data.code, data.year);
+  const count = BigInt(data.count), average = (BigInt(data.amount) + count / 2n) / count;
+  const peak = data.monthlyTotals.reduce<(typeof data.monthlyTotals)[number] | undefined>((top, month) => !top || BigInt(month.amount) > BigInt(top.amount) ? month : top, undefined);
+  const main = data.providers.find(provider => provider.name);
+  return <div className="home-project">
+    {data.linesWithoutAmount > 0 && <p className="cenit-notice cenit-notice--warning" role="status">{data.linesWithoutAmount} {data.linesWithoutAmount === 1 ? 'ítem no tiene importe y no se suma' : 'ítems no tienen importe y no se suman'} en los montos.</p>}
+    <dl className="home-kpis">
+      <Figure label={`Gasto en ${data.year}`} value={amountLabel(data.amount)} detail={`${purchasesLabel(data.count)}${data.lastSentDate ? ` · última ${ago(data.lastSentDate)}` : ''}`} />
+      <Figure label={`Parte del gasto de ${data.year}`} value={percent(part)} detail={`de ${amountLabel(data.yearLineTotal)}`}>
+        <span className="home-figure__share" aria-hidden="true"><i style={{ width: `${Math.max(part * 100, part > 0 ? 1 : 0)}%` }} /></span>
+      </Figure>
+      <Figure label="Promedio por compra" value={amountLabel(average.toString())}
+        detail={peak && BigInt(peak.amount) > 0n ? `Mes más alto: ${monthLabel(peak.month)}, ${compactAmount(peak.amount)}` : 'Sin montos registrados'} />
+      <Figure label="Proveedores" value={String(data.providerCount)}
+        detail={main && BigInt(data.amount) > 0n ? `El mayor concentra ${percent(share(main.amount, data.amount))}` : 'Sin proveedor informado'} />
+    </dl>
+    <div className="home-project__row home-project__row--chart">
+      <section className="home-card" aria-labelledby="spend-title">
+        <div className="home-heading"><h2 id="spend-title">Gasto por mes</h2><span>{data.year}</span></div>
         <MonthlyChart months={data.monthlyTotals} current={current ? currentMonth : null} />
       </section>
-      <section className="home-projects" aria-labelledby="ppurchases-title">
-        <div className="home-heading"><h2 id="ppurchases-title">Compras del proyecto</h2><Link to={list}>{data.count > data.purchases.length ? `Ver las ${data.count} en Registro de compras` : 'Ver en Registro de compras'}<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
+      <Accounts data={data} />
+    </div>
+    <div className="home-project__row home-project__row--list">
+      <section className="home-card home-card--table" aria-labelledby="ppurchases-title">
+        <div className="home-heading"><h2 id="ppurchases-title" tabIndex={-1}>Compras del proyecto</h2><Link to={list}>{data.count > data.purchases.length ? `Ver las ${data.count} en Registro de compras` : 'Ver en Registro de compras'}<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
         <PurchaseRows data={data} />
       </section>
+      <Providers data={data} />
     </div>
-    <aside className="home-rail" aria-label="Cuentas y proveedores del proyecto"><div className="home-rail__card">
-      <AccountsSection accounts={data.accounts} total={data.amount} label="Gasto del proyecto por cuenta contable" />
-      <section className="home-rail__section" aria-labelledby="providers-title">
-        <div className="home-heading"><h2 id="providers-title">Proveedores</h2><span>{data.providerCount}</span></div>
-        <BarList label="Proveedores con más gasto" items={data.providers.map((provider, position) => ({ key: `${position}-${provider.name ?? ''}`, label: provider.name ?? 'Sin proveedor informado', amount: provider.amount,
-          length: relativeLength(provider.amount, providers), detail: `${percent(share(provider.amount, data.amount))} · ${purchasesLabel(provider.count)}` }))} />
-      </section>
-    </div></aside>
   </div>;
 }
 
-/** Compras recientes del proyecto: muestra las filas que caben completas y desplaza el resto dentro de la tabla.
- *  Toda la fila abre la compra; el número es el enlace para teclado y lectores de pantalla. */
+function Figure({ label, value, detail, children }: { label: string; value: string; detail: string; children?: ReactNode }) {
+  return <div className="home-figure home-card"><dt>{label}</dt>
+    <dd className="home-figure__value" title={value}><span>{value}</span>{children}</dd>
+    <dd className="home-figure__detail" title={detail}>{detail}</dd>
+  </div>;
+}
+
+/** Todas las cuentas del proyecto, de mayor a menor; si no caben, la lista desplaza dentro de su tarjeta. */
+function Accounts({ data }: { data: PurchaseProjectSummary }) {
+  const largest = largestOf(data.accounts);
+  const named = data.accounts.map(account => ({ ...account, label: account.name ?? (account.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable') }));
+  return <section className="home-card" aria-labelledby="accounts-title">
+    <div className="home-heading"><h2 id="accounts-title">Por cuenta contable</h2><span>{data.accounts.length}</span></div>
+    {named.length && BigInt(data.amount) > 0n ? <BarList label="Gasto del proyecto por cuenta contable" items={named.map(row => ({ key: row.code ?? row.label,
+      // El código sólo se muestra cuando dos cuentas se llaman igual; siempre está al pasar el cursor.
+      code: row.code, showCode: named.filter(other => other.label === row.label).length > 1, label: row.label,
+      amount: row.amount, length: relativeLength(row.amount, largest), muted: !row.code, detail: percent(share(row.amount, data.amount)) }))} />
+      : <p className="home-muted">Sin cuentas contables registradas.</p>}
+  </section>;
+}
+
+/** Los proveedores del proyecto, de mayor a menor gasto; si no caben, la lista desplaza dentro de su tarjeta. */
+function Providers({ data }: { data: PurchaseProjectSummary }) {
+  const largest = largestOf(data.providers);
+  const others = data.providerCount - data.providers.filter(provider => provider.name).length;
+  return <section className="home-card" aria-labelledby="providers-title">
+    <div className="home-heading"><h2 id="providers-title">Proveedores</h2><span>{data.providerCount}</span></div>
+    <BarList label="Proveedores con más gasto" items={data.providers.map((provider, position) => ({ key: `${position}-${provider.name ?? ''}`, label: provider.name ? companyName(provider.name) : 'Sin proveedor informado', amount: provider.amount,
+      length: relativeLength(provider.amount, largest), detail: percent(share(provider.amount, data.amount)) }))} />
+    {others > 0 && <p className="home-card__rest">Y {others} {others === 1 ? 'proveedor' : 'proveedores'} más con montos menores.</p>}
+  </section>;
+}
+
+/** Los demás proyectos con gasto: cuatro a la vista y el resto arrastrando hacia el lado o con las flechas. */
+function OtherProjects({ year, projects, projectHref }: { year: string; projects: PurchaseProjectOption[]; projectHref: (code: string) => string }) {
+  const { ref, previous, next, scrollable, dragging, page, handlers } = useDragScroll<HTMLDivElement>(projects.length, undefined, 'li');
+  return <section className="home-project-empty__others" aria-labelledby="others-title">
+    <div className="home-project-empty__heading">
+      <h3 id="others-title">O revisa un proyecto con gasto en {year}</h3>
+      {scrollable && <div role="group" aria-label="Más proyectos">
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver proyectos anteriores" aria-controls="other-projects" disabled={!previous} onClick={() => page(-1)}><CaretLeftIcon size={16} aria-hidden="true" /></button>
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver proyectos siguientes" aria-controls="other-projects" disabled={!next} onClick={() => page(1)}><CaretRightIcon size={16} aria-hidden="true" /></button>
+      </div>}
+    </div>
+    <div ref={ref} id="other-projects" className={`home-project-scroll${scrollable ? ' is-scrollable' : ''}${dragging ? ' is-dragging' : ''}`} {...handlers}>
+      <ul className="cenit-panel__cards">{projects.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
+        <span title={project.name ?? undefined}>{project.name ?? `Proyecto ${project.code}`}</span>
+        <b>{amountLabel(project.amount)}</b>
+        <small>{purchasesLabel(project.count)}</small>
+      </Link></li>)}</ul>
+    </div>
+  </section>;
+}
+
+/** Proyecto sin compras en el año: llena el alto disponible y ofrece qué hacer ahora (registrar, ver otro año u otro proyecto). */
+function EmptyProject({ data, current, suggestions, projectHref, onYear }: {
+  data: PurchaseProjectSummary; current: boolean; suggestions: PurchaseProjectOption[];
+  projectHref: (code: string) => string; onYear: (year: string) => void;
+}) {
+  const others = data.availableYears.filter(year => String(year).padStart(4, '0') !== data.year);
+  return <EmptyPanel className="home-project-empty" icon={<FolderSimpleIcon size={26} aria-hidden="true" />}
+    title={`Este proyecto ${current ? 'aún no tiene' : 'no tiene'} compras en ${data.year}`}
+    text={others.length ? 'Elige otro año con compras registradas.' : `Cuando registres una compra con el código ${data.code}, su gasto, cuentas y proveedores aparecerán aquí.`}
+    actions={<>
+      <Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura"><UploadSimpleIcon size={18} aria-hidden="true" />Registrar capturas</Link>
+      {others.map(year => <button key={year} type="button" className="cenit-button" onClick={() => onYear(String(year).padStart(4, '0'))}>Ver {year}</button>)}
+    </>}
+    footer={!!suggestions.length && <OtherProjects year={data.year} projects={suggestions} projectHref={projectHref} />} />;
+}
+
+/** Compras recientes del proyecto, una por línea: muestra las filas que caben completas y desplaza el resto dentro de
+ *  la tabla. Toda la fila abre la compra; el número es el enlace para teclado y lectores de pantalla. */
 function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(data.purchases.length);
-  const navigate = useNavigate();
-  const open = (event: MouseEvent<HTMLTableRowElement>, path: string) => {
+  const { selected, path, open } = useHomePurchase();
+  const openRow = (event: MouseEvent<HTMLTableRowElement>, id: string) => {
     if ((event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
-    if (event.metaKey || event.ctrlKey) window.open(path, '_blank', 'noopener'); else navigate(path);
+    if (event.metaKey || event.ctrlKey) window.open(path(id), '_blank', 'noopener'); else open(id);
   };
   return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll home-fit__scroll--table"><table className="home-table home-table--purchases">
-          <thead><tr><th scope="col">Nº Documento</th><th scope="col">Proveedor y detalle</th><th scope="col">Cuenta</th><th scope="col" className="home-table__num">Monto</th><th scope="col"><span className="purchase-sr-only">Abrir</span></th></tr></thead>
-          <tbody>{data.purchases.map(purchase => { const path = `/administracion/compras/${purchase.id}`; return <tr key={purchase.id} data-row className="is-link" onClick={event => open(event, path)}>
-            <th scope="row" className="home-num"><Link to={path} aria-label={`Abrir la compra ${purchase.requestNumber}${purchase.provider ? ` de ${purchase.provider}` : ''}`}><strong>{purchase.requestNumber}</strong></Link><small>{dateLabel(purchase.sentDate)}</small></th>
-            <td title={purchase.description}><strong>{purchase.provider ?? 'Sin proveedor'}</strong><small>{purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}{purchase.description}</small></td>
-            <td title={purchase.accountName ?? undefined}><strong className="home-num">{purchase.accountingCode ?? '—'}</strong>{purchase.accountName && <small>{purchase.accountName}</small>}</td>
-            <td className="home-table__num"><b>{amountLabel(purchase.amount)}</b></td>
-            <td className="home-table__go" aria-hidden="true"><CaretRightIcon size={18} /></td>
-          </tr>; })}</tbody>
-        </table></div></div>;
+    <thead><tr><th scope="col">Documento</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col" className="home-table__detail">Detalle</th><th scope="col" className="home-table__account">Cuenta</th><th scope="col" className="home-table__num">Monto</th></tr></thead>
+    <tbody>{data.purchases.map(purchase => {
+      const provider = purchase.provider && companyName(purchase.provider);
+      const detail = `${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${purchase.description}`;
+      return <tr key={purchase.id} data-row className={`is-link${purchase.id === selected ? ' is-open' : ''}`} onClick={event => openRow(event, purchase.id)}>
+        <th scope="row" className="home-num" title={purchase.requestNumber}><Link id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${provider ? ` de ${provider}` : ''}`}>{purchase.requestNumber}</Link></th>
+        <td className="home-num home-table__muted">{dateLabel(purchase.sentDate)}</td>
+        <td title={provider ?? undefined}>{provider ?? 'Sin proveedor'}</td>
+        <td className="home-table__muted home-table__detail" title={detail}>{purchase.description}</td>
+        <td className="home-num home-table__account" title={purchase.accountName ?? undefined}>{purchase.accountingCode ?? '—'}</td>
+        <td className="home-table__num"><b>{amountLabel(purchase.amount)}</b></td>
+      </tr>; })}</tbody>
+  </table></div></div>;
 }

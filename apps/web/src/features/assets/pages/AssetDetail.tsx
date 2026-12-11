@@ -15,6 +15,7 @@ import { Avatar, BackLink, LoadState, PdfButton, StatusChip, useAssetSummary } f
 import { RelocateButton, ReturnLoanButton } from '../components/Movements.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 
 const yesNo = (value: boolean) => value ? 'Sí' : 'No';
 function facts(asset: Detail): [string, string | null, boolean?][] {
@@ -43,9 +44,10 @@ export function AssetDetail() {
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: ({ signal }) => getAsset(id, signal) });
   const locations = useAssetSummary().data?.locations ?? [];
   const asset = query.data;
+  const arrived = useArrival(!asset);
   if (!asset) return <section className="assets-page assets-page--doc"><BackLink /><LoadState query={query} label="la ficha del bien" /></section>;
   const Icon = kinds[asset.kind].icon, loan = asset.loan, late = loan?.dueOn ? daysFromToday(loan.dueOn) < 0 : false;
-  return <section className="assets-page assets-page--doc">
+  return <section className={`assets-page assets-page--doc${arrived}`}>
     <BackLink />
     <header className="assets-heading" style={{ alignItems: 'center' }}>
       <div className="assets-title">

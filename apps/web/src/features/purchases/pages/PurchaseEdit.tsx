@@ -10,14 +10,14 @@ import { RecordForm } from '../components/RecordForm.js';
 import { PurchaseReadError } from '../components/PurchaseReadError.js';
 import { PurchaseEditSkeleton } from '../components/PurchaseSkeletons.js';
 import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
-import { usePurchaseReturnTo } from '../model/location.js';
+import { purchaseDetailPath, usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload } from '../model/submit.js';
 import '../records.css';
 
 export function PurchaseEdit() {
   const { id = '' } = useParams();
   const returnToList = usePurchaseReturnTo(), navigate = useNavigate(), guard = usePurchaseGuard(), client = useQueryClient();
-  const detailPath = `/administracion/compras/${id}${returnToList.includes('?') ? returnToList.slice(returnToList.indexOf('?')) : ''}`;
+  const detailPath = purchaseDetailPath(id, returnToList);
   const query = useQuery({ queryKey: ['purchases', 'detail', id], queryFn: ({ signal }) => getPurchase(id, signal) });
   const record = query.isError ? undefined : query.data?.data;
   const initial = useRef<{ draft: PurchaseDraft; version: number } | null>(null);

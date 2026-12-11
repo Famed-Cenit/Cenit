@@ -5,19 +5,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type pg from 'pg';
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { AccountEmailSchema, AccountRoleSchema, type AccountRole } from '../../packages/contracts/src/auth/index.js';
+import { AccountEmailSchema, type AccountRole } from '../../packages/contracts/src/auth/index.js';
 import { createPool } from '../../apps/api/src/infrastructure/database/connection.js';
 import { hashPassword, verifyPassword } from '../../apps/api/src/modules/auth/services/password.js';
 
 const DemoCredentialSchema = Type.Object({
   id: Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' }),
-  email: AccountEmailSchema, name: Type.String({ minLength: 1, maxLength: 200 }), role: AccountRoleSchema,
+  email: AccountEmailSchema, name: Type.String({ minLength: 1, maxLength: 200 }), role: Type.Union([Type.Literal('docente'),Type.Literal('estudiante'),Type.Literal('administrativo')]),
   password: Type.String({ minLength: 12, maxLength: 128 }),
 }, { additionalProperties: false });
 const DemoCredentialsSchema = Type.Array(DemoCredentialSchema, { minItems: 3, maxItems: 3 });
 export type DemoCredential = Static<typeof DemoCredentialSchema>;
 export type DemoCredentials = Static<typeof DemoCredentialsSchema>;
-export type DemoPasswords = Record<AccountRole, string>;
+export type DemoPasswords = Record<Exclude<AccountRole, 'administrador'>, string>;
 export const demoPasswordKeys = { docente: 'CENIT_DEMO_DOCENTE_PASSWORD', estudiante: 'CENIT_DEMO_ESTUDIANTE_PASSWORD', administrativo: 'CENIT_DEMO_ADMINISTRATIVO_PASSWORD' } as const;
 export function demoPasswordsFromEnv(env: NodeJS.ProcessEnv): DemoPasswords | undefined {
   if (!Object.values(demoPasswordKeys).some(key => Boolean(env[key]))) return undefined;
@@ -71,11 +71,14 @@ async function prepareAccounts(pool: pg.Pool, credentials: DemoCredential[]): Pr
     await db.query('BEGIN');
     await db.query('SELECT pg_advisory_xact_lock(1128615497, 2)');
     for (const credential of credentials) {
-      const row = (await db.query<{ id: string; role: string; name: string; active: boolean; password_hash: string }>(
-        'SELECT id,role,name,active,password_hash FROM cenit.accounts WHERE email=$1 OR id=$2', [credential.email, credential.id])).rows;
+      const row = (await db.query<{ id: string; role: string; name: string; active: boolean; password_hash: string; user_version: string | null }>(
+        "SELECT id,role,name,active,password_hash,to_jsonb(accounts)->>'user_version' AS user_version FROM cenit.accounts WHERE email=$1 OR id=$2", [credential.email, credential.id])).rows;
       if (row.length) {
         const account = row[0]!;
-        if (row.length !== 1 || account.id !== credential.id || account.role !== credential.role || account.name !== credential.name || !account.active ||
+        // Managed accounts retain their reviewed name, role and activation at the next local startup.
+        // JSON lookup keeps preparation compatible with the schema before this migration.
+        const managed = Number(account.user_version ?? 1) > 1 && (credential.role !== 'estudiante' || account.role === 'estudiante');
+        if (row.length !== 1 || account.id !== credential.id || (!managed && (account.role !== credential.role || account.name !== credential.name || !account.active)) ||
           !await verifyPassword(credential.password, account.password_hash)) throw new Error('Cuenta existente incompatible: no se modificó.');
       } else {
         await db.query('INSERT INTO cenit.accounts(id,email,name,role,password_hash) VALUES($1,$2,$3,$4,$5)',

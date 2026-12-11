@@ -2,38 +2,25 @@ import { Link } from 'react-router';
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
-import type { PurchaseBreakdown, PurchaseSummaryResponse } from '@cenit/contracts/purchases';
+import type { PurchaseSummaryResponse } from '@cenit/contracts/purchases';
 import { PurchaseCapabilitiesProvider } from '../../purchases/model/capabilities.js';
 import { SheetsSyncStatus } from '../../purchases/components/SheetsSyncStatus.js';
 import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
 import { MonthlyChart } from './MonthlyChart.js';
 import { AccountsMap } from './AccountsMap.js';
 import { AssetsSection } from './AssetsOverview.js';
-import { BarList, largestOf, percent, relativeLength, share } from './charts.js';
 import { useWholeRows } from './useWholeRows.js';
+import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
+import { capitalizeFirst } from '../../../shared/lib/text-case.js';
 
 type Summary = PurchaseSummaryResponse['data'];
 type Overview = NonNullable<Summary['overview']>;
 const monthName = new Intl.DateTimeFormat('es-CL', { month: 'long', timeZone: 'UTC' });
 export const monthLabel = (month: string) => monthName.format(new Date(`${month}-01T12:00:00Z`));
 export const purchasesLabel = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
-const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
 
 function Integrations() {
   return <SheetsSyncStatus />;
-}
-
-/** Ranking por cuenta contable en la columna lateral: las seis mayores y el resto agrupado. */
-export function AccountsSection({ accounts, total, label }: { accounts: PurchaseBreakdown[]; total: string; label: string }) {
-  const shown = accounts.slice(0, 6), rest = BigInt(total) - shown.reduce((sum, account) => sum + BigInt(account.amount), 0n);
-  const rows = [...shown, ...(rest > 0n ? [{ code: null, name: 'Otras cuentas', count: accounts.slice(6).reduce((sum, account) => sum + account.count, 0), amount: rest.toString() }] : [])];
-  const largest = largestOf(rows);
-  return <section className="home-rail__section" aria-labelledby="accounts-title">
-    <div className="home-heading"><h2 id="accounts-title">Por cuenta contable</h2></div>
-    {rows.length && BigInt(total) > 0n ? <BarList label={label} items={rows.map(row => ({ key: row.code ?? row.name ?? 'none', code: row.code, label: row.name ?? (row.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable'),
-      amount: row.amount, length: relativeLength(row.amount, largest), muted: !row.code, detail: percent(share(row.amount, total)) }))} />
-      : <p className="home-muted">Sin cuentas contables registradas.</p>}
-  </section>;
 }
 
 /** Cifras del año junto a su gráfico mensual: el número y su evolución se leen como una sola pieza. */
@@ -49,27 +36,28 @@ function YearSpending({ overview, year, current }: { overview: Overview; year: s
       <div className="home-figure home-figure--main"><dt>Gasto en {year}</dt>
         <dd className="home-figure__value" title={overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : undefined}>{overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : '—'}</dd>
         <dd className="home-figure__detail">{purchasesLabel(overview.registeredThisYear)}{overview.projectCount ? ` · ${overview.projectCount} ${overview.projectCount === 1 ? 'proyecto' : 'proyectos'}` : ''}</dd></div>
-      {current ? <div className="home-figure home-figure--month"><dt>{capitalized(monthLabel(overview.registrationMonth))}</dt>
+      {current ? <div className="home-figure home-figure--month"><dt>{capitalizeFirst(monthLabel(overview.registrationMonth))}</dt>
         <dd className="home-figure__value" title={amountLabel(overview.documentTotalThisMonth)}>{amountLabel(overview.documentTotalThisMonth)}</dd>
         <dd className="home-figure__detail">{purchasesLabel(overview.registeredThisMonth)}</dd>
         {trend !== null && previous && <dd className="home-figure__trend">{trend > 0 ? <ArrowUpIcon size={15} aria-hidden="true" /> : trend < 0 ? <ArrowDownIcon size={15} aria-hidden="true" /> : null}
           <span className="purchase-sr-only">{trend > 0 ? 'Sube' : trend < 0 ? 'Baja' : 'Igual'} </span>{Math.abs(Math.round(trend))}% frente a {monthLabel(previous.month)}</dd>}</div>
         : <div className="home-figure"><dt>Mes de mayor gasto</dt><dd className="home-figure__value">{peak && BigInt(peak.amount) ? amountLabel(peak.amount) : '—'}</dd>
-          <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalized(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
+          <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalizeFirst(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
     </dl>
     {empty ? <p className="home-muted home-spend__empty">Aún no hay compras registradas en {year}.</p>
       : <MonthlyChart months={months} current={current ? overview.registrationMonth : null} />}
   </section>;
 }
 
-/** Las últimas compras registradas en Cenit (por fecha de alta), cada una abre su detalle; el encabezado lleva a Compras.
+/** Las últimas compras registradas en Cenit (por fecha de alta), cada una abre su ficha aquí mismo; el encabezado lleva a Compras.
  *  Llena el resto de la columna lateral (toda, si no hay préstamos vencidos) y muestra sólo filas completas. */
 function RecentPurchases({ records }: { records: Overview['recentRecords'] }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(records.length);
+  const { selected, path } = useHomePurchase();
   return <section className="home-rail__section" aria-labelledby="recent-title">
-    <div className="home-heading"><h2 id="recent-title">Últimas compras</h2><Link to="/administracion/compras">Ir a Compras<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
+    <div className="home-heading"><h2 id="recent-title" tabIndex={-1}>Últimas compras</h2><Link to="/administracion/compras">Ir a Compras<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
     {records.length ? <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll"><ul className="home-recent">{records.map(record => <li key={record.id} data-row>
-      <Link to={`/administracion/compras/${record.id}`} title={record.description}>
+      <Link id={homePurchaseLinkId(record.id)} to={path(record.id)} state={{ homeSheet: true }} aria-current={record.id === selected || undefined} title={record.description}>
         <strong>{record.description}</strong><b>{amountLabel(record.totalAmount)}</b>
         <small>{dateLabel(record.sentDate)} · {record.requestNumber}{record.projectCode && ` · Proyecto ${record.projectCode}`}</small>
       </Link>

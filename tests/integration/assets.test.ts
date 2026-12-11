@@ -110,6 +110,36 @@ describe('Bienes: préstamos simultáneos', () => {
       expect(list.data.filter((row: { id: string }) => row.id === asset.id)).toHaveLength(1);
     }
   });
+
+  it('conserva los préstamos legados y muestra cada bien una sola vez', async () => {
+    const borrower = await newPerson('Prestatario de inventario importado');
+    const asset = await newAsset('Equipo con préstamos legados');
+    const response = await api('/loans', 'POST', loanBody(borrower.id, [asset.id]));
+    expect(response.status).toBe(201);
+    const latest = (await response.json()).data;
+    const initialSummary = (await (await api('/summary')).json()).data;
+
+    const oldId = randomUUID();
+    const referenceDate = today();
+    await db.query(`INSERT INTO cenit.asset_loans(id, operation_id, year, number, loaned_on, borrower_id, authorizer_name, created_by)
+      VALUES($1, $2, extract(year FROM ($3::date - 1)), 90, $3::date - 1, $4, 'Autorización ficticia', $5)`,
+    [oldId, randomUUID(), referenceDate, borrower.id, account.id]);
+    await db.query('INSERT INTO cenit.asset_loan_items(loan_id, position, asset_id) VALUES($1, 1, $2)', [oldId, asset.id]);
+    await db.query(`INSERT INTO cenit.asset_events(id, asset_id, kind, occurred_on, loan_id, created_by)
+      VALUES($1, $2, 'prestamo', $3::date - 1, $4, $5)`, [randomUUID(), asset.id, referenceDate, oldId, account.id]);
+
+    const summary = (await (await api('/summary')).json()).data;
+    expect(summary.total).toBe(initialSummary.total);
+    expect(summary.onLoan).toBe(initialSummary.onLoan);
+    const inventory = await (await api('/?q=préstamos%20legados')).json();
+    expect(inventory.pagination.total).toBe(1);
+    expect(inventory.data).toMatchObject([{ id: asset.id, loan: { id: latest.id } }]);
+    const detail = (await (await api(`/${asset.id}`)).json()).data;
+    expect(detail.loan.id).toBe(latest.id);
+    expect(detail.events.filter((event: { kind: string }) => event.kind === 'prestamo')).toMatchObject([
+      { document: { id: latest.id } }, { document: { id: oldId } },
+    ]);
+  });
 });
 
 describe('Bienes: «por revisar» y responsables', () => {

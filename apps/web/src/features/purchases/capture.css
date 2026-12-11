@@ -42,27 +42,24 @@
 @media (prefers-reduced-motion: reduce) { .capture-spin { animation: none; } }
 
 /* Registrar capturas: elegir varias y revisarlas en cola. */
-.capture-start { display: flex; flex-direction: column; gap: 18px; max-width: 960px; margin-inline: auto; }
-.capture-start .purchase-page-heading { margin-bottom: 0; }
-.capture-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 340px; padding: 32px; border: 1.5px dashed var(--color-line-dashed); border-radius: var(--radius-xl); background: var(--color-surface-subtle); color: var(--color-ink-muted); font: inherit; text-align: center; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
-.capture-dropzone strong { color: var(--color-ink); font-size: 20px; letter-spacing: -.4px; }
-.capture-dropzone > .cenit-button { margin-top: 8px; pointer-events: none; }
-.capture-dropzone small { font-size: 12px; }
-.capture-dropzone__icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink-secondary); }
-.capture-dropzone--over { border-color: var(--color-primary); background: var(--color-surface-hover); }
-@media (hover: hover) { .capture-dropzone:hover:not(:disabled) { border-color: var(--color-ink-muted); background: var(--color-surface-hover); } }
-.capture-tips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Antes de subir nada: la misma pantalla sin datos de Inicio, con la zona completa para soltar capturas. */
+.admin-content:has(.capture-start) { padding: 20px 32px; }
+.capture-start { display: flex; flex: 1 0 auto; flex-direction: column; gap: 20px; }
+.capture-start .cenit-back-title p { margin: 2px 0 0; color: var(--admin-muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.capture-panel-drop { cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.capture-panel-drop.is-over { border-color: var(--color-primary); background: var(--color-surface-hover); }
+@media (hover: hover) { .capture-panel-drop:hover { border-color: var(--color-ink-muted); } }
+/* En ventanas bajas se quita el ícono para que todo siga entrando sin desplazar. */
+@media (max-height: 700px) {
+  .capture-panel-drop .cenit-empty__icon { display: none; }
+}
+.capture-tips { --panel-columns: 3; }
 .capture-tips li { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); font-size: 13px; color: var(--color-ink-muted); }
 .capture-tips b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--color-surface-chip); color: var(--color-ink); font-weight: 600; }
 .capture-tips strong { display: block; color: var(--color-ink); font-size: 14px; font-weight: 600; }
-.capture-tips__manual { align-self: center; color: var(--color-ink-secondary); font-size: 13px; }
 
-/* Título con la flecha de regreso a la izquierda y el avance de la cola al lado. */
+/* El avance de la cola va al lado del título. */
 .capture-title { display: flex; align-items: center; gap: 12px; }
-.capture-title h1 { margin: 0; }
-.capture-title__back { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); color: var(--color-ink-secondary); box-shadow: var(--shadow-control); }
-@media (hover: hover) { .capture-title__back:hover { background: var(--color-surface-hover); color: var(--color-ink); } }
-.capture-title__back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .capture-title__progress { color: var(--color-ink-muted); font-size: 15px; font-variant-numeric: tabular-nums; }
 .capture-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--color-danger-line); border-radius: var(--radius-md); background: var(--color-danger-soft); color: var(--color-danger); font-size: 13px; line-height: 1.5; }
 .capture-notice > svg { flex: none; margin-top: 2px; color: var(--color-danger-icon); }

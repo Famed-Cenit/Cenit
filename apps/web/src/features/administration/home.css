@@ -1,32 +1,23 @@
-/* Inicio: una columna principal plana sobre el panel (el gasto y en qué se gasta) y una columna lateral en la segunda
-   capa neutra (Bienes y últimas compras; en un proyecto, cuentas y proveedores). Sin tarjetas dentro del panel: los grupos se separan por espacio y líneas finas.
+/* Inicio general: una columna principal plana sobre el panel (el gasto y en qué se gasta) y una columna lateral en la
+   segunda capa neutra (Bienes y últimas compras). Inicio por proyecto: una cuadrícula de tarjetas alineadas.
    Datos a 14 px o más: lo usa a diario una persona de unos sesenta años. */
 .admin-content:has(.admin-home) { padding: 24px 32px 40px; }
 .admin-home { --home-gap: 32px; min-width: 0; color: var(--color-ink); }
 
 /* Encabezado: título (o el proyecto elegido) y, a la derecha, año, proyecto y acciones. */
-.admin-home-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin-bottom: 28px; }
+.admin-home-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin-bottom: 28px; }
 .admin-home-title { flex: 1 1 280px; min-width: 0; }
-.admin-home-titlebar { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.admin-home-titlebar h1 { min-width: 0; }
 .admin-home-title h1 { margin: 0; }
-/* En el Inicio general el título y los selectores comparten la misma línea. */
-.admin-home:not(.admin-home--project) .admin-home-heading { align-items: center; }
-.admin-home--project .admin-home-title h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: clamp(24px, 1.8vw, 30px); line-height: 1.25; }
-/* Acciones secundarias de Inicio: un botón compacto con ícono y flecha, nunca texto suelto subrayado. */
-.home-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px 4px 9px; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink-secondary); font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; transition: background-color 150ms ease-out, scale 150ms ease-out; }
-.home-chip > svg:first-child { color: var(--color-icon); }
-.home-chip > svg:last-child { color: var(--color-ink-subtle); transition: translate 150ms ease-out; }
-.home-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.home-chip:active { scale: .97; }
-.home-chip--back { flex: none; min-height: 36px; padding-inline: 10px 12px; }
-.home-chip.home-chip--back > svg { color: var(--color-icon); }
-/* Unidades del proyecto en una sola línea: si no caben, se acortan los nombres (el código siempre se ve; el nombre
-   completo queda en el título) para que el encabezado no crezca y le quite alto al resumen. */
-.admin-home-chips { display: flex; gap: 8px; min-width: 0; margin: 10px 0 0; padding: 0; list-style: none; }
-.admin-home-chips li { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; padding: 4px 10px; border-radius: var(--radius-sm); background: var(--color-surface-chip); color: var(--color-ink-secondary); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.admin-home-chips b { flex: none; font-weight: 600; }
-.admin-home-chips span { min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+/* Con la ventana angosta, las acciones bajan antes de acortar el nombre del proyecto. */
+.admin-home--project .admin-home-title { flex-basis: 420px; }
+.admin-home-name { flex: 1; min-width: 0; }
+/* El proyecto: nombre en una línea (completo al pasar el cursor) y debajo su código y unidades, también en una. */
+.admin-home--project .admin-home-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-home-subtitle { display: flex; gap: 6px; min-width: 0; margin-top: 2px; color: var(--color-ink-muted); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-home-subtitle b { color: var(--color-ink); font-weight: 600; }
+.admin-home-subtitle ul { display: flex; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.admin-home-subtitle li { min-width: 6ch; overflow: hidden; text-overflow: ellipsis; }
+.admin-home-subtitle li::before { content: '· '; }
 .admin-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .admin-home-actions > .cenit-button, .admin-home-actions .cenit-button--icon { min-height: 44px; }
 .admin-home-actions > .cenit-button--primary { padding: 12px 16px; }
@@ -35,10 +26,8 @@
 .home-project-filter { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .home-project-trigger { justify-content: flex-start; gap: 8px; width: clamp(240px, 22vw, 400px); min-height: 44px; padding: 10px 12px; font-size: 15px; }
 .home-project-trigger > svg:first-child { color: var(--color-icon); }
-.admin-home--project .home-project-trigger { box-shadow: 0 0 0 1px var(--color-focus); }
-.admin-home--project .home-project-trigger > svg:first-child { color: var(--color-info-icon); }
+.admin-home--project .home-project-trigger { width: auto; }
 .home-project-trigger > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.home-project-trigger small { margin-right: 6px; color: var(--color-info-icon); font-size: 14px; font-variant-numeric: tabular-nums; }
 .home-project-trigger > svg:last-child { flex: none; color: var(--color-ink-subtle); }
 .cenit-popover.home-project-menu { display: flex; flex-direction: column; gap: 8px; width: min(480px, calc(100vw - 32px)); max-height: min(540px, var(--radix-popover-content-available-height)); padding: 10px; overflow: hidden; }
 .home-project-search { position: relative; display: block; }
@@ -110,7 +99,7 @@
 .home-chart__grid small { position: absolute; right: 100%; margin-right: 10px; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateY(-50%); }
 .home-chart__columns { position: absolute; inset: 0; display: flex; gap: var(--chart-gap); }
 .home-chart__column { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
-.home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 13px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 13px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-chart__bar { flex: none; width: 100%; max-width: 64px; height: calc((100% - 24px) * var(--r)); border-radius: 6px 6px 0 0; background: var(--color-chart-bar); }
 .home-chart__column.is-current .home-chart__bar { background: var(--color-focus); }
 .home-chart__column.is-current .home-chart__value { color: var(--color-ink); font-weight: 600; }
@@ -129,14 +118,30 @@
 .home-table :is(th, td):first-child { padding-left: 0; }
 .home-table :is(th, td):last-child { padding-right: 0; }
 .home-table tbody th { font-weight: 400; }
-.home-table strong { display: block; overflow: hidden; font-size: 15px; font-weight: 500; line-height: 21px; text-overflow: ellipsis; white-space: nowrap; }
-.home-table small { display: block; overflow: hidden; color: var(--admin-muted); font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .home-table .home-table__num { text-align: right; }
 .home-table__num b { display: block; font-size: 15px; font-weight: 600; line-height: 21px; white-space: nowrap; }
-.home-table .home-table__go { padding-left: 4px; color: var(--color-icon); text-align: right; }
 .home-table tr.is-link { cursor: pointer; transition: background-color 150ms ease-out; }
-.home-table--purchases thead th:nth-child(1) { width: 136px; } .home-table--purchases thead th:nth-child(2) { width: auto; }
-.home-table--purchases thead th:nth-child(3) { width: 24%; } .home-table--purchases thead th:nth-child(4) { width: 124px; } .home-table--purchases thead th:nth-child(5) { width: 28px; }
+.home-table--purchases thead th:nth-child(1) { width: 98px; } .home-table--purchases thead th:nth-child(2) { width: 100px; }
+.home-table--purchases thead th:nth-child(4) { width: 28%; } .home-table--purchases thead th:nth-child(5) { width: 70px; }
+.home-table--purchases thead th:nth-child(6) { width: 118px; }
+.home-table--purchases :is(tbody th, td) { overflow: hidden; font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.home-table--purchases thead th, .home-table--purchases :is(tbody th, td) { padding-inline: 10px; }
+/* La tabla sobresale 10 px por lado: el texto queda alineado con el título y la fila resaltada tiene aire. */
+.home-card--table .home-fit { margin-inline: -10px; }
+.home-table--purchases :is(th, td):first-child { padding-left: 10px; }
+.home-table--purchases :is(th, td):last-child { padding-right: 10px; }
+/* La fila abierta o bajo el puntero se pinta redondeada, sin líneas que la crucen (con bordes colapsados no redondea). */
+.home-table--purchases { border-collapse: separate; border-spacing: 0; }
+.home-table--purchases tbody tr:is(.is-open, :hover) > *, .home-table--purchases tbody tr:has(+ tr:is(.is-open, :hover)) > * { border-bottom-color: transparent; }
+.home-table--purchases tbody tr:is(.is-open, :hover) > :first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.home-table--purchases tbody tr:is(.is-open, :hover) > :last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.home-table--purchases tbody th { font-weight: 500; }
+.home-table--purchases .home-table__muted { color: var(--admin-muted); }
+.home-card--table { container-type: inline-size; }
+/* Los nombres de proveedor se leen primero: en una tarjeta angosta cede el código de cuenta (la tarjeta de al lado ya
+   resume las cuentas) y, más angosta, también el detalle. Ambos siguen en la ficha de la compra. */
+@container (max-width: 760px) { .home-table--purchases .home-table__account { display: none; } }
+@container (max-width: 600px) { .home-table--purchases .home-table__detail { display: none; } }
 .home-table--purchases tbody th a { display: block; color: inherit; text-decoration: none; }
 .home-table--purchases tbody th a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-xs); }
 
@@ -144,7 +149,6 @@
 .home-bars { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .home-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name value" "track value"; align-items: center; gap: 6px 16px; min-width: 0; }
 .home-bars__name { grid-area: name; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; line-height: 20px; }
-.home-bars__name small { margin-left: 6px; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
 .home-bars__track { grid-area: track; height: 8px; overflow: hidden; border-radius: 4px; background: var(--color-surface-muted); }
 .home-bars__track i { display: block; height: 100%; border-radius: 4px; background: var(--color-chart-bar); }
 .home-bars__track i.is-muted { background: var(--color-line-strong); }
@@ -183,6 +187,9 @@
 .home-recent strong { -webkit-line-clamp: 1; }
 .home-recent b { font-size: 15px; font-weight: 600; line-height: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-recent a:focus-visible, .home-assets__list a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+/* La compra cuya ficha está abierta queda marcada en su lista. */
+.home-sheet { display: contents; }
+.home-recent a[aria-current="true"], .home-table tr.is-open > * { background: color-mix(in srgb, var(--color-focus) 16%, var(--color-surface)); }
 
 /* «En qué se gasta»: bloques proporcionales al gasto de cada cuenta. Cada celda deja 3 px de aire a cada lado (6 px entre
    bloques) y la caja lo compensa en el borde. Los tonos bajan de la cuenta mayor a la menor; «Otras cuentas» y lo que no
@@ -228,22 +235,80 @@
 .home-rail__status .dashboard-review + .purchase-sync { margin-top: 14px; }
 .home-rail__status .purchase-sync :is(p, a) { margin: 0; }
 
-.home-main > .cenit-notice { margin: 0; }
-.home-project-empty { margin-top: 4px; }
+/* Inicio por proyecto: cuatro cifras iguales y dos filas con las mismas dos columnas, con los bordes alineados. */
+.home-project { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.home-project > .cenit-notice { margin: 0; }
+.home-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 18px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
+.home-card .home-heading { margin-bottom: 10px; }
+.home-card .home-heading h2 { font-size: 16px; line-height: 22px; }
+.home-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.home-kpis .home-figure { align-content: center; gap: 2px; padding-block: 12px; }
+.home-kpis .home-figure dt { font-size: 14px; }
+.home-kpis .home-figure__value { font-size: clamp(22px, 2vw, 30px); line-height: 34px; }
+.home-kpis .home-figure__detail { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.home-kpis .home-figure__value { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.home-kpis .home-figure__value > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* La barra va junto al porcentaje: así las cuatro tarjetas tienen las mismas tres líneas y el mismo aire arriba y abajo. */
+.home-kpis .home-figure__share { flex: 1; width: auto; height: 8px; margin: 0; }
+.home-project__row { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
+.home-project .home-chart { --chart-axis: 0px; --chart-gap: clamp(6px, .8vw, 14px); }
+.home-project .home-chart__grid { display: none; }
+.home-project .home-chart__value { font-size: 12px; }
+/* Cuentas y proveedores: nombre y monto en una línea, la barra debajo a todo el ancho. */
+.home-project .home-bars { gap: 14px; }
+.home-project .home-bars li { grid-template-areas: "name value" "track track"; gap: 4px 12px; }
+.home-project .home-bars__name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
+.home-project .home-bars__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-project .home-bars__name small { flex: none; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
+.home-project .home-bars__value { display: flex; align-items: baseline; gap: 6px; }
+.home-project .home-bars__value b { font-size: 14px; }
+.home-project .home-bars__track { height: 8px; }
+.home-project .home-bars__track i { background: var(--color-focus); }
+.home-project .home-bars__track i.is-muted { background: var(--color-line-input); }
+.home-card__rest { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--color-line-soft); color: var(--admin-muted); font-size: 14px; line-height: 20px; }
+
+/* El contenido nunca toca la barra de desplazamiento. Sin alto ajustado a la ventana, una lista larga también
+   desplaza dentro de su tarjeta. */
+.home-project .home-fit__scroll { max-height: 336px; overflow-y: auto; }
+.home-fit__scroll[data-scrolls] { padding-right: 12px; }
+.home-project-options { padding-right: 6px; }
+
+/* El mismo aire arriba y abajo en cada tarjeta: la lista empieza bajo su título y termina en el borde inferior. */
+.home-table--purchases tbody tr:last-child > * { border-bottom: 0; }
+.home-card--table { padding-bottom: 6px; }
+.home-project .home-bars:has(> li:only-child) { align-content: center; }
+
+/* Proyecto sin compras: el recuadro llena el alto, con el mensaje al centro y otros proyectos al pie. */
+.home-project-empty { min-height: 480px; }
+.home-project-empty__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 10px; }
+.home-project-empty__heading h3 { margin: 0; color: var(--color-ink-muted); font-size: 14px; font-weight: 400; }
+.home-project-empty__heading > div { display: flex; gap: 6px; }
+.home-project-empty__heading .cenit-button--icon { width: 32px; min-width: 32px; height: 32px; }
+/* Siempre encaja en un proyecto completo, también al deslizar con el trackpad. */
+.home-project-scroll { overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.home-project-scroll li { scroll-snap-align: start; }
+.home-project-empty__others .home-project-scroll a:focus-visible { outline-offset: -2px; }
+.home-project-scroll > ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4); }
+.home-project-scroll.is-scrollable { cursor: grab; user-select: none; }
+.home-project-scroll.is-scrollable a { cursor: inherit; }
+.home-project-scroll.is-dragging { cursor: grabbing; }
+.home-project-empty__others li { display: grid; min-width: 0; }
+.home-project-empty__others a { gap: 2px; padding: 12px 16px; color: var(--color-ink); text-decoration: none; transition: background-color 150ms ease-out; }
+.home-project-empty__others a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.home-project-empty__others span { overflow: hidden; font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.home-project-empty__others b { font-size: 20px; line-height: 26px; font-variant-numeric: tabular-nums; }
+.home-project-empty__others small { color: var(--admin-muted); font-size: 14px; }
 .home-loading__bars { display: flex; align-items: flex-end; gap: 12px; height: clamp(200px, 27vh, 400px); margin-left: 56px; }
 .home-loading__bars > span { flex: 1; border-radius: 6px 6px 0 0; }
 .home-loading-lines { display: grid; gap: 16px; margin-top: 16px; }
 
 @media (hover: hover) {
-  .home-table tr.is-link:hover { background: var(--color-surface-hover); }
-  .home-table tr.is-link:hover .home-table__go { color: var(--color-ink); }
+  .home-table tr.is-link:hover > * { background: var(--color-surface-hover); }
   :is(.home-assets__list, .home-recent) a:hover { background: var(--color-surface); }
   .home-heading > a:hover { color: var(--color-ink); }
-  .home-chip:hover { background: var(--color-surface-hover); color: var(--color-ink); }
+  .home-project-empty__others a:hover { background: var(--color-surface-hover); }
   .home-map__cell:hover .home-map__tile { filter: brightness(.96); }
-  .home-chip:hover > svg:last-child { translate: 2px 0; }
   .home-heading .home-assets__badge.is-danger:hover { background: color-mix(in srgb, var(--color-danger-line) 40%, var(--color-danger-soft)); }
-  .home-chip.home-chip--back:hover > svg { translate: -2px 0; }
 }
 @media (min-width: 1800px) {
   .admin-home { --home-gap: 44px; }
@@ -252,8 +317,14 @@
   .home-rail__card { padding: 8px 32px; }
   .home-rail__section { padding: 28px 0; }
 }
+@media (max-width: 1360px) {
+  .home-kpis .home-figure { padding-inline: 12px; }
+  .home-kpis .home-figure__detail { font-size: 13px; }
+}
 @media (max-width: 1100px) {
-  .home-layout { grid-template-columns: minmax(0, 1fr); }
+  .home-layout, .home-project__row { grid-template-columns: minmax(0, 1fr); }
+  .home-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-project-scroll > ul { grid-auto-columns: calc((100% - 12px) / 2); }
 }
 
 /* Inicio cabe completo en la ventana de escritorio (MacBook Air incluido): la página no se desplaza ni de lado.
@@ -303,7 +374,7 @@
      se separan un poco (hasta 96 px por fila), de modo que la tarjeta llega al fondo sin huecos dispares. Las
      integraciones opcionales (tercera fila) miden su contenido. */
   .home-rail { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
-  .home-rail__card { display: grid; grid-template-rows: minmax(0, auto) minmax(0, auto); grid-auto-rows: max-content; align-content: stretch; min-height: 0; overflow: hidden; }
+  .home-rail__card { display: grid; grid-template-rows: fit-content(50%) minmax(0, 1fr); grid-auto-rows: max-content; align-content: stretch; min-height: 0; overflow: hidden; }
   .home-rail__section { display: flex; flex-direction: column; min-height: 0; padding: 18px 0; }
   /* En la columna lateral cada caja pide el alto natural de su lista (`--fit-natural`) y la lista se dibuja encima, sin
      sumar al cálculo: así el recorte por filas completas no cambia cuánto alto recibe cada sección. Las filas resaltan
@@ -311,6 +382,9 @@
   .home-rail .home-fit { position: relative; flex: 1 1 auto; height: var(--fit-natural, auto); }
   .home-rail .home-fit__scroll { position: absolute; top: 0; right: -10px; bottom: 0; left: -10px; max-height: 100%; padding-inline: 10px; }
   .home-rail .home-fit__scroll > .home-bars { flex-grow: 1; align-content: space-evenly; max-height: calc(var(--rows, 99) * 96px); }
+  .home-rail .home-fit__scroll > .home-recent { display: flex; flex: 1 0 auto; flex-direction: column; }
+  .home-recent li { display: grid; flex: 1 0 auto; align-content: stretch; }
+  .home-recent a { align-content: center; }
   /* La lista sobresale 10 px a cada lado: la caja no recorta de lado para que su barra de desplazamiento se vea. */
   .home-rail .home-fit { overflow: visible clip; }
   /* Filas compactas en la columna lateral: caben cuatro préstamos y unas cuatro compras en 1280×720. */
@@ -326,6 +400,16 @@
   .home-table :is(tbody th, td) { padding-block: calc(10px + var(--fit-extra, 0px) / 2); }
   .home-fit__scroll li[data-row] { padding-block: calc(var(--fit-extra, 0px) / 2); }
   .home-loading__bars { height: auto; flex: 1; min-height: 110px; }
+  /* Proyecto: las cifras miden su contenido y las dos filas se reparten el alto libre; las listas muestran filas completas. */
+  .home-project { flex: 1; min-height: 0; }
+  .home-project__row { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .home-project__row--chart { flex: 1 1 0; min-height: 196px; }
+  .home-project__row--list { flex: 1.15 1 0; min-height: 200px; }
+  .home-card .home-fit { flex: 1 1 auto; }
+  .home-project .home-fit__scroll { max-height: none; }
+  .home-rail .home-fit__scroll[data-scrolls] { padding-right: 12px; }
+  .home-project .home-card:not(.home-card--table) .home-fit__scroll > .home-bars { flex-grow: 1; align-content: space-evenly; }
+  .home-project-empty { flex: 1; min-height: 0; }
   .home-loading .home-spend { flex: 1 1 0; }
 }
 /* Ventanas bajas (MacBook Air, 1280×720): menos aire entre bloques para que las listas muestren una fila más. */
@@ -337,4 +421,30 @@
   .home-rail .home-heading { margin-bottom: 8px; }
     .home-recent strong { line-height: 19px; }
   .home-recent small { line-height: 17px; }
+  .home-project, .home-project__row, .home-kpis { gap: 12px; }
+  .home-card { padding: 10px 16px; }
+  .home-card--table { padding-bottom: 4px; }
+  .home-card .home-heading { margin-bottom: 8px; }
+  .home-kpis .home-figure { padding-block: 8px; }
+  .home-kpis .home-figure__value { font-size: clamp(22px, 1.8vw, 26px); line-height: 30px; }
+  .home-card__rest { margin-top: 6px; padding-top: 6px; }
+  .home-table--purchases :is(tbody th, td) { padding-block: calc(8px + var(--fit-extra, 0px) / 2); }
+}
+/* Con alto de sobra, el nombre de la cuenta o del proveedor usa su propia línea y se lee completo; la barra y el monto
+   van debajo, con la columna del monto fija para que las barras sigan siendo comparables. */
+@media (min-width: 1101px) and (min-height: 880px) {
+  .home-card { padding-block: 12px; }
+  .home-card--table { padding-bottom: 4px; }
+  .home-card .home-heading { margin-bottom: 8px; }
+  .home-project .home-bars { gap: 10px; }
+  .home-project .home-bars li { grid-template-columns: minmax(0, 1fr) 128px; grid-template-areas: "name name" "track value"; row-gap: 2px; }
+  .home-project .home-bars__name, .home-project .home-bars__value b, .home-project .home-bars__value small { line-height: 19px; }
+  .home-project .home-bars__value { justify-content: end; }
+  .home-card__rest { margin-top: 8px; padding-top: 6px; }
+}
+/* 1280×720: filas más juntas; las barras se mantienen y la lista desplaza. */
+@media (min-width: 1101px) and (min-height: 700px) and (max-height: 759px) {
+  .home-project__row--chart { min-height: 176px; }
+  .home-project .home-chart__plot { min-height: 84px; }
+  .home-project__row--list { min-height: 218px; }
 }

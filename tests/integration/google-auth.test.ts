@@ -7,8 +7,13 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { Value } from '@sinclair/typebox/value';
 import { GoogleChallengeResponseSchema, ProfileResponseSchema, SessionResponseSchema } from '../../packages/contracts/src/auth/index.js';
 import { buildAcademicApp } from '../../apps/api/src/app.js';
+import { PurchaseRepository } from '../../apps/api/src/modules/purchases/repositories/purchases.js';
+import { AssetRepository } from '../../apps/api/src/modules/assets/repositories/assets.js';
 import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
 import { AuthRepository } from '../../apps/api/src/modules/auth/repositories/auth.js';
+import { readGoogleEmailPolicy } from '../../apps/api/src/modules/auth/services/google-policy.js';
+import { UsersRepository } from '../../apps/api/src/modules/auth/repositories/users.js';
+import { bootstrapAdministrator } from '../../db/seeds/bootstrap-administrator.js';
 import { GoogleRepository } from '../../apps/api/src/modules/auth/repositories/google.js';
 import { AuthService } from '../../apps/api/src/modules/auth/services/auth.js';
 import { GoogleService, googleHash, invalidGoogle } from '../../apps/api/src/modules/auth/services/google.js';
@@ -31,13 +36,13 @@ const pools: ReturnType<typeof createTestPool>[] = [];
 const credentials = createDemoCredentials();
 const origin = 'http://127.0.0.1:3000', clientId = '123-demo.apps.googleusercontent.com';
 const account = credentials[0]!;
-const identity = { sub: '123456789', email: 'authorized@cenit.invalid' };
+const identity = { sub: '123456789', email: 'authorized@ucn.cl' };
 let now = new Date('2026-11-07T12:00:00.000Z');
 let pool: ReturnType<typeof createTestPool>, auth: AuthService, googleRepo: GoogleRepository;
 let app: ReturnType<typeof buildAcademicApp>, oldToken: string;
 let counter = 1;
 function build(enabled = true) {
-  return buildAcademicApp({ repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
+  return buildAcademicApp({ users: new UsersRepository(pool), repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
     google: new GoogleService(enabled ? { enabled: true, clientId } : { enabled: false }, googleRepo, auth, async (credential, hash) => {
       const parsed = JSON.parse(credential);
       if (googleHash(parsed.nonce) !== hash) throw invalidGoogle();
@@ -99,6 +104,10 @@ afterAll(async () => {
 beforeEach(async () => {
   now = new Date('2026-11-07T12:00:00.000Z');
   await pool.query('DELETE FROM cenit.google_challenges; DELETE FROM cenit.google_identities; DELETE FROM cenit.google_authorizations');
+  const ids=credentials.map(c=>c.id);
+  await pool.query('DELETE FROM cenit.sessions WHERE NOT (account_id=ANY($1::uuid[]))',[ids]);
+  await pool.query('DELETE FROM cenit.accounts WHERE NOT (id=ANY($1::uuid[]))',[ids]);
+  for (const c of credentials) await pool.query('UPDATE cenit.accounts SET role=$2,active=true,google_access_enabled=true WHERE id=$1',[c.id,c.role]);
 });
 it('migración vacía y existente repetible, sin semillas ni pérdida de sesión local', async () => {
   expect((await pools[1]!.query('SELECT count(*)::int AS n FROM cenit.accounts')).rows[0].n).toBe(0);
@@ -126,11 +135,11 @@ it('vincula sólo desde sesión local autorizada, sin cambiar cuenta/contraseña
   await authorize();
   expect((await request('/google/challenge', { purpose: 'link' })).statusCode).toBe(401);
   const session = await local();
-  const before = (await pool.query('SELECT * FROM cenit.accounts ORDER BY id')).rows;
+  const before = (await pool.query('SELECT id,email,name,role,active,password_hash FROM cenit.accounts ORDER BY id')).rows;
   const link = await complete('link', await challenge('link', session));
   expect(link.statusCode).toBe(200); expect(link.json()).toEqual({ data: { linked: true } });
   expect((await request('/google/link', undefined, session)).json()).toEqual({ data: { linked: true } });
-  expect((await pool.query('SELECT * FROM cenit.accounts ORDER BY id')).rows).toEqual(before);
+  expect((await pool.query('SELECT id,email,name,role,active,password_hash FROM cenit.accounts ORDER BY id')).rows).toEqual(before);
   expect((await complete('link', await challenge('link', session))).statusCode).toBe(200);
 });
 it('correo coincidente no crea ni vincula identidades; requiere autorización exacta', async () => {
@@ -196,10 +205,10 @@ it('dos usos simultáneos del desafío producen una sola vinculación', async ()
 });
 it('sub único entre cuentas, vínculos concurrentes y reemplazo rechazado', async () => {
   const other = credentials[1]!;
-  await authorize(); await authorize(other.id, 'other@cenit.invalid');
+  await authorize(); await authorize(other.id, 'other@ucn.cl');
   const results = await Promise.all([
     complete('link', await challenge('link', await local())),
-    complete('link', await challenge('link', await local(other)), { ...identity, email: 'other@cenit.invalid' }),
+    complete('link', await challenge('link', await local(other)), { ...identity, email: 'other@ucn.cl' }),
   ]);
   expect(results.map(r => r.statusCode).sort()).toEqual([200, 409]);
   expect((await pool.query('SELECT count(*)::int AS n FROM cenit.google_identities')).rows[0].n).toBe(1);
@@ -219,18 +228,19 @@ it('acceso Google rota sesión, conserva rol y vence exactamente a las dos horas
   now = new Date(now.getTime() + 7199000); expect((await request('/session', undefined, session)).statusCode).toBe(200);
   now = new Date(now.getTime() + 1000); expect((await request('/session', undefined, session)).statusCode).toBe(401);
 });
-it('revocar autorización invalida sesiones Google y conserva acceso local', async () => {
+it('revocar autorización invalida todas las sesiones y conserva la contraseña local', async () => {
   await authorize(); const session = await local();
   await complete('link', await challenge('link', session));
   const google = await complete('login', await challenge('login'));
   await configureGoogleAuthorizations(pool, [{ accountId: account.id, googleEmail: identity.email }], 'revoke');
   expect((await request('/session', undefined, cookie(google, 'cenit_session'))).statusCode).toBe(401);
-  expect((await request('/session', undefined, session)).statusCode).toBe(200);
+  expect((await request('/session', undefined, session)).statusCode).toBe(401);
+  expect((await request('/session', undefined, await local())).statusCode).toBe(200);
   expect((await complete('login', await challenge('login'))).statusCode).toBe(403);
 });
 it('los tres roles conservan sus permisos y logout revoca también la sesión Google', async () => {
   for (const [index, selected] of credentials.entries()) {
-    const googleIdentity = { sub: `role-${index}`, email: `role-${index}@cenit.invalid` };
+    const googleIdentity = { sub: `role-${index}`, email: `role-${index}@ucn.cl` };
     await authorize(selected.id, googleIdentity.email);
     expect((await complete('link', await challenge('link', await local(selected)), googleIdentity)).statusCode).toBe(200);
     const response = await complete('login', await challenge('login'), googleIdentity);
@@ -266,15 +276,191 @@ it('el comando compilado aplica y revoca el archivo privado explícitamente', as
         env: { ...process.env, DATABASE_URL_FILE: urlFile }, encoding: 'utf8', stdio: 'pipe',
       });
       expect(output).not.toContain(identity.email);
-      expect((await pool.query('SELECT count(*)::int AS n FROM cenit.google_authorizations')).rows[0].n).toBe(action === 'authorize' ? 1 : 0);
+      expect((await pool.query('SELECT count(*)::int AS n FROM cenit.google_authorizations')).rows[0].n).toBe(1);
+      expect((await pool.query('SELECT google_access_enabled AS enabled FROM cenit.accounts WHERE id=$1',[account.id])).rows[0].enabled).toBe(action === 'authorize');
     }
   } finally { unlinkSync(file); unlinkSync(urlFile); }
 });
 it('lista blanca transaccional revierte un lote inválido y la cuenta inactiva no entra', async () => {
-  await expect(configureGoogleAuthorizations(pool, [{ accountId: account.id, googleEmail: identity.email }, { accountId: 'ffffffff-ffff-ffff-ffff-ffffffffffff', googleEmail: 'other@cenit.invalid' }], 'authorize')).rejects.toThrow();
+  await expect(configureGoogleAuthorizations(pool, [{ accountId: account.id, googleEmail: identity.email }, { accountId: 'ffffffff-ffff-ffff-ffff-ffffffffffff', googleEmail: 'other@ucn.cl' }], 'authorize')).rejects.toThrow();
   expect((await pool.query('SELECT count(*)::int AS n FROM cenit.google_authorizations')).rows[0].n).toBe(0);
   await authorize(); await complete('link', await challenge('link', await local()));
   await pool.query('UPDATE cenit.accounts SET active=false WHERE id=$1', [account.id]);
   try { expect((await complete('login', await challenge('login'))).statusCode).toBe(403); }
   finally { await pool.query('UPDATE cenit.accounts SET active=true WHERE id=$1', [account.id]); }
+});
+
+it('primer ingreso directo y concurrente vincula una vez y conserva el rol sin sesión local', async () => {
+  await authorize();
+  const attempts=await Promise.all([challenge('login'),challenge('login')]);
+  const responses=await Promise.all(attempts.map(attempt=>complete('login',attempt)));
+  expect(responses.map(r=>r.statusCode)).toEqual([200,200]);
+  expect((await pool.query('SELECT count(*)::int AS n FROM cenit.google_identities')).rows[0].n).toBe(1);
+  for(const response of responses) expect(response.json().data.account).toMatchObject({id:account.id,role:account.role});
+  expect((await complete('login',await challenge('login'),{...identity,sub:'another-subject'})).statusCode).toBe(409);
+});
+it('dominio permitido sin autorización no crea cuenta ni identidad', async () => {
+  const before=(await pool.query('SELECT count(*)::int AS n FROM cenit.accounts')).rows[0].n;
+  expect((await complete('login',await challenge('login'))).statusCode).toBe(403);
+  expect((await pool.query('SELECT count(*)::int AS n FROM cenit.accounts')).rows[0].n).toBe(before);
+  expect((await pool.query('SELECT count(*)::int AS n FROM cenit.google_identities')).rows[0].n).toBe(0);
+});
+const adminCredential=credentials[2]!;
+async function administrator() {
+  await bootstrapAdministrator(pool,adminCredential.id);
+  return local(adminCredential);
+}
+const usersRequest=(method:'GET'|'POST'|'PATCH',path:string,session?:string,payload?:object,suppliedOrigin:string|null=origin)=>app.inject({
+  method,url:`/api/v1/users/${path}`,headers:{...(session?{cookie:session}:{}),...(suppliedOrigin?{origin:suppliedOrigin}:{})},
+  ...(payload?{payload}:{}),remoteAddress:'198.51.100.100',
+});
+const newUser=(session:string,email='new@ucn.cl',role:'docente'|'administrador'|'administrativo'='docente')=>usersRequest('POST','',session,{name:'Persona ficticia',email,role});
+const updateUser=(session:string,user:import('../../packages/contracts/src/auth/index.js').ManagedUser,changes:object={})=>usersRequest('PATCH',user.id,session,{name:user.name,role:user.role,active:user.active,googleEnabled:user.googleEnabled,expectedVersion:user.version,...changes});
+it('usuarios exige sesión y nuevo rol; rechaza otros roles en listado y escrituras', async () => {
+  expect((await usersRequest('GET','')).statusCode).toBe(401);
+  for(const c of credentials) {
+    const session=await local(c);
+    expect((await usersRequest('GET','',session)).statusCode).toBe(403);
+    expect((await usersRequest('POST','',session,{name:'Ficticio',email:'fake@ucn.cl',role:'docente'})).statusCode).toBe(403);
+    expect((await usersRequest('PATCH',account.id,session,{})).statusCode).toBe(403);
+  }
+});
+it('bootstrap explícito es repetible, conserva contraseña y no promueve otra cuenta ni estudiante', async () => {
+  const old=await local(adminCredential);
+  const password=(await pool.query('SELECT password_hash FROM cenit.accounts WHERE id=$1',[adminCredential.id])).rows[0].password_hash;
+  await bootstrapAdministrator(pool,adminCredential.id); await bootstrapAdministrator(pool,adminCredential.id);
+  await prepareDemoAccounts(pool,credentials);
+  expect((await pool.query('SELECT role FROM cenit.accounts WHERE id=$1',[adminCredential.id])).rows[0].role).toBe('administrador');
+  expect((await request('/session',undefined,old)).statusCode).toBe(401);
+  expect((await pool.query('SELECT password_hash FROM cenit.accounts WHERE id=$1',[adminCredential.id])).rows[0].password_hash).toBe(password);
+  await expect(bootstrapAdministrator(pool,account.id)).rejects.toThrow();
+  await expect(bootstrapAdministrator(pool,credentials[1]!.id)).rejects.toThrow();
+});
+it('alta manual Google-only y primer ingreso real del servicio, sin contraseña ficticia', async () => {
+  const session=await administrator();
+  const response=await newUser(session); expect(response.statusCode).toBe(201);
+  const user=response.json().data;
+  expect(user).toMatchObject({role:'docente',googleEnabled:true,googleLinked:false,active:true});
+  expect((await pool.query('SELECT password_hash FROM cenit.accounts WHERE id=$1',[user.id])).rows[0].password_hash).toBeNull();
+  const login=await complete('login',await challenge('login'),{sub:'new-user-sub',email:user.googleEmail});
+  expect(login.statusCode).toBe(200); expect(login.json().data.account.id).toBe(user.id);
+  const denied=await request('/login',{email:user.email,password:'any-fictitious-input'});
+  expect(denied.statusCode).toBe(401);
+  expect((await newUser(session)).statusCode).toBe(409);
+  expect((await newUser(session,'outside@gmail.com')).statusCode).toBe(400);
+  expect((await usersRequest('POST','',session,{name:'Estudiante',email:'student@alumnos.ucn.cl',role:'estudiante'})).statusCode).toBe(400);
+});
+it('listado privado busca correo Google legado y filtra estado/rol, con paginación validada', async () => {
+  await authorize(); const session=await administrator();
+  const response=await usersRequest('GET','?q=authorized%40ucn.cl&role=docente&status=active&page=1',session);
+  expect(response.statusCode).toBe(200);expect(response.json().total).toBe(1);expect(response.json().data[0].id).toBe(account.id);
+  expect(JSON.stringify(response.json())).not.toContain('password');
+  expect((await usersRequest('GET','?page=0',session)).statusCode).toBe(400);
+  expect((await usersRequest('GET','?role=unknown',session)).statusCode).toBe(400);
+  expect((await newUser(session,identity.email)).statusCode).toBe(409);
+  expect((await usersRequest('POST','',session,{name:' ',email:'blank@ucn.cl',role:'docente'})).statusCode).toBe(400);
+});
+it('Origin, esquema y conflictos de edición se verifican antes de cambiar la cuenta', async () => {
+  const session=await administrator(), created=await newUser(session); const user=created.json().data;
+  expect((await usersRequest('PATCH',user.id,session,{name:'No permitido'},'https://foreign.invalid')).statusCode).toBe(403);
+  expect((await usersRequest('PATCH',user.id,session,{name:'No permitido'},null)).statusCode).toBe(403);
+  expect((await updateUser(session,user,{email:'overwrite@ucn.cl'})).statusCode).toBe(400);
+  const responses=await Promise.all([updateUser(session,user,{name:'Primera revisión'}),updateUser(session,user,{name:'Segunda revisión'})]);
+  expect(responses.map(r=>r.statusCode).sort()).toEqual([200,409]);
+});
+it('retirar Google revoca todas las sesiones, conserva identidad y correo legado; reactivar no reasigna', async () => {
+  await authorize(); const localSession=await local();
+  const google=await complete('login',await challenge('login'));
+  const session=await administrator();
+  const user=(await usersRequest('GET','?q=authorized%40ucn.cl',session)).json().data[0];
+  expect((await updateUser(session,user,{googleEnabled:false})).statusCode).toBe(200);
+  expect((await request('/session',undefined,localSession)).statusCode).toBe(401);
+  expect((await request('/session',undefined,cookie(google,'cenit_session'))).statusCode).toBe(401);
+  expect((await complete('login',await challenge('login'))).statusCode).toBe(403);
+  const disabled=(await usersRequest('GET','?q=authorized%40ucn.cl',session)).json().data[0];
+  expect(disabled).toMatchObject({googleEmail:identity.email,googleLinked:true,googleEnabled:false});
+  expect((await updateUser(session,disabled,{googleEnabled:true})).statusCode).toBe(200);
+  expect((await complete('login',await challenge('login'))).statusCode).toBe(200);
+  expect((await complete('login',await challenge('login'),{...identity,sub:'other-identity'})).statusCode).toBe(409);
+});
+it('estudiantes conservan rol y vínculos; propio rol y estado no se cambian', async () => {
+  const session=await administrator();
+  const list=(await usersRequest('GET','',session)).json().data;
+  const student=list.find((row:{role:string})=>row.role==='estudiante'),self=list.find((row:{id:string})=>row.id===adminCredential.id);
+  expect((await updateUser(session,student,{role:'docente'})).statusCode).toBe(400);
+  expect((await updateUser(session,self,{role:'docente'})).statusCode).toBe(409);
+  expect((await updateUser(session,self,{active:false})).statusCode).toBe(409);
+  expect((await updateUser(session,student,{name:'Estudiante revisado',googleEnabled:false})).statusCode).toBe(200);
+});
+it('dos administradores no pueden desactivar al otro simultáneamente dejando cero administradores', async () => {
+  const first=await administrator();
+  const created=await newUser(first,'second@ucn.cl','administrador'); const second=created.json().data;
+  const secondLogin=await complete('login',await challenge('login'),{sub:'second-admin',email:second.googleEmail});
+  const session=cookie(secondLogin,'cenit_session');
+  const firstUser=(await usersRequest('GET',`?q=${encodeURIComponent(adminCredential.email)}`,first)).json().data[0];
+  const secondUser=(await usersRequest('GET','?q=second%40ucn.cl',first)).json().data[0];
+  const results=await Promise.all([updateUser(first,secondUser,{active:false}),updateUser(session,firstUser,{active:false})]);
+  expect(results.filter(r=>r.statusCode===200)).toHaveLength(1);
+  expect(results.filter(r=>[401,403].includes(r.statusCode))).toHaveLength(1);
+  expect((await pool.query("SELECT count(*)::int AS n FROM cenit.accounts WHERE role='administrador' AND active")).rows[0].n).toBe(1);
+});
+it('administrador no accede a catálogo ni historiales académicos', async () => {
+  const session=await administrator();
+  expect((await app.inject({url:'/api/v1/academic/plans',headers:{cookie:session}})).statusCode).toBe(403);
+  expect((await app.inject({url:'/api/v1/academic/me/progress',headers:{cookie:session}})).statusCode).toBe(403);
+  const response=await app.inject({url:'/api/v1/academic/students?page=1&pageSize=20',headers:{cookie:session}});
+  expect(response.statusCode).toBe(403);
+  expect((await app.inject({url:'/api/v1/academic/students/10000000-0000-4000-8000-000000000001/progress',headers:{cookie:session}})).statusCode).toBe(403);
+  expect((await app.inject({url:'/api/v1/academic/plans/nutricion-dietetica/versions/diagrama-r2',headers:{cookie:session}})).statusCode).toBe(403);
+});
+
+it('correo personal explícito sólo local; la sesión no funciona al pasar a política de despliegue', async () => {
+  const email='persona-ficticia@gmail.com'; await authorize(account.id,email);
+  const localAuth=new AuthService(new AuthRepository(pool),()=>now,readGoogleEmailPolicy({APP_ENV:'test',AUTH_ALLOWED_ORIGINS:origin,AUTH_GOOGLE_LOCAL_EMAILS:email}));
+  const signed=await localAuth.loginGoogle({sub:'local-personal',email});
+  expect((await localAuth.session(signed.token))?.data.account.id).toBe(account.id);
+  expect(await auth.session(signed.token)).toBeNull();
+  await expect(auth.loginGoogle({sub:'local-personal',email})).rejects.toMatchObject({status:403});
+});
+it('cambiar rol o desactivar revoca sesiones; reactivar conserva el vínculo y el rol actualizado', async () => {
+  const session=await administrator();
+  const user=(await newUser(session)).json().data;
+  const identity={sub:'changed-role',email:user.googleEmail};
+  const signed=await complete('login',await challenge('login'),identity);
+  const current=(await usersRequest('GET','?q=new%40ucn.cl',session)).json().data[0];
+  const updated=await updateUser(session,current,{role:'administrativo'});expect(updated.statusCode).toBe(200);
+  expect((await request('/session',undefined,cookie(signed,'cenit_session'))).statusCode).toBe(401);
+  const next=await complete('login',await challenge('login'),identity);expect(next.json().data.account.role).toBe('administrativo');
+  const deactivated=await updateUser(session,updated.json().data,{active:false});expect(deactivated.statusCode).toBe(200);
+  expect((await request('/session',undefined,cookie(next,'cenit_session'))).statusCode).toBe(401);
+  expect((await complete('login',await challenge('login'),identity)).statusCode).toBe(403);
+  expect((await updateUser(session,deactivated.json().data,{active:true})).statusCode).toBe(200);
+  expect((await complete('login',await challenge('login'),identity)).statusCode).toBe(200);
+});
+
+it('una cuenta administradora Google-only no retira su propio único acceso', async () => {
+  const first=await administrator();
+  const user=(await newUser(first,'google-admin@ucn.cl','administrador')).json().data;
+  const signed=await complete('login',await challenge('login'),{sub:'google-only-admin',email:user.googleEmail});
+  const session=cookie(signed,'cenit_session');
+  const current=(await usersRequest('GET','?q=google-admin%40ucn.cl',session)).json().data[0];
+  const response=await updateUser(session,current,{googleEnabled:false});
+  expect(response.statusCode).toBe(409); expect(response.json().error.code).toBe('SELF_GOOGLE_ACCESS');
+  expect((await request('/session',undefined,session)).statusCode).toBe(200);
+});
+
+it('administrador accede a Compras, Bienes y Personal sin conceder esos permisos a docente', async () => {
+  const session=await administrator();
+  const expanded=buildAcademicApp({repository:new AcademicRepository(pool),purchases:new PurchaseRepository(pool),assets:new AssetRepository(pool),auth:{service:auth,config:{allowedOrigins:[origin],cookieSecure:true}}});
+  try {
+    for(const url of ['/api/v1/purchases/summary','/api/v1/assets/summary']) {
+      expect((await expanded.inject({url,headers:{cookie:session}})).statusCode).toBe(200);
+      expect((await expanded.inject({url,headers:{cookie:await local(account)}})).statusCode).toBe(403);
+    }
+    for(const path of ['service-commissions','leave-requests']) {
+      const response=await expanded.inject({method:'POST',url:`/api/v1/personnel/${path}/pdf`,headers:{cookie:session,origin},payload:{}});
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe('VALIDATION_ERROR');
+    }
+  } finally {await expanded.close();}
 });

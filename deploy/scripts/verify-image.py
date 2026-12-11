@@ -76,7 +76,7 @@ class ImageCheck:
             raise RuntimeError('Release image must be linux/amd64.')
         if metadata['Config'].get('User') != '1000:1000':
             raise RuntimeError('Runtime must use UID/GID 1000:1000.')
-        if labels.get('org.opencontainers.image.source') != 'https://github.com/Menderin/Cenit':
+        if labels.get('org.opencontainers.image.source') != 'https://github.com/Famed-Cenit/Cenit':
             raise RuntimeError('Image source label does not match Cenit.')
         if labels.get('org.opencontainers.image.revision') != self.revision:
             raise RuntimeError('Image revision does not match the tested commit.')

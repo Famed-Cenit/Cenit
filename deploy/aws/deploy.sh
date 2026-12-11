@@ -82,7 +82,7 @@ docker --config "$registry" pull "$CENIT_APP_IMAGE"
 docker --config "$registry" pull "$CENIT_OCR_IMAGE"
 for image in "$CENIT_APP_IMAGE" "$CENIT_OCR_IMAGE"; do
   [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") == "$CENIT_COMMIT" ]]
-  [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image") == https://github.com/Menderin/Cenit ]]
+  [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image") == https://github.com/Famed-Cenit/Cenit ]]
 done
 if [[ -f .env && -f compose.yaml ]]; then
   cp .env previous.env
