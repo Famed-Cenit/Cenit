@@ -200,7 +200,13 @@ test('Inicio por proyecto: toda la fila abre la compra y las migas vuelven al re
   await sheet.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/administracion\?year=2026&project=99000002$/);
-  await expect(purchases.getByRole('link', { name: 'Abrir la compra QA-PROY-01 de Proveedor de prueba', exact: true })).toBeFocused();
+  const opener = purchases.getByRole('link', { name: 'Abrir la compra QA-PROY-01 de Proveedor de prueba', exact: true });
+  await expect(opener).toBeFocused();
+  // With the mouse the focus comes back without a ring; keyboard navigation shows it again.
+  await expect(opener).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(opener).toHaveCSS('outline-style', 'solid');
   // Four figures and two rows of cards aligned at two thirds and one third; the page itself never scrolls.
   await expect(page.locator('.home-kpis > div')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Quitar el filtro de proyecto' })).toHaveCount(0);
