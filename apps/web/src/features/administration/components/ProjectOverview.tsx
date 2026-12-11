@@ -7,6 +7,9 @@ import type { PurchaseProjectOption, PurchaseProjectSummary } from '@cenit/contr
 import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
+import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { daysFromToday } from '../../assets/model/labels.js';
 import { periodRange } from '../../purchases/model/list.js';
 import { MonthlyChart } from './MonthlyChart.js';
@@ -95,6 +98,27 @@ function Providers({ data }: { data: PurchaseProjectSummary }) {
   </section>;
 }
 
+/** Los demás proyectos con gasto: cuatro a la vista y el resto arrastrando hacia el lado o con las flechas. */
+function OtherProjects({ year, projects, projectHref }: { year: string; projects: PurchaseProjectOption[]; projectHref: (code: string) => string }) {
+  const { ref, previous, next, scrollable, dragging, page, handlers } = useDragScroll<HTMLDivElement>(projects.length, undefined, 'li');
+  return <section className="home-project-empty__others" aria-labelledby="others-title">
+    <div className="home-project-empty__heading">
+      <h3 id="others-title">O revisa un proyecto con gasto en {year}</h3>
+      {scrollable && <div role="group" aria-label="Más proyectos">
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver proyectos anteriores" aria-controls="other-projects" disabled={!previous} onClick={() => page(-1)}><CaretLeftIcon size={16} aria-hidden="true" /></button>
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver proyectos siguientes" aria-controls="other-projects" disabled={!next} onClick={() => page(1)}><CaretRightIcon size={16} aria-hidden="true" /></button>
+      </div>}
+    </div>
+    <div ref={ref} id="other-projects" className={`home-project-scroll${scrollable ? ' is-scrollable' : ''}${dragging ? ' is-dragging' : ''}`} {...handlers}>
+      <ul className="cenit-panel__cards">{projects.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
+        <span title={project.name ?? undefined}>{project.name ?? `Proyecto ${project.code}`}</span>
+        <b>{amountLabel(project.amount)}</b>
+        <small>{purchasesLabel(project.count)}</small>
+      </Link></li>)}</ul>
+    </div>
+  </section>;
+}
+
 /** Proyecto sin compras en el año: llena el alto disponible y ofrece qué hacer ahora (registrar, ver otro año u otro proyecto). */
 function EmptyProject({ data, current, suggestions, projectHref, onYear }: {
   data: PurchaseProjectSummary; current: boolean; suggestions: PurchaseProjectOption[];
@@ -108,14 +132,7 @@ function EmptyProject({ data, current, suggestions, projectHref, onYear }: {
       <Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura"><UploadSimpleIcon size={18} aria-hidden="true" />Registrar capturas</Link>
       {others.map(year => <button key={year} type="button" className="cenit-button" onClick={() => onYear(String(year).padStart(4, '0'))}>Ver {year}</button>)}
     </>}
-    footer={!!suggestions.length && <section className="home-project-empty__others" aria-labelledby="others-title">
-      <h3 id="others-title">O revisa un proyecto con gasto en {data.year}</h3>
-      <ul className="cenit-panel__cards">{suggestions.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
-        <span title={project.name ?? undefined}>{project.name ?? `Proyecto ${project.code}`}</span>
-        <b>{amountLabel(project.amount)}</b>
-        <small>{purchasesLabel(project.count)}</small>
-      </Link></li>)}</ul>
-    </section>} />;
+    footer={!!suggestions.length && <OtherProjects year={data.year} projects={suggestions} projectHref={projectHref} />} />;
 }
 
 /** Compras recientes del proyecto, una por línea: muestra las filas que caben completas y desplaza el resto dentro de

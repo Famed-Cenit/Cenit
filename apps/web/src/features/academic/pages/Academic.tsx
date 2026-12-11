@@ -16,6 +16,7 @@ import { HttpError } from '../../../shared/lib/http.js';
 import { getPlans, getPlan, getProgress, retryAcademicRead } from '../api/academic.js';
 import { groupBySemester, semesterLabel } from '../model/group-by-semester.js';
 import { courseLabel } from '../model/course-label.js';
+import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
 import { CatalogDetails } from '../components/CatalogDetails.js';
 import { StudentLookup, type StudentLookupHandle, type Student } from '../components/StudentLookup.js';
 import { StudentProgressSummary } from '../components/StudentProgressSummary.js';
@@ -61,12 +62,8 @@ export function Academic() {
   const auth = useAuth();
   const account = auth.session!.account;
   const heading = useRef<HTMLHeadingElement>(null);
-  const board = useRef<HTMLDivElement>(null);
-  const boardDrag = useRef<{ pointerId: number; startX: number; scrollLeft: number; dragged: boolean } | null>(null);
   const sidebarState = useSidebar();
   const [pointerFocus, setPointerFocus] = useState(false);
-  const [boardScroll, setBoardScroll] = useState({ previous: false, next: false });
-  const [boardDragging, setBoardDragging] = useState(false);
   const [detail, setDetail] = useState<AcademicCourse | null>(null);
   const lookup = useRef<StudentLookupHandle>(null);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -113,20 +110,8 @@ export function Academic() {
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
   const role = accountRoleLabels[account.role];
-  useEffect(() => {
-    const element = board.current;
-    if (!element) return;
-    const update = () => {
-      const previous = element.scrollLeft > 1;
-      const next = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
-      setBoardScroll(current => current.previous === previous && current.next === next ? current : { previous, next });
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    element.addEventListener('scroll', update, { passive: true });
-    return () => { observer.disconnect(); element.removeEventListener('scroll', update); };
-  }, [plan]);
+  const { ref: board, previous, next, scrollable, dragging, cancel: cancelDrag, wasDragged, page: pageBoard, handlers: boardHandlers } =
+    useDragScroll<HTMLDivElement>(plan, () => setRelationPreview(null));
 
   return <WorkspaceShell sidebarState={sidebarState} className={`academic-workspace${pointerFocus ? ' academic-workspace--pointer' : ''}`}
     rootProps={{ onPointerDownCapture: () => setPointerFocus(true), onKeyDownCapture: () => setPointerFocus(false) }}
@@ -148,9 +133,9 @@ export function Academic() {
       {account.role === 'docente' && !restoringStudent && !error && (loading || plan) && <StudentLookup ref={lookup} accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
     </>}
     toolbarEnd={plan && !error && <div className="academic-toolbar__meta">
-      {(boardScroll.previous || boardScroll.next) && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
-        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres anteriores" aria-controls="academic-semesters" disabled={!boardScroll.previous} onClick={() => board.current?.scrollBy({ left: -board.current.clientWidth * .8 })}><CaretLeftIcon size={16} weight="regular" aria-hidden="true" /></button>
-        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres siguientes" aria-controls="academic-semesters" disabled={!boardScroll.next} onClick={() => board.current?.scrollBy({ left: board.current.clientWidth * .8 })}><CaretRightIcon size={16} weight="regular" aria-hidden="true" /></button>
+      {scrollable && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres anteriores" aria-controls="academic-semesters" disabled={!previous} onClick={() => pageBoard(-1)}><CaretLeftIcon size={16} weight="regular" aria-hidden="true" /></button>
+        <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres siguientes" aria-controls="academic-semesters" disabled={!next} onClick={() => pageBoard(1)}><CaretRightIcon size={16} weight="regular" aria-hidden="true" /></button>
       </div>}
       {catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
     </div>}>
@@ -169,30 +154,9 @@ export function Academic() {
           </>}
           {!error && plan && <>
             <p id="academic-scroll-hint" className="academic-sr-only">Asignaturas por semestre. Abre una asignatura para consultar su nombre completo, historial y prerrequisitos. Arrastra con el mouse o usa los controles de semestres y las flechas del teclado para recorrer el tablero cuando no quepa completo.</p>
-            <div ref={board} id="academic-semesters" className={`academic-board${boardScroll.previous || boardScroll.next ? ' academic-board--scrollable' : ''}${boardDragging ? ' academic-board--dragging' : ''}`} tabIndex={0} role="region" aria-label="Asignaturas por semestre" aria-describedby="academic-scroll-hint"
-              onPointerDown={event => {
-                boardDrag.current = null;
-                if (event.pointerType !== 'mouse' || event.button !== 0 || !(boardScroll.previous || boardScroll.next)) return;
-                boardDrag.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: event.currentTarget.scrollLeft, dragged: false };
-              }}
-              onPointerMove={event => {
-                const drag = boardDrag.current;
-                if (!drag || drag.pointerId !== event.pointerId || event.buttons !== 1) return;
-                const distance = event.clientX - drag.startX;
-                if (!drag.dragged && Math.abs(distance) < 5) return;
-                if (!drag.dragged) {
-                  drag.dragged = true;
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  setBoardDragging(true); setRelationPreview(null);
-                }
-                event.preventDefault();
-                event.currentTarget.scrollTo({ left: drag.scrollLeft - distance, behavior: 'instant' });
-              }}
-              onPointerUp={() => { setBoardDragging(false); if (!boardDrag.current?.dragged) boardDrag.current = null; }}
-              onPointerCancel={() => { setBoardDragging(false); boardDrag.current = null; }}
-              onLostPointerCapture={() => setBoardDragging(false)} onDragStart={event => event.preventDefault()}
-              onClickCapture={event => { if (boardDrag.current?.dragged) { event.preventDefault(); event.stopPropagation(); boardDrag.current = null; } }}
-              onPointerLeave={() => { if (!boardDrag.current?.dragged) boardDrag.current = null; }} onKeyDown={event => { boardDrag.current = null; setBoardDragging(false); if (event.key === 'Escape') setRelationPreview(null); }}
+            <div ref={board} id="academic-semesters" className={`academic-board${scrollable ? ' academic-board--scrollable' : ''}${dragging ? ' academic-board--dragging' : ''}`} tabIndex={0} role="region" aria-label="Asignaturas por semestre" aria-describedby="academic-scroll-hint"
+              {...boardHandlers}
+              onKeyDown={event => { cancelDrag(); if (event.key === 'Escape') setRelationPreview(null); }}
               onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setRelationPreview(null); }}>
               <div className={`academic-columns${relationOrigin ? ' academic-columns--relations' : ''}`} style={{ '--semester-count': groups.length } as CSSProperties}>
                 {groups.map(group => {
@@ -205,7 +169,7 @@ export function Academic() {
                       const linked = relations.get(course.code);
                       const relation = course.code === relationOrigin ? 'origin' : linked ? (linked.depth === 1 ? 'direct' : 'indirect') : undefined;
                       return <li key={course.code}><button data-course-code={course.code} data-relation={relation} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== course.name ? ` (${course.name})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
-                        onPointerEnter={event => { if (event.pointerType === 'mouse' && !boardDrag.current?.dragged) showRelations(course.code); }}
+                        onPointerEnter={event => { if (event.pointerType === 'mouse' && !wasDragged()) showRelations(course.code); }}
                         onPointerLeave={event => {
                           if (event.pointerType !== 'mouse') return;
                           const focused = document.activeElement;

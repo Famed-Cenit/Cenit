@@ -280,7 +280,18 @@
 
 /* Proyecto sin compras: el recuadro llena el alto, con el mensaje al centro y otros proyectos al pie. */
 .home-project-empty { min-height: 480px; }
-.home-project-empty__others h3 { margin: 0 0 10px; color: var(--color-ink-muted); font-size: 14px; font-weight: 400; }
+.home-project-empty__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 10px; }
+.home-project-empty__heading h3 { margin: 0; color: var(--color-ink-muted); font-size: 14px; font-weight: 400; }
+.home-project-empty__heading > div { display: flex; gap: 6px; }
+.home-project-empty__heading .cenit-button--icon { width: 32px; min-width: 32px; height: 32px; }
+/* Siempre encaja en un proyecto completo, también al deslizar con el trackpad. */
+.home-project-scroll { overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.home-project-scroll li { scroll-snap-align: start; }
+.home-project-empty__others .home-project-scroll a:focus-visible { outline-offset: -2px; }
+.home-project-scroll > ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4); }
+.home-project-scroll.is-scrollable { cursor: grab; user-select: none; }
+.home-project-scroll.is-scrollable a { cursor: inherit; }
+.home-project-scroll.is-dragging { cursor: grabbing; }
 .home-project-empty__others li { display: grid; min-width: 0; }
 .home-project-empty__others a { gap: 2px; padding: 12px 16px; color: var(--color-ink); text-decoration: none; transition: background-color 150ms ease-out; }
 .home-project-empty__others a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
@@ -312,7 +323,8 @@
 }
 @media (max-width: 1100px) {
   .home-layout, .home-project__row { grid-template-columns: minmax(0, 1fr); }
-  .home-kpis, .home-project-empty__others ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-project-scroll > ul { grid-auto-columns: calc((100% - 12px) / 2); }
 }
 
 /* Inicio cabe completo en la ventana de escritorio (MacBook Air incluido): la página no se desplaza ni de lado.

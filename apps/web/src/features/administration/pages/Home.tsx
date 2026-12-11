@@ -66,7 +66,7 @@ export function Home() {
   const projectHref = (code: string) => { const values = new URLSearchParams(params); values.set('project', code); return `/administracion?${values}`; };
   // Otros proyectos con gasto, para salir de uno vacío; sólo si el listado corresponde al año que se está viendo.
   const suggestions = projects.data && projects.data.data.year === projectData?.year
-    ? projects.data.data.projects.filter(option => option.count > 0 && option.code !== project).slice(0, 4) : [];
+    ? projects.data.data.projects.filter(option => option.count > 0 && option.code !== project) : [];
   // La ficha entra por el lado opuesto a la lista que la abrió, y recorre las compras de esa lista.
   const listed = (project ? projectData?.purchases : overview?.recentRecords)?.map(purchase => purchase.id) ?? [];
   return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
