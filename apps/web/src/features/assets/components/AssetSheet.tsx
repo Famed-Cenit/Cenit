@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
@@ -18,7 +19,7 @@ import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/Side
 import { displayDate } from '../../../shared/lib/dates.js';
 
 const yesNo = (value: boolean) => value ? 'Sí' : 'No';
-function facts(asset: Detail): [string, string | null, boolean?][] {
+export function assetFacts(asset: Detail): [string, string | null, boolean?][] {
   const common: [string, string | null, boolean?][] = [['Cantidad', String(asset.quantity)], ['N° de inventario', asset.inventoryNumber]];
   const specific: [string, string | null][] = asset.kind === 'mueble' ? [['Tipo', asset.furnitureType], ['Material', asset.material], ['Medidas', asset.dimensions], ['Adosado al piso o la pared', yesNo(asset.wallMounted)]]
     : asset.kind === 'construccion' ? [['Medidas', asset.area], ['Materiales', asset.material]]
@@ -42,6 +43,7 @@ function eventText(event: AssetEvent) {
 /** Ficha de un bien, sobre el Inventario: situación actual, datos e historial de movimientos. */
 export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string; neighbours: string[]; onNavigate: (id: string) => void; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const from = (useLocation().state as { from?: { label: string } } | null)?.from;
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: ({ signal }) => getAsset(id, signal) });
   const locations = useAssetSummary().data?.locations ?? [];
   const asset = query.isError ? undefined : query.data;
@@ -65,6 +67,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
       <PdfButton path={documentPath.alta(asset.id)} fileName={`alta-${asset.code}`}>Descargar formulario de alta</PdfButton>
       <Link className="cenit-button" to={`/administracion/bienes/${asset.id}/editar`}><PencilSimpleIcon size={16} aria-hidden="true" />Editar datos</Link>
     </> : <SheetFooterLoading />}>
+    {from && <button type="button" className="cenit-button assets-back" onClick={onClose}><ArrowLeftIcon size={14} aria-hidden="true" />{from.label}</button>}
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !asset ? <SheetBodyLoading /> : <>
       {loan && <div className={`assets-alert${late ? ' assets-alert--late' : ''}`} style={{ marginTop: 0 }}>
         <strong>{late ? `Devolución vencida · ${relativeDue(loan.dueOn).replace('Vencido ', '')}` : 'En préstamo'}</strong>
@@ -87,7 +90,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
       </SheetCard>
       <SheetCard title="Datos del bien">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
-          {facts(asset).map(([label, value]) => <SheetFact key={label} label={label} value={value} empty="Sin información" />)}
+          {assetFacts(asset).map(([label, value]) => <SheetFact key={label} label={label} value={value} empty="Sin información" />)}
           <SheetFact label="Compra asociada" value={asset.purchase ? <Link to={`/administracion/compras/${asset.purchase.id}`}>{asset.purchase.requestNumber}</Link> : null} empty="Sin compra asociada" detail={asset.purchase?.description} />
         </dl>
       </SheetCard>

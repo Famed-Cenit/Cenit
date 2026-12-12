@@ -21,7 +21,9 @@ export function assetsListPath(path: string): string | null {
  * Al cerrarla el foco vuelve a la fila que la abrió, o al título del listado.
  */
 export function useAssetSheet(list: string, rowId: (id: string) => string, headingId: string) {
-  const { id: selectedId } = useParams(), { search } = useLocation(), navigate = useNavigate();
+  const { id: selectedId } = useParams(), { search, state } = useLocation(), navigate = useNavigate();
+  // Quien llegó desde otra ficha («Abrir ficha completa») vuelve a ella al cerrar.
+  const from = (state as { from?: { to: string; label: string } } | null)?.from ?? null;
   const lastSelected = useRef<string | null>(null);
   useEffect(() => {
     if (selectedId) { lastSelected.current = selectedId; return; }
@@ -34,7 +36,7 @@ export function useAssetSheet(list: string, rowId: (id: string) => string, headi
   return {
     selectedId, detail,
     open: (id: string) => { void navigate(detail(id)); },
-    show: (id: string) => { void navigate(detail(id), { replace: true }); },
-    close: () => { void navigate(`${list}${search}`, { replace: true }); },
+    show: (id: string) => { void navigate(detail(id), { replace: true, state }); },
+    close: () => { if (from) void navigate(-1); else void navigate(`${list}${search}`, { replace: true }); },
   };
 }

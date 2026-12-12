@@ -1,10 +1,13 @@
 import { useRef } from 'react';
+import { useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { documentPath, getLoan } from '../api/assets.js';
 import { loanStatuses, relativeDue, sheetTones } from '../model/labels.js';
 import { LoanChip, PdfButton } from './AssetsUi.js';
 import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
+import { AssetPeek, useAssetPeek } from './AssetPeek.js';
+import { assetsBase } from '../model/routes.js';
 import { ReturnLoanButton } from './Movements.js';
 import { LoanTerm, SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
@@ -13,10 +16,12 @@ import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 /** Ficha de un préstamo, sobre el listado de Préstamos. La devolución se registra aquí mismo. */
 export function LoanSheet({ id, neighbours, onNavigate, onClose }: { id: string; neighbours: string[]; onNavigate: (id: string) => void; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const peek = useAssetPeek(id), { search } = useLocation();
   const query = useQuery({ queryKey: ['assets', 'loan', id], queryFn: ({ signal }) => getLoan(id, signal) });
   const loan = query.isError ? undefined : query.data;
   const state = query.isError ? 'error' : loan ? 'ready' : 'loading';
-  return <SideSheet id={id} state={state} titleId="loan-sheet-title" loadingLabel="Cargando el préstamo…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose}
+  return <SideSheet id={id} state={state} titleId="loan-sheet-title" loadingLabel="Cargando el préstamo…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose} onAsideClose={peek.close}
+    aside={peek.assetId && loan && <AssetPeek id={peek.assetId} label="Bien prestado" backTo={`${assetsBase}/prestamos/${loan.id}${search}`} backLabel={`Volver al préstamo ${loan.number}`} closing={peek.closing} onClose={peek.close} onExited={peek.exited} />}
     navigationLabels={{ group: 'Recorrer los préstamos de esta página', previous: 'Préstamo anterior', next: 'Préstamo siguiente' }}
     eyebrow={loan && <>Préstamo N° {loan.number} · Fecha {displayDate(loan.loanedOn)}</>}
     tone={loan && sheetTones[loanStatuses[loan.status].tone]}
@@ -35,7 +40,7 @@ export function LoanSheet({ id, neighbours, onNavigate, onClose }: { id: string;
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !loan ? <SheetBodyLoading /> : <>
       {loan.status === 'vencido' && loan.dueOn && <div className="assets-alert assets-alert--late" style={{ marginTop: 0 }}><strong>La devolución está vencida</strong>
         <p>Se esperaba el {displayDate(loan.dueOn)} ({relativeDue(loan.dueOn).toLocaleLowerCase('es')}). Contacta a {loan.borrower.name} o registra la devolución si ya volvió.</p></div>}
-      <SheetCard title="Bienes prestados"><ItemsTable items={loan.items.map(item => ({ key: item.assetId, ...item }))} /></SheetCard>
+      <SheetCard title="Bienes prestados"><ItemsTable items={loan.items.map(item => ({ key: item.assetId, ...item }))} peeked={peek.expanded} onPeek={peek.toggle} /></SheetCard>
       <SheetCard title="Detalle">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
           <SheetFact label="Devolución esperada" value={loan.dueOn ? displayDate(loan.dueOn) : null} empty="Sin fecha" />

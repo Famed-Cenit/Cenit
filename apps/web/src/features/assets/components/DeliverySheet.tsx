@@ -1,9 +1,12 @@
 import { useRef } from 'react';
+import { useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { documentPath, getDelivery } from '../api/assets.js';
 import { PdfButton } from './AssetsUi.js';
 import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
+import { AssetPeek, useAssetPeek } from './AssetPeek.js';
+import { assetsBase } from '../model/routes.js';
 import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
@@ -11,11 +14,13 @@ import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 /** Ficha de una entrega, sobre el listado de Entregas. */
 export function DeliverySheet({ id, neighbours, onNavigate, onClose }: { id: string; neighbours: string[]; onNavigate: (id: string) => void; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const peek = useAssetPeek(id), { search } = useLocation();
   const query = useQuery({ queryKey: ['assets', 'delivery', id], queryFn: ({ signal }) => getDelivery(id, signal) });
   const delivery = query.isError ? undefined : query.data;
   const state = query.isError ? 'error' : delivery ? 'ready' : 'loading';
   const count = delivery?.items.length ?? 0;
-  return <SideSheet id={id} state={state} titleId="delivery-sheet-title" loadingLabel="Cargando la entrega…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose}
+  return <SideSheet id={id} state={state} titleId="delivery-sheet-title" loadingLabel="Cargando la entrega…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose} onAsideClose={peek.close}
+    aside={peek.assetId && delivery && <AssetPeek id={peek.assetId} label="Bien entregado" backTo={`${assetsBase}/entregas/${delivery.id}${search}`} backLabel={`Volver a la entrega ${delivery.number}`} closing={peek.closing} onClose={peek.close} onExited={peek.exited} />}
     navigationLabels={{ group: 'Recorrer las entregas de esta página', previous: 'Entrega anterior', next: 'Entrega siguiente' }}
     eyebrow={delivery && <>Entrega N° {delivery.number} · Fecha {displayDate(delivery.deliveredOn)}</>}
     header={<SheetIdentity state={state} titleId="delivery-sheet-title" headingRef={heading} loadingTitle="Ficha de entrega" label="Recibe"
@@ -29,7 +34,7 @@ export function DeliverySheet({ id, neighbours, onNavigate, onClose }: { id: str
       <PdfButton primary path={documentPath.delivery(delivery.id)} fileName={`entrega-${delivery.number.replace('/', '-')}`}>Descargar acta para firmar</PdfButton>
     </> : <SheetFooterLoading />}>
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !delivery ? <SheetBodyLoading /> : <>
-      <SheetCard title="Bienes entregados"><ItemsTable items={delivery.items.map(item => ({ key: item.assetId, ...item }))} /></SheetCard>
+      <SheetCard title="Bienes entregados"><ItemsTable items={delivery.items.map(item => ({ key: item.assetId, ...item }))} peeked={peek.expanded} onPeek={peek.toggle} /></SheetCard>
       <SheetCard title="Detalle">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
           <SheetFact label="Motivo" value={delivery.reason} />

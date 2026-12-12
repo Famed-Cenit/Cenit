@@ -13,7 +13,7 @@ export type SheetTone = 'neutral' | 'ok' | 'warn' | 'info' | 'danger';
  * Pone el marco (barra con «anterior / siguiente» y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
  * Los estilos son los `purchase-sheet*` de `features/purchases/records.css`, el mismo diseño que la ficha de una compra.
  */
-export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, tone = 'neutral', header, summary, footer, arrival = false, children }: {
+export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, tone = 'neutral', header, summary, footer, arrival = false, aside, onAsideClose, children }: {
   /** Registro abierto; al cambiarlo el contenido hace la transición entre fichas. */
   id: string;
   side?: 'left' | 'right';
@@ -36,6 +36,9 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
   footer?: ReactNode;
   /** El cuerpo entra con un fundido propio cuando llegan los datos. Apagado, el panel ya se anuncia con su propia entrada y no se suma otro fundido. */
   arrival?: boolean;
+  /** Tarjeta que flota junto a la ficha; mientras está, Escape y el fondo la cierran a ella antes que a la ficha. */
+  aside?: ReactNode;
+  onAsideClose?: () => void;
   children: ReactNode;
 }) {
   const { dialog, closing, close } = useSheetDialog();
@@ -52,8 +55,9 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
     setPreviousTopHeight(top$.current?.getBoundingClientRect().height);
     onNavigate(next);
   };
+  const dismiss = () => { if (aside && onAsideClose) onAsideClose(); else close(); };
   return <dialog ref={dialog} data-sheet-tone={ready ? tone : 'neutral'} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby={titleId} onClose={onClose}
-    onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    onCancel={event => { event.preventDefault(); dismiss(); }} onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
     <div className="purchase-sheet__surface" inert={closing}>
       <div className="purchase-sheet__top" ref={top$} style={loading ? { minHeight: previousTopHeight } : undefined}>
       <header className={`purchase-sheet__header${summary && state !== 'error' ? ' purchase-sheet__header--summary' : ''}`}>
@@ -73,6 +77,7 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
       <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : ready && arrival ? arrived : ''}`}>{children}</div>
       {state !== 'error' && footer && <footer className="purchase-sheet__footer">{footer}</footer>}
     </div>
+    {aside}
   </dialog>;
 }
 

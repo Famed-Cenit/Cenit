@@ -36,6 +36,23 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await expect(loanSheet.getByText(/^Préstamo N° \d+\/\d{4}/)).toBeVisible();
   await expect(loanSheet.getByRole('heading', { name: borrower, exact: true })).toBeVisible();
 
+  // El bien se mira al lado, sin salir del préstamo; desde su ficha completa se vuelve al mismo préstamo.
+  const loanUrl = page.url();
+  const trigger = loanSheet.getByRole('button', { name: description });
+  const peek = loanSheet.getByRole('region', { name: description, exact: true });
+  await trigger.click();
+  await expect(peek.getByText('Laboratorio ficticio', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(peek).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(page).toHaveURL(loanUrl);
+  await trigger.click();
+  await peek.getByRole('link', { name: 'Abrir ficha completa', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${assetPath}$`));
+  await page.getByRole('button', { name: /^Volver al préstamo \d+\/\d{4}$/ }).click();
+  await expect(page).toHaveURL(loanUrl);
+  await expect(loanSheet.getByRole('heading', { name: borrower, exact: true })).toBeVisible();
+
   await closeSheet();
   await inventory.click();
   await page.getByRole('combobox', { name: 'Buscar bienes', exact: true }).fill(description);
