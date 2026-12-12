@@ -227,23 +227,23 @@ button.purchase-pill { cursor: pointer; }
 }
 
 /* Ficha lateral de una compra: como el detalle académico, pero más ancha para leer sin comprimir el registro. */
-.purchase-sheet { position: fixed; inset: 16px 16px 16px auto; margin: 0; padding: 0; width: min(720px, calc(100vw - 32px)); max-width: none; height: calc(100svh - 32px); max-height: none; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px #0000000f, 0 18px 60px #1a20302e, 0 4px 14px #1a203014; font: 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; transition: opacity 300ms ease-out; }
+.purchase-sheet { position: fixed; inset: 16px 16px 16px auto; margin: 0; padding: 0; width: min(720px, calc(100vw - 32px)); max-width: none; height: calc(100svh - 32px); max-height: none; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px #0000000f, 0 18px 60px #1a20302e, 0 4px 14px #1a203014; font: 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; transition: opacity 200ms ease-out; }
 /* Desde Inicio general entra por la izquierda para dejar a la vista «Últimas compras». */
 .purchase-sheet--left { inset: 16px auto 16px 16px; }
 .purchase-sheet::backdrop { background: #252a3633; }
 .purchase-sheet--closing { opacity: 0; transition-duration: 150ms; }
 @starting-style { .purchase-sheet[open] { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  .purchase-sheet { transition-property: opacity, translate; transition-duration: 300ms; transition-timing-function: ease-out; }
+  .purchase-sheet { transition-property: opacity, translate; transition-duration: 200ms; transition-timing-function: ease-out; }
   .purchase-sheet--closing[open] { translate: 32px 0; transition-duration: 150ms; }
-  @starting-style { .purchase-sheet[open] { translate: 40px 0; } }
+  @starting-style { .purchase-sheet[open] { translate: 24px 0; } }
   .purchase-sheet--left.purchase-sheet--closing[open] { translate: -32px 0; }
-  @starting-style { .purchase-sheet--left[open] { translate: -40px 0; } }
+  @starting-style { .purchase-sheet--left[open] { translate: -24px 0; } }
 }
 .purchase-sheet__surface { display: flex; flex-direction: column; height: 100%; }
 .purchase-sheet__change { transition: opacity 150ms ease-out; }
 @starting-style { .purchase-sheet__change { opacity: .65; } }
-.purchase-sheet__placeholder { transition: opacity 100ms ease-out 120ms; }
+.purchase-sheet__placeholder { transition: opacity 100ms ease-out 80ms; }
 @starting-style { .purchase-sheet__placeholder { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .purchase-sheet__change { transition-duration: 90ms; }
@@ -365,3 +365,12 @@ button.purchase-pill { cursor: pointer; }
 .purchase-sort-header { display: inline-flex; align-items: center; gap: 5px; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .purchase-sort-header:disabled { cursor: default; }
 @media (hover: hover) { .purchase-sort-header:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-ink); } }
+/* Fichas de Bienes sobre la misma ficha lateral (SideSheet). */
+.purchase-sheet__card .purchase-sheet__facts--wide { margin: 0; }
+.purchase-sheet__hint { margin: 0; color: var(--color-ink-muted); font-size: 12px; line-height: 1.45; }
+.purchase-sheet__hint--card { margin-top: 14px; }
+.purchase-sheet__actions { display: flex; align-items: center; gap: 8px; }
+.purchase-sheet .assets-table :is(th, td) { overflow-wrap: anywhere; }
+.purchase-records .purchase-sheet .assets-table td:not(.assets-num) { white-space: normal; }
+.purchase-records .purchase-sheet .assets-items .assets-table td:nth-child(3) { white-space: nowrap; }
+.purchase-sheet .assets-table thead th:first-child { width: 4.5rem; }

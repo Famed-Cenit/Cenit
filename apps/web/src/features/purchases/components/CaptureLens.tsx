@@ -4,7 +4,7 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import type { ExtractionRegion } from '@cenit/contracts/purchases';
 import type { SelectedCapture } from '../model/capture-file.js';
 import { purchaseProblemLabel } from '../model/fields.js';
-import { usePurchaseDialog } from '../model/dialog.js';
+import { useSheetDialog } from '../../../shared/lib/use-sheet-dialog.js';
 import { CapturePreview } from './CapturePreview.js';
 
 const HEIGHT = 88, LINE = 20;
@@ -58,7 +58,7 @@ export function CaptureLens({ capture, regions, activePath, title, onSelect }: {
 function CaptureSheet({ capture, regions, activePath, title, onClose }: {
   capture: SelectedCapture; regions: ExtractionRegion[]; activePath: string; title: string; onClose: (path: string | null) => void;
 }) {
-  const { dialog, closing, close } = usePurchaseDialog();
+  const { dialog, closing, close } = useSheetDialog();
   const selected = useRef<string | null>(null);
   return <dialog ref={dialog} className={`purchase-sheet capture-sheet${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby="capture-sheet-title"
     onClose={() => onClose(selected.current)} onCancel={event => { event.preventDefault(); close(); }}

@@ -1,0 +1,82 @@
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
+import { useSheetDialog } from '../lib/use-sheet-dialog.js';
+import { useArrival } from '../lib/use-enter-on-change.js';
+import { Skeleton } from './Skeleton.js';
+
+/**
+ * Ficha lateral: un <dialog> modal que se abre sobre el listado, desde un borde y con el fondo oscurecido.
+ * Pone el marco (barra con «anterior / siguiente» y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
+ * Los estilos son los `purchase-sheet*` de `features/purchases/records.css`, el mismo diseño que la ficha de una compra.
+ */
+export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, header, footer, arrival = false, children }: {
+  /** Registro abierto; al cambiarlo el contenido hace la transición entre fichas. */
+  id: string;
+  side?: 'left' | 'right';
+  state: 'loading' | 'ready' | 'error';
+  /** Id del título (h2) del encabezado, que nombra el diálogo. */
+  titleId: string;
+  /** Línea superior del encabezado; se muestra cuando el registro ya cargó. */
+  eyebrow: ReactNode;
+  loadingLabel: string;
+  /** Ids del listado que se está viendo, para recorrerlos con las flechas. */
+  neighbours: string[];
+  navigationLabels: { group: string; previous: string; next: string };
+  onNavigate: (id: string) => void;
+  onClose: () => void;
+  header: ReactNode;
+  footer?: ReactNode;
+  /** El cuerpo entra con un fundido propio cuando llegan los datos. Apagado, el panel ya se anuncia con su propia entrada y no se suma otro fundido. */
+  arrival?: boolean;
+  children: ReactNode;
+}) {
+  const { dialog, closing, close } = useSheetDialog();
+  const header$ = useRef<HTMLElement>(null);
+  const [previousHeaderHeight, setPreviousHeaderHeight] = useState<number>();
+  const loading = state === 'loading', ready = state === 'ready';
+  const contentKey = ready ? id : `loading-${id}`;
+  const arrived = useArrival(loading);
+  const transition = previousHeaderHeight !== undefined && ready ? 'purchase-sheet__change' : undefined;
+  const index = neighbours.indexOf(id);
+  const go = (step: number) => {
+    const next = neighbours[index + step];
+    if (!next) return;
+    setPreviousHeaderHeight(header$.current?.getBoundingClientRect().height);
+    onNavigate(next);
+  };
+  return <dialog ref={dialog} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby={titleId} onClose={onClose}
+    onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <div className="purchase-sheet__surface" inert={closing}>
+      <header className="purchase-sheet__header" ref={header$} style={loading ? { minHeight: previousHeaderHeight } : undefined}>
+        <div className="purchase-sheet__bar">
+          <p className="purchase-sheet__eyebrow" role="status">{ready ? eyebrow : loading && <><span className="purchase-sr-only">{loadingLabel}</span><Skeleton className="purchase-sheet__placeholder" width="16rem" height="18px" /></>}</p>
+          {neighbours.length > 1 && index >= 0 && <div className="purchase-sheet__nav" role="group" aria-label={navigationLabels.group}>
+            <button type="button" className="cenit-button cenit-button--icon" aria-label={navigationLabels.previous} aria-disabled={index <= 0} onClick={() => go(-1)}><CaretLeftIcon size={16} aria-hidden="true" /></button>
+            <span>{index + 1} de {neighbours.length}</span>
+            <button type="button" className="cenit-button cenit-button--icon" aria-label={navigationLabels.next} aria-disabled={index >= neighbours.length - 1} onClick={() => go(1)}><CaretRightIcon size={16} aria-hidden="true" /></button>
+          </div>}
+          <button type="button" className="cenit-button cenit-button--icon cenit-button--quiet" aria-label="Cerrar ficha" autoFocus onClick={close}><XIcon size={20} aria-hidden="true" /></button>
+        </div>
+        <div key={contentKey} className={loading ? 'purchase-sheet__placeholder' : transition}>{header}</div>
+      </header>
+      <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : ready && arrival ? arrived : ''}`}>{children}</div>
+      {state !== 'error' && footer && <footer className="purchase-sheet__footer">{footer}</footer>}
+    </div>
+  </dialog>;
+}
+
+/** Dato con su etiqueta; sin valor se muestra «Sin dato». `detail` es una línea menor bajo el valor. */
+export function SheetFact({ label, value, detail, empty = 'Sin dato' }: { label: string; value: ReactNode | null; detail?: ReactNode; empty?: string }) {
+  return <div><dt>{label}</dt><dd className={value === null ? 'purchase-sheet__empty' : undefined}><span>{value ?? empty}</span>{detail && <small>{detail}</small>}</dd></div>;
+}
+
+/** Tarjeta con título de la ficha; `aside` queda a la derecha del título. */
+export function SheetCard({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return <section className="purchase-sheet__card" aria-labelledby={id}>
+    <div className="purchase-sheet__card-heading"><h3 id={id}>{title}</h3>{aside && <span>{aside}</span>}</div>
+    {children}
+  </section>;
+}

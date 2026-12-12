@@ -11,6 +11,7 @@ import { SessionWarning } from '../features/auth/components/SessionWarning.js';
 import { AccountProfileLink } from '../features/auth/components/AccountProfileLink.js';
 import { usePurchaseReturnTo } from '../features/purchases/model/location.js';
 import { usePurchaseGuard } from '../features/purchases/model/guard.js';
+import { assetsListPath } from '../features/assets/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../shared/components/WorkspaceShell.js';
 import './administration.css';
@@ -30,8 +31,6 @@ function assetPage(path: string) {
 const personnelDocuments: Record<string, string> = {
   '/administracion/personal/comision': 'Comisión de servicios', '/administracion/personal/permiso': 'Solicitud de permiso',
 };
-// Los listados de Bienes comparten encabezado: la animación de entrada no debe repetirse al cambiar entre ellos.
-const bienesLists = new Set(['/administracion/bienes', '/administracion/bienes/entregas', '/administracion/bienes/prestamos', '/administracion/bienes/responsables']);
 
 export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   account: Account; expiresAt: string; logout: (origin?: HTMLElement) => Promise<void>; children: ReactNode;
@@ -79,7 +78,9 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   const parent = project ? { label: 'Inicio', to: `/administracion${search.size ? `?${search}` : ''}` } : location.pathname === '/administracion/perfil' || page === current?.label ? null : current?.to === '/administracion/personal' ? { label: 'Personal', to: current.to }
     : current?.to === '/administracion/bienes' ? { label: 'Bienes', to: current.to } : { label: 'Compras', to: returnTo };
   const purchaseRegister = location.pathname === '/administracion/compras' || page === 'Detalle del registro';
-  const contentPath = purchaseRegister ? '/administracion/compras' : location.pathname;
+  // Los listados de Bienes comparten encabezado, y su ficha abierta es un panel sobre el listado: ni el cambio de pestaña ni abrir una ficha repiten la animación de entrada.
+  const assetsList = assetsListPath(location.pathname);
+  const contentPath = purchaseRegister ? '/administracion/compras' : assetsList ?? location.pathname;
   useEffect(() => { document.title = `Cenit · ${page}`; return () => { document.title = 'Cenit'; }; }, [page]);
   useEffect(() => {
     if (focusedPath.current === contentPath) return;
@@ -96,7 +97,7 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
     toolbarStart={<nav className="admin-breadcrumb" aria-label="Ubicación"><NavLink to="/administracion" onClick={follow}>Administración</NavLink><CaretRightIcon size={12} aria-hidden="true" />{parent && <><Link to={parent.to} onClick={follow}>{parent.label}</Link><CaretRightIcon size={12} aria-hidden="true" /></>}<span aria-current="page" data-confirm-fallback tabIndex={-1}>{page}</span></nav>}>
     <main className={`admin-content${location.pathname === '/administracion/personal' ? ' admin-content--fill' : ''}`} id="admin-content" ref={main} tabIndex={-1} onFocusCapture={event => revealFocus(event.target)}>
       <SessionWarning expiresAt={expiresAt} logout={logout} />
-      <div key={bienesLists.has(location.pathname) ? 'bienes' : contentPath} className="cenit-page-enter">{children}</div>
+      <div key={assetsList ? 'bienes' : contentPath} className="cenit-page-enter">{children}</div>
     </main>
   </WorkspaceShell>;
 }

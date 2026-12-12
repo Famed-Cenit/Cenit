@@ -13,6 +13,8 @@ import { assetKinds, assetStatuses, type AssetKind, type AssetListItem, type Ass
 import { listAssets, listPeople } from '../api/assets.js';
 import { brandLine, kinds, relativeDue } from '../model/labels.js';
 import { AssetTile, LoadState, StatusChip, useAssetSummary } from '../components/AssetsUi.js';
+import { AssetSheet } from '../components/AssetSheet.js';
+import { assetsBase, useAssetSheet } from '../model/routes.js';
 import { Select } from '../../../shared/components/Select.js';
 import { FilterChips } from '../../../shared/components/FilterChips.js';
 import { Combobox, plain, type ComboOption } from '../../../shared/components/Combobox.js';
@@ -101,9 +103,13 @@ const statusPills: { value?: AssetStatus; label: string; count: (summary: AssetS
   { value: 'sin_responsable', label: 'Sin responsable', count: summary => summary.unassigned },
 ];
 
+const assetRowId = (id: string) => `asset-row-${id}`;
+
 // Inventario: estados arriba, panel lateral con los tipos de bien, y cuadrícula (o lista) que se desplaza sola.
+// La ficha de un bien se abre como panel lateral sobre el inventario (/bienes/:id).
 export function Inventory() {
   const { params, update, clear } = useInventoryParams(), navigate = useNavigate();
+  const sheet = useAssetSheet(assetsBase, assetRowId, 'assets-kinds-title');
   const summary = useAssetSummary().data;
   const kind = assetKinds.includes(params.get('tipo') as AssetKind) ? params.get('tipo') as AssetKind : undefined;
   const status = assetStatuses.includes(params.get('estado') as AssetStatus) ? params.get('estado') as AssetStatus : undefined;
@@ -121,7 +127,7 @@ export function Inventory() {
   const data = query.data, filtered = !!(q || kind || status || location || custodianId);
   function open(event: MouseEvent<HTMLTableRowElement>, id: string) {
     if (event.button || event.metaKey || event.ctrlKey || (event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
-    navigate(`/administracion/bienes/${id}`);
+    navigate(sheet.detail(id));
   }
   return <>
     <div className="assets-filters">
@@ -164,14 +170,14 @@ export function Inventory() {
             {filtered ? <button type="button" className="cenit-button" onClick={clear}>Quitar filtros</button>
               : <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo">Registrar bien</Link>}
           </div> : view === 'cuadricula' ? <ul className="assets-cards" aria-label="Inventario de bienes">
-            {data.data.map(asset => <li key={asset.id}><AssetCard asset={asset} /></li>)}
+            {data.data.map(asset => <li key={asset.id}><AssetCard asset={asset} to={sheet.detail(asset.id)} selected={asset.id === sheet.selectedId} /></li>)}
           </ul> : <div className="assets-table-wrap"><table className="assets-table assets-inventory assets-uniform" aria-label="Inventario de bienes">
             <thead><tr><th scope="col">Bien</th><th scope="col">Responsable</th><th scope="col">Ubicación</th><th scope="col">Estado</th><th aria-hidden="true" className="assets-caret" /></tr></thead>
-            <tbody>{data.data.map(asset => <tr key={asset.id} data-href data-late={asset.status === 'vencido' || undefined} onClick={event => open(event, asset.id)}>
+            <tbody>{data.data.map(asset => <tr key={asset.id} data-href aria-selected={asset.id === sheet.selectedId || undefined} data-late={asset.status === 'vencido' || undefined} onClick={event => open(event, asset.id)}>
               <th scope="row" title={[asset.description, brandLine(asset), asset.serialNumber && `N° de serie ${asset.serialNumber}`].filter(Boolean).join('\n')}><span className="assets-thing">
                 <AssetTile description={asset.description} kind={asset.kind} late={asset.status === 'vencido'} />
                 <span><span className="assets-clip">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span>
-                  <span className="assets-sub assets-clip"><Link to={`/administracion/bienes/${asset.id}`} className="assets-num">{asset.code}</Link>{brandLine(asset) && ` · ${brandLine(asset)}`}{asset.serialNumber && <span className="assets-serial-inline"> · Serie {asset.serialNumber}</span>}</span></span>
+                  <span className="assets-sub assets-clip"><Link id={assetRowId(asset.id)} to={sheet.detail(asset.id)} className="assets-num">{asset.code}</Link>{brandLine(asset) && ` · ${brandLine(asset)}`}{asset.serialNumber && <span className="assets-serial-inline"> · Serie {asset.serialNumber}</span>}</span></span>
               </span></th>
               <td title={asset.custodian ? `${asset.custodian.name}${asset.custodian.unit ? ` · ${asset.custodian.unit}` : ''}` : undefined}>{asset.custodian ? <><span className="assets-holder assets-clip">{!asset.custodian.active && <WarningIcon size={14} aria-label="Ya no pertenece a la institución" />}{asset.custodian.name}</span>
                 <span className="assets-sub assets-clip">{asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'}</span></> : <span className="assets-muted">Sin responsable</span>}</td>
@@ -186,13 +192,14 @@ export function Inventory() {
           setPageSize={value => update({ porPagina: String(levels[sizes.indexOf(value)] ?? 20) })} />}
       </section>
     </div>
+    {sheet.selectedId && <AssetSheet id={sheet.selectedId} neighbours={data?.data.map(asset => asset.id) ?? []} onNavigate={sheet.show} onClose={sheet.close} />}
   </>;
 }
 
 /** Tarjeta de un bien. Los vencidos van primero (lo ordena el servidor) y se marcan en rojo con los días de atraso. */
-function AssetCard({ asset }: { asset: AssetListItem }) {
+function AssetCard({ asset, to, selected }: { asset: AssetListItem; to: string; selected: boolean }) {
   const late = asset.status === 'vencido';
-  return <Link className={`assets-card-item${late ? ' assets-card-item--late' : ''}`} to={`/administracion/bienes/${asset.id}`}>
+  return <Link id={assetRowId(asset.id)} className={`assets-card-item${late ? ' assets-card-item--late' : ''}`} to={to} aria-current={selected ? 'true' : undefined}>
     <span className="assets-card-item__top">
       <AssetTile description={asset.description} kind={asset.kind} size="lg" late={late} />
       {late && asset.loan?.dueOn ? <span className="assets-chip assets-chip--overdue">{relativeDue(asset.loan.dueOn)}</span> : <StatusChip status={asset.status} />}

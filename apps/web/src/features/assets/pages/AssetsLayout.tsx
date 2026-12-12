@@ -5,6 +5,7 @@ import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown'
 import { AssetsHeader } from '../components/AssetsUi.js';
 import { AddPerson } from './People.js';
 import { InventorySearch } from './Inventory.js';
+import { assetsListPath } from '../model/routes.js';
 import { useEnterOnChange } from '../../../shared/lib/use-enter-on-change.js';
 import '../assets.css';
 import '../../purchases/records.css';
@@ -17,7 +18,7 @@ const actions: Record<string, ReactNode> = {
 
 /** Marco de los cuatro listados: el encabezado se monta una vez; al cambiar de pestaña sólo cambia el contenido de abajo. */
 export function AssetsLayout() {
-  const path = useLocation().pathname;
+  const pathname = useLocation().pathname, path = assetsListPath(pathname) ?? pathname;
   const enter = useEnterOnChange(path);
   const inventory = path === '/administracion/bienes';
   // El inventario ocupa el alto de la ventana: sólo su cuadrícula (o tabla) se desplaza.

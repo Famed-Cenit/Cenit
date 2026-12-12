@@ -16,8 +16,10 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   const assetPath = new URL(page.url()).pathname;
   const asset = page.getByRole('list', { name: 'Inventario de bienes' }).getByRole('listitem').filter({ hasText: description });
   const status = asset.locator('.assets-chip');
+  // La ficha es un panel modal sobre el listado: se cierra antes de usar el resto de la pantalla.
+  const closeSheet = () => page.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
 
-  await page.getByRole('link', { name: 'Volver a Bienes', exact: true }).click();
+  await closeSheet();
   await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('Sin responsable');
   await asset.getByRole('link').click();
@@ -30,9 +32,11 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await expect(page.locator('.assets-picked').getByText(borrower, { exact: true })).toBeVisible();
   await page.getByLabel('Nombre de quien autoriza', { exact: true }).fill('Autorización ficticia');
   await page.getByRole('button', { name: 'Guardar préstamo', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /^Préstamo N° \d+\/\d{4}$/ })).toBeVisible();
-  await expect(page.getByText(borrower, { exact: true })).toBeVisible();
+  const loanSheet = page.getByRole('dialog');
+  await expect(loanSheet.getByText(/^Préstamo N° \d+\/\d{4}/)).toBeVisible();
+  await expect(loanSheet.getByRole('heading', { name: borrower, exact: true })).toBeVisible();
 
+  await closeSheet();
   await inventory.click();
   await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('En préstamo');
@@ -47,6 +51,7 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await expect(history.getByText(`Devuelto por ${borrower}`, { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Prestar', exact: true })).toBeVisible();
 
+  await closeSheet();
   await inventory.click();
   await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('Sin responsable');

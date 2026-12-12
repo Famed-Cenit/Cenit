@@ -437,3 +437,7 @@
 .assets-picked > .assets-icon { background: var(--color-surface-chip); }
 .assets-picked .assets-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assets-options li > .assets-icon + div > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* El elemento abierto en la ficha lateral queda marcado en su listado, como la fila abierta en Compras. */
+.assets-table tbody tr[data-href][aria-selected="true"], .assets-table tbody tr[data-href][aria-selected="true"]:hover { background: var(--color-info-soft); }
+.assets-table tbody tr[aria-selected="true"] > :first-child { box-shadow: inset 3px 0 0 var(--color-focus); }
+.assets-card-item[aria-current="true"], .assets-card-item--late[aria-current="true"], .assets-card-item[aria-current="true"]:hover { background: var(--color-info-soft); box-shadow: 0 0 0 2px var(--color-focus); }

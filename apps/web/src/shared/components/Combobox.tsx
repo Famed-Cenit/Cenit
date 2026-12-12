@@ -23,6 +23,9 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
   const choose = (option: ComboOption) => { onValueChange(option.value); onPick?.(option); setOpen(false); setTyped(false); setActive(-1); field.current?.focus(); };
   const optionId = (index: number) => `${list}-${index}`;
   const visible = open && !input.disabled && (filter || shown.length > 0);
+  // Dentro de un <dialog> modal (una ficha lateral) la lista se monta en el mismo diálogo; afuera quedaría tapada e inerte.
+  const host = useRef<HTMLDialogElement | null>(null);
+  if (visible) host.current = field.current?.closest('dialog') ?? null;
   return <Popover.Root open={visible} onOpenChange={next => { if (!next) setOpen(false); }}>
     <Popover.Anchor asChild>
       <input {...input} ref={field} value={value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
@@ -41,7 +44,7 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
           else if (event.key === 'Tab') setOpen(false);
         }} />
     </Popover.Anchor>
-    <Popover.Portal><Popover.Content id={list} role="listbox" aria-label={typeof input['aria-label'] === 'string' ? `Opciones: ${input['aria-label']}` : 'Sugerencias'} className={`cenit-popover cenit-select-menu cenit-combobox${menuClassName ? ` ${menuClassName}` : ''}`}
+    <Popover.Portal container={host.current ?? undefined}><Popover.Content id={list} role="listbox" aria-label={typeof input['aria-label'] === 'string' ? `Opciones: ${input['aria-label']}` : 'Sugerencias'} className={`cenit-popover cenit-select-menu cenit-combobox${menuClassName ? ` ${menuClassName}` : ''}`}
       align="start" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}>
       {shown.length ? shown.map((option, index) => <div key={`${option.group ?? ''}${option.id ?? option.value}`}>

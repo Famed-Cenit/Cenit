@@ -31,7 +31,7 @@ function StatusButton({ person }: { person: Person }) {
     } catch (cause) { setError(cause instanceof HttpError ? cause.message : 'No pudimos guardar el cambio.'); } finally { setBusy(false); }
   }
   return <>
-    <button ref={button} type="button" className="cenit-button cenit-button--quiet" onClick={() => { setError(''); setOpen(true); }}>{person.active ? 'Ya no pertenece' : <><span className="assets-long">Volver a vigente</span><span className="assets-short">Reactivar</span></>}</button>
+    <button ref={button} type="button" className="cenit-button" onClick={() => { setError(''); setOpen(true); }}>{person.active ? 'Ya no pertenece' : <><span className="assets-long">Volver a vigente</span><span className="assets-short">Reactivar</span></>}</button>
     <ContextualConfirm open={open} origin={button.current} caution={person.active} title={person.active ? `¿${person.name} ya no pertenece a la institución?` : `¿${person.name} vuelve a estar vigente?`}
       description={person.active ? (person.assetCount ? `Sus ${person.assetCount} bienes quedarán «por revisar» hasta que los entregues a otra persona.` : 'No podrá recibir nuevas entregas ni préstamos.') : 'Podrá volver a recibir entregas y préstamos.'}
       confirmLabel={person.active ? 'Sí, ya no pertenece' : 'Sí, está vigente'} cancelLabel="Cancelar" busy={busy} busyLabel="Guardando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>

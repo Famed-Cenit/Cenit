@@ -1,0 +1,42 @@
+import { useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { documentPath, getDelivery } from '../api/assets.js';
+import { PdfButton } from './AssetsUi.js';
+import { PersonCard } from './Pickers.js';
+import { ItemsTable } from './Documents.js';
+import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity } from './SheetParts.js';
+import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
+import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
+
+/** Ficha de una entrega, sobre el listado de Entregas. */
+export function DeliverySheet({ id, neighbours, onNavigate, onClose }: { id: string; neighbours: string[]; onNavigate: (id: string) => void; onClose: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const query = useQuery({ queryKey: ['assets', 'delivery', id], queryFn: ({ signal }) => getDelivery(id, signal) });
+  const delivery = query.isError ? undefined : query.data;
+  const state = query.isError ? 'error' : delivery ? 'ready' : 'loading';
+  const count = delivery?.items.length ?? 0;
+  return <SideSheet id={id} state={state} titleId="delivery-sheet-title" loadingLabel="Cargando la entrega…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose}
+    navigationLabels={{ group: 'Recorrer las entregas de esta página', previous: 'Entrega anterior', next: 'Entrega siguiente' }}
+    eyebrow={delivery && <>Entrega N° {delivery.number} · Fecha {displayDate(delivery.deliveredOn)}</>}
+    header={<SheetIdentity state={state} titleId="delivery-sheet-title" headingRef={heading} loadingTitle="Ficha de entrega" label="Recibe"
+      title={delivery?.receiver.name} subtitle={[delivery?.receiver.position, delivery?.receiver.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'}
+      aside={<SheetHighlight label="Entregados" value={`${count} ${count === 1 ? 'bien' : 'bienes'}`} />} />}
+    footer={delivery ? <>
+      <span className="purchase-sheet__hint">Imprime el acta y pide las firmas; Cenit no guarda el papel firmado.</span>
+      <PdfButton primary path={documentPath.delivery(delivery.id)} fileName={`entrega-${delivery.number.replace('/', '-')}`}>Descargar acta para firmar</PdfButton>
+    </> : <SheetFooterLoading />}>
+    {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !delivery ? <SheetBodyLoading /> : <>
+      <SheetCard title="Bienes entregados"><ItemsTable items={delivery.items.map(item => ({ key: item.assetId, ...item }))} /></SheetCard>
+      <SheetCard title="Detalle">
+        <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
+          <SheetFact label="Motivo" value={delivery.reason} />
+          <SheetFact label="Nueva ubicación" value={delivery.destination} empty="Conservaron su ubicación" />
+          <SheetFact label="Entrega" value={delivery.giverName} detail={[delivery.giverPosition, delivery.giverUnit].filter(Boolean).join(' · ')} />
+          <SheetFact label="Registrada en Cenit" value={displayInstantDate(delivery.createdAt)} detail={`por ${delivery.createdBy}`} />
+          {delivery.notes && <SheetFact label="Observaciones" value={delivery.notes} />}
+        </dl>
+      </SheetCard>
+      <SheetCard title="Recibe conforme"><PersonCard person={delivery.receiver} /></SheetCard>
+    </>}
+  </SideSheet>;
+}

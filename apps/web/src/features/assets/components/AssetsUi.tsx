@@ -10,6 +10,7 @@ import type { AssetKind, AssetStatus, LoanStatus } from '@cenit/contracts/assets
 import { downloadPdf, getAssetSummary } from '../api/assets.js';
 import { initials, loanStatuses, statuses } from '../model/labels.js';
 import { assetIcon } from '../model/icons.js';
+import { assetsListPath } from '../model/routes.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
 import '../../purchases/records.css';
 import { DateField } from '../../../shared/components/DateField.js';
@@ -25,7 +26,9 @@ export function useAssetSummary() {
 // Encabezado común de las cuatro vistas: título, acciones y pestañas. A la derecha de las pestañas va la herramienta de la vista
 // (la búsqueda del inventario); los préstamos vencidos se anuncian en su pestaña.
 export function AssetsHeader({ actions, tools }: { actions?: ReactNode; tools?: ReactNode }) {
-  const summaryQuery = useAssetSummary(), summary = summaryQuery.data, path = useLocation().pathname;
+  const summaryQuery = useAssetSummary(), summary = summaryQuery.data, pathname = useLocation().pathname;
+  // Con una ficha abierta (/entregas/:id) la pestaña sigue siendo la de su listado.
+  const path = assetsListPath(pathname) ?? pathname;
   const tabs = [
     { to: '/administracion/bienes', label: 'Inventario', count: summary?.total },
     { to: '/administracion/bienes/entregas', label: 'Entregas', count: summary?.deliveries },
