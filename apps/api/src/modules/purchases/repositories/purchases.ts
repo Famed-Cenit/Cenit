@@ -41,6 +41,7 @@ function purchaseFilters(query: PurchaseListQuery, options: { payment?: boolean 
     predicates.push(`(${text.join(' OR ')})`);
   }
   for (const key of ['unitCode', 'projectCode', 'accountingCode'] as const) if (query[key]) predicates.push(`p.${column(key)}=${parameter(query[key])}`);
+  if (query.withoutAccount) predicates.push('p.accounting_code IS NULL');
   // «Pendientes» es todo lo que no está PAGADO, también un valor anotado antes (p. ej. «En revisión»); así Todas = Pendientes + Pagadas.
   if (options.payment !== false && query.paymentSituation) predicates.push(query.paymentSituation === PENDING ? `p.payment_situation<>${parameter(PAID)}` : `p.payment_situation=${parameter(query.paymentSituation)}`);
   return { where: predicates.join(' AND '), values };

@@ -145,7 +145,7 @@ test('Inicio presenta carga y error con reintento sin mostrar cifras ficticias',
   });
   await page.reload(); await expect(page.getByRole('status').filter({ hasText: 'Cargando resumen' })).toBeVisible();
   await expect(page.locator('.home-loading .home-figure')).toHaveCount(2);
-  await expect(page.locator('.home-loading .home-rail__section')).toHaveCount(2);
+  await expect(page.locator('.home-loading .home-rail__section')).toHaveCount(1);
   expect(await page.getByRole('definition').count()).toBe(0);
   await expect.poll(() => !!release).toBe(true); release!();
   await expect(page.getByRole('alert')).toContainText('Resumen temporalmente indisponible');

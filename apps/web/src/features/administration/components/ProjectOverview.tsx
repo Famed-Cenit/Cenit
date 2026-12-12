@@ -14,9 +14,10 @@ import { daysFromToday } from '../../assets/model/labels.js';
 import { periodRange } from '../../purchases/model/list.js';
 import { MonthlyChart } from './MonthlyChart.js';
 import { BarList, compactAmount, largestOf, percent, relativeLength, share } from './charts.js';
-import { monthLabel, purchasesLabel } from './GeneralOverview.js';
+import { monthLabel, purchasesLabel } from './labels.js';
 import { useWholeRows } from './useWholeRows.js';
-import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
+import { homePurchaseLinkId } from './HomePurchaseSheet.js';
+import { useHomePurchase } from '../model/selection.js';
 
 export const projectPurchasesPath = (code: string, year: string) => `/administracion/compras?${new URLSearchParams({ ...periodRange(year), projectCode: code })}`;
 const ago = (date: string) => {

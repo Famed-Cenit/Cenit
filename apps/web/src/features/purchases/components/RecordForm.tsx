@@ -13,6 +13,7 @@ import { useCatalogOptions } from '../model/catalog.js';
 import { amountLabel, captureSourcePath, dateLabel, groupThousands, hasRegion, normalizeAmountInput, oracleLabels, purchaseProblemLabel, recordLabels, shownValue } from '../model/fields.js';
 import { Combobox, type ComboOption } from '../../../shared/components/Combobox.js';
 import { DescriptionFormatSuggestion } from './DescriptionFormatSuggestion.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 type Key = keyof PurchaseDraft['record'];
 type Span = 1 | 1.5 | 2 | 3 | 4;
@@ -107,7 +108,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     const missing = !record[key] && required.has(key);
     const sourcePath = captureSourcePath[key];
     const located = !!onLocate && hasRegion(extraction, sourcePath);
-    const props = { id, disabled, 'aria-required': required.has(key) || undefined, 'aria-invalid': !!error, 'aria-describedby': [text ? `${id}-hint` : '', error ? `${id}-error` : '', extra ? `${id}-note` : ''].filter(Boolean).join(' ') || undefined,
+    const props = { ...noAutofill(id), id, disabled, 'aria-required': required.has(key) || undefined, 'aria-invalid': !!error, 'aria-describedby': [text ? `${id}-hint` : '', error ? `${id}-error` : '', extra ? `${id}-note` : ''].filter(Boolean).join(' ') || undefined,
       onFocus: () => onLocate?.(located ? sourcePath! : ''), className: 'cenit-input' };
     return <div className={`purchase-cell purchase-cell--span${span === 1.5 ? '1h' : span}${located && activePath === sourcePath ? ' purchase-cell--active' : ''}`} data-field={key} data-mark={missing ? 'missing' : undefined}>
       <label htmlFor={id} className="purchase-cell__label">{recordLabels[key]}{required.has(key) ? ' *' : ''}
@@ -221,7 +222,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
             return <div key={key} className={`purchase-cell purchase-cell--span${key === 'attachmentReference' ? 2 : 1}`}>
               <label htmlFor={id} className="purchase-cell__label">{oracleLabels[key]}</label>
               {key === 'sentDate' ? <DateField id={id} label={oracleLabels[key]!} disabled={disabled} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} value={value ?? ''} onValueChange={next => set(next || null)} />
-                : <input id={id} className="cenit-input" type={key === 'sentTime' ? 'time' : 'text'} step={key === 'sentTime' ? 1 : undefined} disabled={disabled} maxLength={255} aria-invalid={!!error}
+                : <input {...noAutofill(id)} id={id} className="cenit-input" type={key === 'sentTime' ? 'time' : 'text'} step={key === 'sentTime' ? 1 : undefined} disabled={disabled} maxLength={255} aria-invalid={!!error}
                   aria-describedby={error ? `${id}-error` : undefined} inputMode={key === 'taxAmount' ? 'numeric' : undefined} value={value ?? ''} onChange={event => set(event.target.value || null)} />}
               {error && <span id={`${id}-error`} className="purchase-cell__error">{error}</span>}
             </div>;

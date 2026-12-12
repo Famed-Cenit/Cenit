@@ -28,6 +28,7 @@ import { Combobox } from '../../../shared/components/Combobox.js';
 import { FilterChips } from '../../../shared/components/FilterChips.js';
 import { useCatalogOptions } from '../model/catalog.js';
 import '../records.css';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const labels = { q: 'Buscar compras', unitCode: 'Unidad', projectCode: 'Proyecto', accountingCode: 'Código Contable' };
 const payments = [{ value: '', label: 'Todas', count: 'all' }, { value: PAYMENT_SITUATIONS[0], label: 'Pendientes', count: 'pending' }, { value: PAYMENT_SITUATIONS[1], label: 'Pagadas', count: 'paid' }] as const;
@@ -249,7 +250,7 @@ export function Purchases() {
   function search() {
     const id = 'purchase-filter-q', error = touched.includes('q') ? errors.find(problem => problem.path === '/q') : undefined;
     return <div className="purchase-input" key="q"><label htmlFor={id} className="purchase-sr-only">{labels.q}</label><div className="purchase-search-input"><MagnifyingGlassIcon size={18} aria-hidden="true" />
-      <input id={id} value={inputs.q} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} onBlur={() => touch('q')} className="cenit-input" type="text"
+      <input {...noAutofill('purchases')} id={id} value={inputs.q} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} onBlur={() => touch('q')} className="cenit-input" type="text"
         placeholder="Nº, detalle, proveedor o RUT" maxLength={100} onChange={event => setInputs(previous => ({ ...previous, q: event.target.value }))} />
     </div>{error && <p role="alert" className="purchase-field-error" id={`${id}-error`}>{error.message}</p>}</div>;
   }

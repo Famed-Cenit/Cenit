@@ -1,16 +1,61 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { useSheetDialog } from '../lib/use-sheet-dialog.js';
 import { useArrival } from '../lib/use-enter-on-change.js';
+import { glide, glideTarget } from '../lib/glide.js';
 import { Skeleton } from './Skeleton.js';
 
 export type SheetTone = 'neutral' | 'ok' | 'warn' | 'info' | 'danger';
 
+// Donde ← y → ya sirven para otra cosa (escribir, elegir o desplazar algo de lado) no cambian de ficha.
+const usesArrows = (target: Element, sheet: Element) => {
+  if (target.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="menu"], [role="grid"], [role="alertdialog"]')) return true;
+  for (let element: Element | null = target; element && element !== sheet; element = element.parentElement) {
+    if (element.scrollWidth > element.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(element).overflowX)) return true;
+  }
+  return false;
+};
+
+/**
+ * Deja a la vista, en la parte que la ficha no tapa, la fila o el bloque de lo que está abierto en ella: desliza el
+ * contenedor que haga falta en cada sentido.
+ */
+function revealBehind(sheet: HTMLDialogElement) {
+  const open = [...document.querySelectorAll<HTMLElement>('tr[aria-selected="true"], tr.is-open, [aria-current="true"]')].find(element => !sheet.contains(element));
+  if (!open) return false;
+  const margin = parseFloat(getComputedStyle(open).scrollMarginTop) || 0, page = document.scrollingElement;
+  const moves = new Map<Element, { left?: number; top?: number }>();
+  let vertical = false, sideways = false;
+  for (let scroller = open.parentElement; scroller; scroller = scroller.parentElement) {
+    const style = getComputedStyle(scroller), whole = scroller === page;
+    // Se mide como si el movimiento en curso ya hubiera terminado, y se avanza sólo lo que falta para verlo.
+    const box = open.getBoundingClientRect(), goal = glideTarget(scroller);
+    if (!vertical && scroller.scrollHeight > scroller.clientHeight + 1 && (whole || /auto|scroll/.test(style.overflowY))) {
+      vertical = true;
+      const frame = whole ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+      const shift = goal.top - scroller.scrollTop, top = box.top - shift, bottom = box.bottom - shift;
+      const delta = top < frame.top + margin ? top - frame.top - margin : Math.max(0, bottom - frame.bottom + margin);
+      if (delta) moves.set(scroller, { ...moves.get(scroller), top: goal.top + delta });
+    }
+    if (!sideways && scroller.scrollWidth > scroller.clientWidth + 1 && /auto|scroll/.test(style.overflowX)) {
+      sideways = true;
+      // `offsetLeft` no cuenta el desplazamiento de la entrada animada de la ficha.
+      const frame = scroller.getBoundingClientRect(), onLeft = sheet.classList.contains('purchase-sheet--left');
+      const from = onLeft ? Math.max(frame.left, sheet.offsetLeft + sheet.offsetWidth) : frame.left, until = onLeft ? frame.right : Math.min(frame.right, sheet.offsetLeft);
+      const shift = goal.left - scroller.scrollLeft, left = box.left - shift, right = box.right - shift, air = 24;
+      const delta = box.width + 2 * air > until - from ? 0 : left < from + air ? left - from - air : Math.max(0, right - until + air);
+      if (delta) moves.set(scroller, { ...moves.get(scroller), left: goal.left + delta });
+    }
+  }
+  for (const [scroller, to] of moves) void glide(scroller, to);
+  return true;
+}
+
 /**
  * Ficha lateral: un <dialog> modal que se abre sobre el listado, desde un borde y con el fondo oscurecido.
- * Pone el marco (barra con «anterior / siguiente» y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
+ * Pone el marco (barra con «anterior / siguiente» (también con ← y → del teclado) y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
  * Los estilos son los `purchase-sheet*` de `features/purchases/records.css`, el mismo diseño que la ficha de una compra.
  */
 export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, tone = 'neutral', header, summary, footer, arrival = false, aside, onAsideClose, children }: {
@@ -55,8 +100,26 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
     setPreviousTopHeight(top$.current?.getBoundingClientRect().height);
     onNavigate(next);
   };
+  const arrows = (event: KeyboardEvent<HTMLDialogElement>) => {
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0, sheet = event.currentTarget;
+    if (!step || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || closing || index < 0
+      || usesArrows(event.target as Element, sheet)) return;
+    event.preventDefault();
+    if (!neighbours[index + step]) return;
+    // Lo enfocado en el cuerpo se reemplaza al cambiar; el foco queda en la ficha para que la tecla siga sirviendo.
+    if (!(event.target as Element).closest('.purchase-sheet__bar')) sheet.focus({ preventScroll: true });
+    go(step);
+  };
+  // El listado de detrás acompaña al recorrer: lo abierto no se pierde de vista.
+  useEffect(() => {
+    if (revealBehind(dialog.current!)) return;
+    // Con un enlace directo el listado puede dibujarse un instante después que la ficha.
+    const later = window.setTimeout(() => revealBehind(dialog.current!), 300);
+    return () => window.clearTimeout(later);
+  }, [id, neighbours.length]);
   const dismiss = () => { if (aside && onAsideClose) onAsideClose(); else close(); };
   return <dialog ref={dialog} data-sheet-tone={ready ? tone : 'neutral'} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby={titleId} onClose={onClose}
+    tabIndex={-1} onKeyDown={arrows}
     onCancel={event => { event.preventDefault(); dismiss(); }} onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
     <div className="purchase-sheet__surface" inert={closing}>
       <div className="purchase-sheet__top" ref={top$} style={loading ? { minHeight: previousTopHeight } : undefined}>

@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
+import { noAutofill } from '../lib/no-autofill.js';
 
 export type ComboOption = { value: string; label?: string; group?: string; icon?: ReactNode; id?: string };
 /** Texto sin tildes ni mayúsculas, para comparar lo escrito con las sugerencias. */
@@ -31,8 +32,8 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
   if (visible) host.current = field.current?.closest('dialog') ?? null;
   return <Popover.Root open={visible} onOpenChange={next => { if (!next) setOpen(false); }}>
     <Popover.Anchor asChild>
-      <input {...input} ref={field} value={format && !focused ? format(value) : value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
-        aria-activedescendant={visible && active >= 0 ? optionId(active) : undefined} autoComplete="off"
+      <input {...noAutofill(input.id ?? list)} {...input} ref={field} value={format && !focused ? format(value) : value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
+        aria-activedescendant={visible && active >= 0 ? optionId(active) : undefined}
         onChange={event => { onValueChange(event.target.value); setTyped(true); setOpen(true); setActive(-1); }}
         onFocus={event => { setFocused(true); input.onFocus?.(event); }}
         onClick={() => setOpen(true)}

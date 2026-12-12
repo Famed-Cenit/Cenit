@@ -12,6 +12,7 @@ import { displayDate } from '../../../shared/lib/dates.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { listPurchases } from '../../purchases/api/purchases.js';
 import { amountLabel } from '../../purchases/model/fields.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 function useDebounced(value: string, delay = 250) {
   const [debounced, setDebounced] = useState(value);
@@ -37,7 +38,7 @@ function Combo<T>({ id, label, placeholder, text, setText, results, loading, ren
     <label htmlFor={id}>{label}</label>
     <div className="assets-combo">
       <MagnifyingGlassIcon size={16} aria-hidden="true" />
-      <input id={id} className="cenit-input" type="search" name={`cenit-${id}`} value={text} placeholder={placeholder} autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" disabled={disabled}
+      <input {...noAutofill(id)} id={id} className="cenit-input" type="search" value={text} placeholder={placeholder} spellCheck={false} disabled={disabled}
         role="combobox" aria-expanded={shown} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={shown && count ? `${listId}-${active}` : undefined}
         aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-error` : undefined}
         onChange={event => { setText(event.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}

@@ -11,6 +11,7 @@ import { DateField } from '../../../shared/components/DateField.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { nullable } from './AssetsUi.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const message = (cause: unknown) => cause instanceof HttpError ? cause.message : 'No pudimos registrar el movimiento.';
 
@@ -37,7 +38,7 @@ export function ReturnLoanButton({ loanId, number, loanedOn, small = false, prim
       <div className="assets-field" style={{ marginTop: 14 }}><label htmlFor={`return-${loanId}`}>Fecha de devolución</label>
         <DateField id={`return-${loanId}`} label="Fecha de devolución" value={date} onValueChange={setDate} onValidationError={setError} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor={`return-note-${loanId}`}>Observación <small>(opcional)</small></label>
-        <input id={`return-note-${loanId}`} className="cenit-input" value={note} maxLength={500} placeholder="Estado del bien al volver" onChange={event => setNote(event.target.value)} /></div>
+        <input {...noAutofill('return-note')} id={`return-note-${loanId}`} className="cenit-input" value={note} maxLength={500} placeholder="Estado del bien al volver" onChange={event => setNote(event.target.value)} /></div>
       {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
     </ContextualConfirm>
   </>;
@@ -69,7 +70,7 @@ export function RelocateButton({ asset, locations }: { asset: AssetDetail; locat
           options={locations.filter(place => place !== asset.location).map(place => ({ value: place }))} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor="relocate-date">Fecha del cambio</label><DateField id="relocate-date" label="Fecha del cambio" value={date} onValueChange={setDate} onValidationError={setError} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor="relocate-note">Motivo <small>(opcional)</small></label>
-        <input id="relocate-note" className="cenit-input" value={note} maxLength={500} onChange={event => setNote(event.target.value)} /></div>
+        <input {...noAutofill('relocate-note')} id="relocate-note" className="cenit-input" value={note} maxLength={500} onChange={event => setNote(event.target.value)} /></div>
       {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
     </ContextualConfirm>
   </>;

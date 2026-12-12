@@ -14,8 +14,9 @@ const name = Type.String({ minLength: 1, maxLength: 1000 });
 const years = Type.Array(Type.Integer({ minimum: 1, maximum: 9999 }), { uniqueItems: true, maxItems: 10000 });
 const month = object({ month: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }), count, amount });
 
-// `months`: importe de enero a diciembre del año pedido (sólo en el gasto por proyecto de Inicio).
-export const PurchaseBreakdownSchema = object({ code: nullable(PurchaseCodeSchema), name: nullable(name), count, amount, months: Type.Optional(Type.Array(amount, { minItems: 12, maxItems: 12 })) });
+// `months` y `monthCounts`: importe y compras de enero a diciembre del año pedido (gasto por proyecto y por cuenta de Inicio).
+export const PurchaseBreakdownSchema = object({ code: nullable(PurchaseCodeSchema), name: nullable(name), count, amount,
+  months: Type.Optional(Type.Array(amount, { minItems: 12, maxItems: 12 })), monthCounts: Type.Optional(Type.Array(count, { minItems: 12, maxItems: 12 })) });
 export type PurchaseBreakdown = Static<typeof PurchaseBreakdownSchema>;
 
 export const PurchaseYearQuerySchema = object({ year: Type.Optional(PurchaseYearSchema) });

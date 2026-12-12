@@ -240,3 +240,6 @@ textarea.cenit-input { resize: vertical; }
 [data-sheet-tone="info"] { --tone-bg: var(--color-info-soft); --tone-ink: var(--color-info-icon); --tone-line: var(--color-info-line); }
 [data-sheet-tone="danger"] { --tone-bg: var(--color-danger-soft); --tone-ink: var(--color-danger); --tone-line: var(--color-danger-line); }
 .cenit-button.cenit-button--copy { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+
+/* Safari dibuja un botón de contactos dentro de algunos campos. */
+input::-webkit-contacts-auto-fill-button { display: none !important; visibility: hidden; pointer-events: none; }

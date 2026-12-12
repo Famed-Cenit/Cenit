@@ -17,6 +17,7 @@ import { DateField } from '../../../shared/components/DateField.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { HttpError } from '../../../shared/lib/http.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 export const summaryKey = ['assets', 'summary'] as const;
 export function useAssetSummary() {
@@ -110,12 +111,12 @@ export function TextField({ id, label, value, onChange, optional, hint, error, t
   id: string; label: string; value: string; onChange: (value: string) => void; optional?: boolean; hint?: string; error?: string;
   textarea?: boolean; suggestions?: string[]; placeholder?: string; inputMode?: 'numeric'; wide?: boolean;
 }) {
-  const props = { id, value, className: 'cenit-input', placeholder, 'aria-invalid': !!error || undefined, 'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined };
+  const props = { ...noAutofill(id), id, value, className: 'cenit-input', placeholder, 'aria-invalid': !!error || undefined, 'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined };
   return <div className={`assets-field${wide ? ' assets-wide' : ''}`}>
     <label htmlFor={id}>{label}{optional && <small> (opcional)</small>}</label>
     {textarea ? <textarea {...props} rows={3} onChange={event => onChange(event.target.value)} />
       : suggestions ? <Combobox {...props} onValueChange={onChange} options={suggestions.map(place => ({ value: place }))} emptyText="Sin coincidencias. Puedes dejar lo escrito." />
-      : <input {...props} inputMode={inputMode} autoComplete="off" onChange={event => onChange(event.target.value)} />}
+      : <input {...props} inputMode={inputMode} onChange={event => onChange(event.target.value)} />}
     {error ? <p className="assets-error" id={`${id}-error`}>{error}</p> : hint && <p id={`${id}-hint`}>{hint}</p>}
   </div>;
 }

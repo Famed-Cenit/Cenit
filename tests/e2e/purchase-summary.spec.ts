@@ -59,7 +59,6 @@ test('Inicio coincide con compras y el «por pagar» se actualiza al guardar y p
 
 test('Inicio muestra error y permite reintentar hasta un resumen vacío', async ({ page }) => {
   let unavailable = true;
-  await page.route('**/api/v1/assets/loans*', route => route.fulfill({ json: { data: [], pagination: { page: 1, pageSize: 5, total: 0 } } }));
   await page.route('**/api/v1/purchases/summary', route => route.fulfill({
     status: unavailable ? 503 : 200, contentType: 'application/json',
     body: JSON.stringify(unavailable ? { error: { code: 'SERVICE_UNAVAILABLE', message: 'Resumen temporalmente no disponible.', requestId: crypto.randomUUID() } }
@@ -72,14 +71,13 @@ test('Inicio muestra error y permite reintentar hasta un resumen vacío', async 
   await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
   await expect(page.locator('.home-figures')).toBeVisible();
   await expect(page.getByText(/^Aún no hay compras registradas en \d{4}\.$/)).toBeVisible();
-  // The year and the month, each with its number of purchases; Bienes lives in the side column.
+  // The year and the month, each with its number of purchases.
   await expect(page.locator('.home-figures > div')).toHaveCount(2);
   await expect(page.locator('.home-figure__detail').filter({ hasText: /^0 compras$/ })).toHaveCount(2);
   await expect(page.locator('.home-figure__value').filter({ hasText: /^\$0$/ })).toHaveCount(1);
-  // Without overdue loans, Bienes says so next to its title and turns to the next returns (none here).
-  await expect(page.getByRole('heading', { name: 'Bienes', exact: true })).toBeVisible();
-  await expect(page.getByText('Sin vencidos', { exact: true })).toBeVisible();
-  await expect(page.getByText('No hay bienes prestados en este momento.', { exact: true })).toBeVisible();
+  // Inicio no longer shows Bienes: recent purchases sit beside the chart and the accounts take the space below.
+  await expect(page.getByRole('heading', { name: 'Bienes', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^Sin cuentas contables registradas en el año\.$/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Últimas compras', exact: true })).toBeVisible();
   await expect(page.getByText('Aún no hay compras registradas.', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Módulos de Cenit' })).toHaveCount(0);
@@ -100,7 +98,9 @@ test('los gráficos muestran detalles al interactuar y conservan sus cifras acce
     body.data.overview.documentTypes = [{ documentType: 'FACTURA', count: 3, amount: '450000' }, { documentType: 'BOLETA', count: 1, amount: '200000' }];
     body.data.overview.lineTotal = '650000';
     body.data.overview.projects = [{ code: '20702029', name: 'Programa de especialidades', count: 3, amount: '450000', months: ['100000', '250000', '100000', ...Array(9).fill('0')] }, { code: null, name: null, count: 1, amount: '200000', months: ['0', '200000', ...Array(10).fill('0')] }];
-    body.data.overview.accounts = [{ code: '410103', name: 'Remuneraciones Profesores Hora', count: 3, amount: '450000' }, { code: '420405', name: 'Comestibles y Bebidas', count: 1, amount: '200000' }];
+    const zeros = Array(12).fill('0'), none = Array(12).fill(0);
+    body.data.overview.accounts = [{ code: '410103', name: 'Remuneraciones Profesores Hora', count: 3, amount: '450000', months: ['100000', '350000', ...zeros.slice(2)], monthCounts: [1, 2, ...none.slice(2)] },
+      { code: '420405', name: 'Comestibles y Bebidas', count: 1, amount: '200000', months: ['0', '0', '200000', ...zeros.slice(3)], monthCounts: [0, 0, 1, ...none.slice(3)] }];
     await route.fulfill({ response, json: body });
   });
   await login(page, 'administrativo');
@@ -141,7 +141,9 @@ test('Inicio cabe en la ventana sin desplazar la página de 1280×720 a 2560×14
       monthlyTotals: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, count: index < 10 ? 4 : 0, amount: index < 10 ? String(1500000 + index * 250000) : '0' })),
       // More projects and accounts than fit on a small window: each list scrolls inside itself.
       projects: Array.from({ length: 14 }, (_, index) => ({ code: String(99000100 + index), name: `Proyecto de prueba ${index + 1}`, count: 3, amount: String(2000000 - index * 100000), months: Array.from({ length: 12 }, (_, month) => month < 10 ? '150000' : '0') })),
-      accounts: Array.from({ length: 8 }, (_, index) => ({ code: String(420100 + index), name: `Cuenta de prueba ${index + 1}`, count: 4, amount: String(3500000 - index * 200000) })),
+      // As many accounts as the client has: the smaller ones continue in columns to the side.
+      accounts: Array.from({ length: 35 }, (_, index) => ({ code: String(420100 + index), name: `Cuenta de prueba ${index + 1}`, count: 4, amount: String(index < 6 ? 3500000 - index * 400000 : 200000 - index * 4000),
+        months: Array(12).fill('0'), monthCounts: Array(12).fill(0) })),
       recentRecords: Array.from({ length: 8 }, (_, index) => ({ id: `00000000-0000-4000-8000-0000000000${String(index).padStart(2, '0')}`, requestNumber: `QA-2026-0${String(index).padStart(2, '0')}`, description: 'Materiales para laboratorio de Nutrición y Dietética', sentDate: '2026-10-22', totalAmount: '1200000', createdAt: '2026-10-22T14:00:00.000Z', source: 'manual' })),
     },
   } } }));
@@ -162,14 +164,120 @@ test('Inicio cabe en la ventana sin desplazar la página de 1280×720 a 2560×14
       const overflowing = list.scrollHeight > list.clientHeight + 1;
       return !cut && list.scrollWidth <= list.clientWidth && (!overflowing || box.bottom - list.getBoundingClientRect().bottom <= 1);
     }))).toBe(true);
+    await expect(page.locator('.home-map__tile')).toHaveCount(35);
+    // Up to full HD the 35 accounts continue to the side; a larger window may hold them all at once.
+    if (width <= 1920) await expect.poll(() => page.locator('.home-map__plot').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
     const months = await page.locator('.home-chart__months').boundingBox(), mapHeading = await page.locator('.home-map .home-heading').boundingBox();
     expect(months!.y + months!.height).toBeLessThanOrEqual(mapHeading!.y);
     // Every account block shows only what fits in it: nothing spills out of its tile at any window size.
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.home-map__tile')].every(tile => tile.scrollHeight <= tile.clientHeight + 1 && tile.scrollWidth <= tile.clientWidth + 1))).toBe(true);
-    // The main column (spending and accounts) and the side column (Bienes and recent purchases) sit side by side.
-    const main = await page.locator('.home-main').boundingBox(), rail = await page.locator('.home-rail').boundingBox();
-    expect(rail!.x).toBeGreaterThan(main!.x + main!.width);
+    // Spending and recent purchases sit side by side on top; the accounts take the whole width below them.
+    const spend = await page.locator('.home-spend').boundingBox(), rail = await page.locator('.home-rail').boundingBox(), map = await page.locator('.home-map').boundingBox();
+    expect(rail!.x).toBeGreaterThan(spend!.x + spend!.width);
     expect(rail!.width).toBeGreaterThanOrEqual(340);
+    expect(map!.y).toBeGreaterThan(rail!.y + rail!.height);
+    expect(map!.width).toBeGreaterThan(spend!.width + rail!.width);
+  }
+  // The search does not filter: it keeps every account, marks the match and brings it into view.
+  const search = page.getByLabel('Buscar cuenta por nombre o código', { exact: true });
+  await search.fill('prueba 35');
+  await expect(page.locator('.home-map__tile')).toHaveCount(35);
+  await expect(page.locator('.home-map__tile.is-match')).toHaveCount(1);
+  await expect(page.locator('.home-map__tile.is-target')).toBeInViewport();
+  await expect(page.locator('.home-map__found')).toHaveText('1 de 1');
+  await search.fill('420105');
+  await expect(page.locator('.home-map__tile.is-target')).toContainText('Cuenta de prueba 6');
+  await expect(page.locator('.home-map__tile.is-target')).toBeInViewport();
+  await search.press('Escape');
+  await expect(page.locator('.home-map__tile.is-dim')).toHaveCount(0);
+});
+
+test('Inicio por cuenta: la ficha lista sus compras, muestra la elegida al lado y el mes filtra la vista', async ({ page }) => {
+  await login(page, 'administrativo');
+  const origin = new URL(page.url()).origin;
+  // Un año propio para no mezclar cifras con las demás pruebas; las compras se eliminan al terminar.
+  const create = async (accountingCode: string | null, month: string, amount: string) => {
+    const input = structuredClone(manualPurchaseExample);
+    input.operationId = crypto.randomUUID();
+    Object.assign(input.record, { requestNumber: 'CTA-' + crypto.randomUUID().slice(0, 8), recordDate: `2031-${month}-10`, totalAmount: amount, accountingCode });
+    const response = await page.request.post('/api/v1/purchases', { headers: { Origin: origin }, data: input });
+    expect(response.status()).toBe(201);
+    return (await response.json()).data as { id: string; version: number; record: { requestNumber: string } };
+  };
+  const saved = [await create('410103', '03', '700000'), await create('410103', '04', '100000'), await create('420405', '04', '300000'), await create(null, '04', '50000')];
+  try {
+    await page.goto('/administracion?year=2031');
+    const tiles = page.getByRole('list', { name: 'Gasto por cuenta contable', exact: true }).getByRole('button');
+    await expect(tiles).toHaveCount(3);
+    await tiles.filter({ hasText: '410103' }).click();
+    await expect(page).toHaveURL(/cuenta=410103/);
+    const sheet = page.getByRole('dialog');
+    const rows = sheet.locator('.home-account__list button');
+    await expect(rows).toHaveCount(2);
+    // Elegir una compra la muestra al lado, sin salir de Inicio.
+    await rows.filter({ hasText: saved[0]!.record.requestNumber }).click();
+    await expect(page.locator('.side-peek')).toBeVisible();
+    await expect(page.locator('.side-peek')).toContainText(amountLabel('700000'));
+    // La tarjeta no cambia de alto al pasar a otra compra: nada crece hacia abajo.
+    const height = () => page.locator('.side-peek').evaluate(element => (element as HTMLElement).offsetHeight);
+    const tall = await height();
+    await rows.filter({ hasText: saved[1]!.record.requestNumber }).click();
+    await expect(page.locator('.side-peek')).toContainText(amountLabel('100000'));
+    expect(await height()).toBe(tall);
+    await rows.filter({ hasText: saved[0]!.record.requestNumber }).click();
+    await expect(page.locator('.side-peek')).toContainText(amountLabel('700000'));
+    await expect(page).toHaveURL(/\/administracion\?year=2031&cuenta=410103$/);
+    // Se paga y se deja pendiente desde la misma tarjeta; la lista lo refleja.
+    const card = page.locator('.side-peek'), state = rows.filter({ hasText: saved[0]!.record.requestNumber }).locator('span');
+    await card.getByRole('button', { name: 'Marcar como pagado', exact: true }).click();
+    await expect(state).toHaveText('Pagado');
+    await card.getByRole('button', { name: 'Volver a pendiente', exact: true }).click();
+    await expect(state).toHaveText('Pendiente');
+    // «Editar» abre el formulario y volver deja la cuenta abierta con la compra al lado.
+    await card.getByRole('link', { name: 'Editar', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar compra', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Volver a la compra', exact: true }).click();
+    await expect(page).toHaveURL(/\/administracion\?year=2031&cuenta=410103$/);
+    await expect(card).toContainText(saved[0]!.record.requestNumber);
+    // ← y → del teclado recorren las cuentas, como las flechas de la ficha, también varias veces seguidas y con la
+    // compra abierta al lado. Se espera la ficha nueva: la dirección cambia un instante antes que ella.
+    for (const [key, place] of [['ArrowRight', '2 de 3'], ['ArrowRight', '3 de 3'], ['ArrowLeft', '2 de 3'], ['ArrowLeft', '1 de 3']] as const) {
+      await page.keyboard.press(key);
+      await expect(sheet.locator('.purchase-sheet__nav')).toContainText(place);
+    }
+    await expect(page).toHaveURL(/cuenta=410103/);
+    await rows.filter({ hasText: saved[0]!.record.requestNumber }).click();
+    await expect(page.locator('.side-peek')).toContainText(amountLabel('700000'));
+    // Escape cierra primero la compra y después la cuenta.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.side-peek')).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/administracion\?year=2031$/);
+    // La cuenta sin código también abre sus compras.
+    await tiles.filter({ hasText: 'Sin cuenta contable' }).click();
+    await expect(sheet.locator('.home-account__list button')).toHaveCount(1);
+    await sheet.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
+    // El mes elegido en el gráfico manda en las cifras, los bloques, las compras y la ficha.
+    await page.getByRole('button', { name: /^Ver abril: / }).click();
+    // El total del año se mantiene; sólo cambia el bloque del mes.
+    await expect(page.locator('.home-figure--main')).toContainText('Gasto en 2031');
+    await expect(page.locator('.home-figure--month dt')).toHaveText('Abril');
+    await expect(page.locator('.home-figure--month .home-figure__value')).toHaveText(amountLabel('450000'));
+    await expect(page.getByRole('heading', { name: 'Compras de abril', exact: true })).toBeVisible();
+    await expect(page.locator('.home-recent li')).toHaveCount(3);
+    await tiles.filter({ hasText: '410103' }).click();
+    await expect(sheet.locator('.home-account__list button')).toHaveCount(1);
+    await sheet.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
+    await page.getByRole('button', { name: 'Quitar el filtro de Abril', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Últimas compras', exact: true })).toBeVisible();
+  } finally {
+    for (const record of saved) {
+      // Pagarla y editarla cambian la versión.
+      const current = (await (await page.request.get(`/api/v1/purchases/${record.id}`)).json()).data as { version: number };
+      await page.request.delete(`/api/v1/purchases/${record.id}`, { headers: { Origin: origin }, data: { expectedVersion: current.version } });
+    }
   }
 });
 

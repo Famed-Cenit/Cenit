@@ -231,6 +231,10 @@ button.purchase-pill { cursor: pointer; }
 /* Desde Inicio general entra por la izquierda para dejar a la vista «Últimas compras». */
 .purchase-sheet--left { inset: 16px auto 16px 16px; }
 .purchase-sheet::backdrop { background: #252a3633; }
+/* La ficha recibe el foco al recorrerla con el teclado; sin contorno, porque no es un control. */
+.purchase-sheet:focus-visible { outline: 0; }
+/* La fila abierta se trae a la vista con algo de aire, no pegada al borde de la ventana. */
+:is(tr[aria-selected="true"], tr.is-open) { scroll-margin-block: 72px; }
 .purchase-sheet--closing { opacity: 0; transition-duration: 150ms; }
 @starting-style { .purchase-sheet[open] { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -335,6 +339,23 @@ button.purchase-pill { cursor: pointer; }
 .purchase-sheet__footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--color-line); }
 .purchase-sheet__loading { display: grid; gap: 16px; }
 .purchase-sheet__loading .purchase-sheet__card { display: grid; gap: 10px; }
+
+/* Compra mirada junto a la ficha de su cuenta: el marco es `shared/components/side-peek.css`; aquí sólo lo propio. */
+.side-peek__summary .purchase-peek__amount { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.purchase-peek__state { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--tone-ink); font-weight: 600; line-height: 20px; }
+.side-peek__summary .purchase-peek__pay { width: 100%; margin-top: 12px; }
+.purchase-peek__actions { display: flex; gap: 8px; width: 100%; }
+.side-peek__footer .purchase-peek__actions .cenit-button:not(:last-child) { flex: none; width: auto; }
+.purchase-peek__detail { padding: 2px 4px 12px; }
+.purchase-peek__detail h4 { margin: 0 0 4px; color: var(--color-ink-muted); font-size: 12px; font-weight: 600; }
+.purchase-peek__detail p { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.purchase-peek__person { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
+.purchase-peek__person > div { min-width: 0; }
+.purchase-peek__person p { margin: 0; color: var(--color-ink-muted); font-size: 12px; line-height: 1.4; }
+.purchase-peek__person strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.purchase-sheet .side-peek .purchase-peek__person + .purchase-sheet__facts--wide { margin-top: 8px; }
+.purchase-peek__rows { display: grid; gap: 16px; padding: 8px 4px; }
+.purchase-peek__rows > div { display: grid; gap: 8px; }
 
 /* La fila que se guardará: las columnas de la planilla en una grilla de seis. */
 .purchase-entry .purchase-page-heading, .capture-queue-page .purchase-page-heading { align-items: flex-end; margin-bottom: 16px; }

@@ -14,6 +14,7 @@ import { PurchasePagination } from '../../purchases/components/PurchasePaginatio
 import { displayDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
 import '../../purchases/records.css';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const tabs: { value: LoanStatus | 'all' | 'abierto'; label: string }[] = [{ value: 'abierto', label: 'Por devolver' }, { value: 'vencido', label: 'Vencidos' }, { value: 'devuelto', label: 'Devueltos' }, { value: 'all', label: 'Todos' }];
 
@@ -33,7 +34,7 @@ export function Loans() {
       <div className="assets-segmented" role="group" aria-label="Mostrar préstamos">{tabs.map(tab => <button key={tab.value} type="button" aria-pressed={view === tab.value}
         onClick={() => list.update({ estado: tab.value === 'abierto' ? undefined : tab.value })}>{tab.label}{count(tab.value) !== undefined && <span className={`assets-count${tab.value === 'vencido' && count('vencido') ? ' assets-count--late' : ''}`}>{count(tab.value)}</span>}</button>)}</div>
       <label className="assets-search" role="search"><span className="assets-sr">Buscar préstamos</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
-        <input id="loans-search" className="cenit-input" type="search" value={list.text} onChange={event => list.setText(event.target.value)} placeholder="Número, persona o bien" autoComplete="off" /></label>
+        <input {...noAutofill('loans')} id="loans-search" className="cenit-input" type="search" value={list.text} onChange={event => list.setText(event.target.value)} placeholder="Número, persona o bien" /></label>
     </div>
     <LoadState query={query} label="los préstamos" columns={[1, 2, 1.5, 1, 1, 1]} />
     {data && !query.isError && (!rows.length ? <div className="cenit-empty cenit-empty--bordered"><span className="cenit-empty__icon"><ArrowsLeftRightIcon size={26} aria-hidden="true" /></span>

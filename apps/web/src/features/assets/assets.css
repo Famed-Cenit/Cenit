@@ -451,7 +451,7 @@
 
 /* Ficha lateral: plazo del préstamo en la tarjeta y situación actual en filas. */
 
-/* Un bien mirado desde la ficha de un préstamo o una entrega: tarjeta flotante a su izquierda, del alto de su contenido. */
+/* Un bien mirado desde la ficha de un préstamo o una entrega: el marco es `shared/components/side-peek.css`; aquí sólo lo propio del bien. */
 .assets-item { display: flex; align-items: center; gap: 12px; }
 .assets-item > span:last-child { min-width: 0; }
 .assets-item .assets-sub { display: block; }
@@ -459,53 +459,21 @@
 .assets-peek-trigger__code { text-decoration: underline; text-underline-offset: 3px; }
 .assets-peek-trigger[aria-expanded="true"] .assets-peek-trigger__code { font-weight: 700; }
 .assets-peek-trigger[aria-expanded="true"] .assets-icon { background: var(--tone-bg); color: var(--tone-ink); }
-.assets-peek { position: fixed; inset: 16px min(calc(min(720px, 100vw - 32px) + 32px), calc(100vw - 376px)) auto auto; margin: 0; padding: 0; width: 360px; height: fit-content; max-height: calc(100svh - 32px); overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px #0000000f, 0 18px 60px #1a20302e, 0 4px 14px #1a203014; }
-.assets-peek:popover-open { display: flex; flex-direction: column; }
-/* Entra y sale con la misma animación que la ficha (`.purchase-sheet`), también cuando se cierran juntas. */
-.assets-peek { transition: opacity 200ms ease-out; }
-.assets-peek--closing, .purchase-sheet--closing .assets-peek { opacity: 0; transition-duration: 150ms; }
-@starting-style { .assets-peek:popover-open { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) {
-  .assets-peek { transition-property: opacity, translate; transition-duration: 200ms; transition-timing-function: ease-out; }
-  .assets-peek--closing, .purchase-sheet--closing .assets-peek { translate: 32px 0; transition-duration: 150ms; }
-  @starting-style { .assets-peek:popover-open { translate: 24px 0; } }
-}
-.assets-peek__header { flex: none; padding: 16px 14px 60px 26px; border-bottom: 1px solid var(--tone-line); background: var(--tone-bg); transition: background-color 180ms ease-out; }
-.assets-peek__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
-.assets-peek__bar p { margin: 0; color: var(--tone-ink); font-size: 13px; }
-.assets-peek__bar .cenit-button { color: var(--color-ink-secondary); background: transparent; box-shadow: none; }
-.assets-peek__identity { display: flex; align-items: flex-start; gap: 14px; margin-top: 14px; padding-right: 12px; }
-.assets-peek__identity > div { flex: 1; min-width: 0; }
-.assets-peek__identity .assets-icon { background: var(--color-surface); }
-.assets-peek__identity .assets-icon--late { background: var(--color-surface); color: var(--color-danger-icon); }
-.assets-peek__identity p { margin: 0 0 6px; color: var(--tone-ink); font-size: 12px; line-height: 1.4; }
-.assets-peek__identity > div > span:not(.cenit-skeleton) { display: block; margin-top: 6px; color: var(--color-ink-secondary); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.assets-peek__identity > div > .cenit-skeleton { display: block; margin-top: 10px; }
-.purchase-sheet .assets-peek__identity h3 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3; letter-spacing: -.3px; overflow-wrap: anywhere; }
-/* La misma tarjeta que cruza la franja en la ficha, con el icono del bien. */
-.assets-peek__summary { position: relative; flex: none; display: flex; margin: -42px 12px 0; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: 0 6px 18px #1a203012; }
-.assets-peek__summary > div { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; padding: 16px; }
-.assets-peek__summary > div > div { flex: 1; min-width: 0; }
+.side-peek__identity .assets-icon { background: var(--color-surface); }
+.side-peek__identity .assets-icon--late { background: var(--color-surface); color: var(--color-danger-icon); }
 .assets-peek__person .assets-avatar { width: 40px; height: 40px; }
-.assets-peek__summary p, .assets-peek__person p { margin: 0; color: var(--color-ink-muted); font-size: 12px; line-height: 1.4; }
-.assets-peek__summary strong { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.assets-peek__summary .assets-chip { display: inline-flex; margin-top: 8px; background: var(--tone-bg); color: var(--tone-ink); }
-.assets-peek__body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px 8px; }
+.side-peek__summary p, .assets-peek__person p { margin: 0; color: var(--color-ink-muted); font-size: 12px; line-height: 1.4; }
+.side-peek__summary strong { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.side-peek__summary .assets-chip { display: inline-flex; margin-top: 8px; background: var(--tone-bg); color: var(--tone-ink); }
 .assets-peek__person { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
 .assets-peek__person > div { min-width: 0; }
 .assets-peek__person strong { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .assets-peek__person div > span:not(.cenit-skeleton) { display: block; color: var(--color-ink-secondary); font-size: 13px; line-height: 1.45; }
-.purchase-sheet .assets-peek .purchase-sheet__facts--wide { margin: 8px 0 0; padding: 0 16px; }
-.purchase-sheet .assets-peek .purchase-sheet__facts--wide > div { grid-template-columns: 124px minmax(0, 1fr); }
+.purchase-sheet .side-peek .purchase-sheet__facts--wide { margin: 8px 0 0; padding: 0 16px; }
+.purchase-sheet .side-peek .purchase-sheet__facts--wide > div { grid-template-columns: 124px minmax(0, 1fr); }
 .assets-peek__rows { margin-top: 8px; padding: 0 16px; }
 .assets-peek__rows > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-line-soft); }
 .assets-peek__rows > div:first-child { border-top: 0; }
-.assets-peek__summary div .cenit-skeleton + .cenit-skeleton, .assets-peek__person div .cenit-skeleton + .cenit-skeleton { margin-top: 8px; }
-.assets-peek__summary div > .cenit-skeleton, .assets-peek__person div > .cenit-skeleton { display: block; }
-.assets-peek__footer { flex: none; display: flex; align-items: center; padding: 12px; border-top: 1px solid var(--color-line); }
-.assets-peek__footer .cenit-button { width: 100%; }
-/* Al pasar de un bien a otro, el contenido entra con un fundido corto desde el costado. */
-.assets-peek__fade { transition: opacity 200ms ease-out, translate 200ms ease-out; }
-@starting-style { .assets-peek__fade { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) { @starting-style { .assets-peek__fade { translate: 10px 0; } } }
+.side-peek__summary div .cenit-skeleton + .cenit-skeleton, .assets-peek__person div .cenit-skeleton + .cenit-skeleton { margin-top: 8px; }
+.side-peek__summary div > .cenit-skeleton, .assets-peek__person div > .cenit-skeleton { display: block; }
 .purchase-sheet .assets-back { align-self: flex-start; }
