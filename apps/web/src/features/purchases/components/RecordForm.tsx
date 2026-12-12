@@ -11,7 +11,7 @@ import { DateField } from '../../../shared/components/DateField.js';
 import { findProviders, listPurchases } from '../api/purchases.js';
 import { useCatalogOptions } from '../model/catalog.js';
 import { amountLabel, captureSourcePath, dateLabel, groupThousands, hasRegion, normalizeAmountInput, oracleLabels, purchaseProblemLabel, recordLabels } from '../model/fields.js';
-import { Combobox, type ComboOption } from './Combobox.js';
+import { Combobox, type ComboOption } from '../../../shared/components/Combobox.js';
 import { DescriptionFormatSuggestion } from './DescriptionFormatSuggestion.js';
 
 type Key = keyof PurchaseDraft['record'];

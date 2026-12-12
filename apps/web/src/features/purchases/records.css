@@ -89,8 +89,7 @@
 .purchase-select-trigger > svg { flex: none; color: var(--color-ink-subtle); }
 .purchase-records .purchase-filter-toggle { flex: none; min-height: 42px; color: var(--color-ink); }
 .purchase-records .purchase-clear-period { min-height: 42px; padding: 10px 8px; color: var(--color-ink-muted); }
-.purchase-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.purchase-filter-chips button { min-height: 32px; padding: 6px 10px; background: var(--color-surface-muted); border: 1px solid var(--color-shell-line); color: var(--color-ink-secondary); box-shadow: none; font-size: 12px; overflow-wrap: anywhere; }
+.purchase-filter-chips { margin-top: 14px; }
 .purchase-filter-grid { display: grid; grid-template-columns: max-content repeat(2, minmax(0, 1fr)); gap: 14px; }
 .purchase-filter-extra { display: grid; grid-template-rows: 1fr; opacity: 1; transition-property: opacity; transition-duration: 150ms; transition-timing-function: ease-out; }
 .purchase-filter-extra__clip { min-height: 0; overflow: hidden; }
@@ -361,16 +360,6 @@ button.purchase-pill { cursor: pointer; }
 
 /* Buscador de catálogo: código en negrita y nombre debajo. */
 /* Por encima de las confirmaciones (z 101): un combobox puede abrirse dentro de una, como «Cambiar ubicación». */
-.cenit-popover.purchase-combobox { z-index: 110; }
-.purchase-combobox { width: max(460px, var(--radix-popover-trigger-width)); max-width: min(520px, calc(100vw - 32px)); }
-.purchase-combobox [role="option"] { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--color-ink-secondary); cursor: pointer; }
-.purchase-combobox [role="option"][data-active="true"] { background: var(--color-surface-hover); }
-@media (hover: hover) { .purchase-combobox [role="option"]:hover { background: var(--color-surface-hover); } }
-.purchase-combobox [role="option"][aria-selected="true"] { background: var(--color-surface-chip); color: var(--color-ink); }
-.purchase-combobox__value { flex: none; min-width: 72px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink); }
-.purchase-combobox__label { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
-.purchase-combobox__group { margin: 6px 10px 2px; color: var(--color-ink-subtle); font-size: 12px; }
-.purchase-combobox__empty { margin: 6px 10px; color: var(--color-ink-muted); font-size: 13px; }
 
 /* Orden por Fecha desde la cabecera de su columna. */
 .purchase-sort-header { display: inline-flex; align-items: center; gap: 5px; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }

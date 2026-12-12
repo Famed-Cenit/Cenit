@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getPurchaseCatalog } from '../api/purchases.js';
-import type { ComboOption } from '../components/Combobox.js';
+import type { ComboOption } from '../../../shared/components/Combobox.js';
 
 /**
  * Opciones de unidad, proyecto y cuenta desde los catálogos oficiales. Los proyectos de la unidad elegida van primero;

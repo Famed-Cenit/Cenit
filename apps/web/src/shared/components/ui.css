@@ -214,3 +214,21 @@ textarea.cenit-input { resize: vertical; }
 }
 @keyframes cenit-skeleton-pulse { to { opacity: .45; } }
 @keyframes cenit-page-enter { from { opacity: .3; } }
+
+/* Campo con sugerencias (Combobox): lista bajo el campo; el foco se queda en el campo. */
+.cenit-popover.cenit-combobox { z-index: 110; }
+.cenit-combobox { width: max(460px, var(--radix-popover-trigger-width)); max-width: min(520px, calc(100vw - 32px)); }
+.cenit-combobox [role="option"] { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--color-ink-secondary); cursor: pointer; }
+.cenit-combobox [role="option"][data-active="true"] { background: var(--color-surface-hover); }
+@media (hover: hover) { .cenit-combobox [role="option"]:hover { background: var(--color-surface-hover); } }
+.cenit-combobox [role="option"][aria-selected="true"] { background: var(--color-surface-chip); color: var(--color-ink); }
+.cenit-combobox__value { flex: none; min-width: 72px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+.cenit-combobox__label { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.cenit-combobox__group { margin: 6px 10px 2px; color: var(--color-ink-subtle); font-size: 12px; }
+.cenit-combobox__empty { margin: 6px 10px; color: var(--color-ink-muted); font-size: 13px; }
+
+/* Chips de filtros activos (Compras y Bienes): cada chip quita su filtro; «Limpiar filtros» los quita todos. */
+.cenit-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cenit-filter-chips > .cenit-button { min-height: 32px; padding: 6px 10px; border-color: var(--color-shell-line); background: var(--color-surface-muted); color: var(--color-ink-secondary); box-shadow: none; font-size: 12px; overflow-wrap: anywhere; }
+.cenit-filter-chips > .cenit-filter-chips__clear { border-color: transparent; background: transparent; color: var(--color-ink-muted); }
+@media (hover: hover) { .cenit-filter-chips > .cenit-button:hover { background: var(--color-surface-hover); color: var(--color-ink); } }

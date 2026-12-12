@@ -10,7 +10,7 @@ import type { AssetKind, AssetStatus, LoanStatus } from '@cenit/contracts/assets
 import { downloadPdf, getAssetSummary } from '../api/assets.js';
 import { initials, loanStatuses, statuses } from '../model/labels.js';
 import { assetIcon } from '../model/icons.js';
-import { Combobox } from '../../purchases/components/Combobox.js';
+import { Combobox } from '../../../shared/components/Combobox.js';
 import '../../purchases/records.css';
 import { DateField } from '../../../shared/components/DateField.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';

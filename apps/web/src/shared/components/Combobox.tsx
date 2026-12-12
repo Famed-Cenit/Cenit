@@ -1,17 +1,18 @@
 import { useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 
-export type ComboOption = { value: string; label?: string; group?: string; icon?: ReactNode };
-const plain = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es');
+export type ComboOption = { value: string; label?: string; group?: string; icon?: ReactNode; id?: string };
+/** Texto sin tildes ni mayúsculas, para comparar lo escrito con las sugerencias. */
+export const plain = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es');
 
 /**
  * Campo de texto con sugerencias: se puede escribir cualquier valor (los catálogos nombran códigos, no los restringen)
  * o elegir uno de la lista con el teclado. El foco se queda en el campo, como pide el patrón combobox.
  */
 // `filter={false}`: las opciones ya vienen filtradas (por sinónimos, por ejemplo) y la lista sólo se abre cuando hay algo que sugerir.
-export function Combobox({ value, onValueChange, options, emptyText = 'Sin coincidencias. Puedes dejar lo escrito.', limit = 60, filter = true, onPick, ...input }:
+export function Combobox({ value, onValueChange, options, emptyText = 'Sin coincidencias. Puedes dejar lo escrito.', limit = 60, filter = true, onPick, menuClassName, ...input }:
   Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'role'> & { value: string; onValueChange: (value: string) => void; options: ComboOption[]; emptyText?: string; limit?: number;
-    filter?: boolean; onPick?: (option: ComboOption) => void }) {
+    filter?: boolean; onPick?: (option: ComboOption) => void; menuClassName?: string }) {
   const [open, setOpen] = useState(false), [active, setActive] = useState(-1), [typed, setTyped] = useState(false);
   const list = useId(), field = useRef<HTMLInputElement>(null);
   // Al abrir con un valor ya elegido se muestra la lista completa; al escribir, sólo lo que coincide.
@@ -40,16 +41,16 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
           else if (event.key === 'Tab') setOpen(false);
         }} />
     </Popover.Anchor>
-    <Popover.Portal><Popover.Content id={list} role="listbox" aria-label={typeof input['aria-label'] === 'string' ? `Opciones: ${input['aria-label']}` : 'Sugerencias'} className="cenit-popover cenit-select-menu purchase-combobox"
+    <Popover.Portal><Popover.Content id={list} role="listbox" aria-label={typeof input['aria-label'] === 'string' ? `Opciones: ${input['aria-label']}` : 'Sugerencias'} className={`cenit-popover cenit-select-menu cenit-combobox${menuClassName ? ` ${menuClassName}` : ''}`}
       align="start" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
       onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}>
-      {shown.length ? shown.map((option, index) => <div key={`${option.group ?? ''}${option.value}`}>
-        {option.group && option.group !== shown[index - 1]?.group && <p className="purchase-combobox__group">{option.group}</p>}
+      {shown.length ? shown.map((option, index) => <div key={`${option.group ?? ''}${option.id ?? option.value}`}>
+        {option.group && option.group !== shown[index - 1]?.group && <p className="cenit-combobox__group">{option.group}</p>}
         <div id={optionId(index)} role="option" aria-selected={option.value === value} data-active={index === active}
           onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} onMouseMove={() => setActive(index)}>
-          {option.icon}<span className="purchase-combobox__value">{option.value}</span>{option.label && <span className="purchase-combobox__label">{option.label}</span>}
+          {option.icon}<span className="cenit-combobox__value">{option.value}</span>{option.label && <span className="cenit-combobox__label">{option.label}</span>}
         </div>
-      </div>) : <p className="purchase-combobox__empty">{emptyText}</p>}
+      </div>) : <p className="cenit-combobox__empty">{emptyText}</p>}
     </Popover.Content></Popover.Portal>
   </Popover.Root>;
 }

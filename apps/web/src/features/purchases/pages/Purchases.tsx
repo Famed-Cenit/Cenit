@@ -5,7 +5,6 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGl
 import { ImagesIcon } from '@phosphor-icons/react/dist/csr/Images';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,7 +24,8 @@ import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
 import { PurchaseDateRangeField } from '../components/PurchaseDateRangeField.js';
 import { ExportExcel } from '../components/ExportExcel.js';
-import { Combobox } from '../components/Combobox.js';
+import { Combobox } from '../../../shared/components/Combobox.js';
+import { FilterChips } from '../../../shared/components/FilterChips.js';
 import { useCatalogOptions } from '../model/catalog.js';
 import '../records.css';
 
@@ -302,7 +302,7 @@ export function Purchases() {
       </div>
       {filtersMounted && <div id="purchase-more-filters" className={`purchase-filter-extra${filtersClosing ? ' purchase-filter-extra--closing' : ''}`} aria-hidden={filtersClosing || undefined} inert={filtersClosing || undefined}><div className="purchase-filter-extra__clip"><div className="purchase-filter-extra__content"><div className="purchase-filter-grid">{dateRangeField()}{code('unitCode')}{code('accountingCode')}</div></div></div></div>}
       {expanded && !availableYears?.length && <p className="purchase-filter-feedback">{yearsUnavailable ? 'No se pudieron cargar los años del historial.' : availableYears ? 'Las fechas estarán disponibles cuando haya compras registradas.' : 'Cargando años del historial…'}{yearsUnavailable && <button className="cenit-button" type="button" onClick={() => { void queryClient.invalidateQueries({ queryKey: ['purchases', 'list'] }); }}>Reintentar</button>}</p>}
-      {!expanded && extraFilters.length > 0 && <div className="purchase-filter-chips" aria-label="Filtros activos">{extraFilters.map(filter => <button className="cenit-button" type="button" key={filter.key} aria-label={`Quitar filtro: ${filter.label}`} onClick={() => remove(filter.key)}>{filter.label}<XIcon size={14} aria-hidden="true" /></button>)}</div>}
+      {!expanded && extraFilters.length > 0 && <FilterChips className="purchase-filter-chips" filters={extraFilters} onRemove={key => remove(key as FilterChip['key'])} />}
     </form>
     <PurchaseCapabilitiesProvider fallback={<div className="purchase-list">
       <LoadingLabel>Preparando el registro de compras…</LoadingLabel><div className="purchase-list-heading"><Skeleton width="10rem" /></div>

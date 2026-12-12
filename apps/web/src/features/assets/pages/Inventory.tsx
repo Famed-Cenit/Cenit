@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
-import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package';
 import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
@@ -16,6 +14,8 @@ import { listAssets, listPeople } from '../api/assets.js';
 import { brandLine, kinds, relativeDue } from '../model/labels.js';
 import { AssetTile, LoadState, StatusChip, useAssetSummary } from '../components/AssetsUi.js';
 import { Select } from '../../../shared/components/Select.js';
+import { FilterChips } from '../../../shared/components/FilterChips.js';
+import { Combobox, plain, type ComboOption } from '../../../shared/components/Combobox.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { PurchasePagination } from '../../purchases/components/PurchasePagination.js';
 import '../assets.css';
@@ -35,20 +35,39 @@ function useInventoryParams() {
   return { params, update, clear };
 }
 
-/** Búsqueda del inventario; vive en la fila de pestañas y escribe `q` en la URL 250 ms después de la última tecla. */
+// Lo escrito también sugiere filtros: al elegir uno se aplica y la búsqueda de texto se vacía.
+const suggestionParams = { 'Tipo de bien': 'tipo', Estado: 'estado', Ubicación: 'ubicacion', Responsable: 'responsable' } as const;
+
+/** Búsqueda del inventario; vive en la fila de pestañas y escribe `q` en la URL 250 ms después de la última tecla. Sugiere tipos, estados, ubicaciones y responsables. */
 export function InventorySearch() {
   const { params, update } = useInventoryParams(), q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
+  const [text, setText] = useState(q), needle = plain(text.trim());
+  const summary = useAssetSummary().data;
+  const people = useQuery({ queryKey: ['assets', 'people', 'all'], queryFn: ({ signal }) => listPeople({}, signal), enabled: !!needle });
   useEffect(() => { setText(current => current.trim() === q ? current : q); }, [q]);
+  // El temporizador lee la URL más reciente: si no, pisaría con la anterior el filtro que se acaba de elegir de las sugerencias.
+  const latest = useRef({ q, update });
+  latest.current = { q, update };
   useEffect(() => {
     const value = text.trim();
     if (value === q) return;
-    const timer = window.setTimeout(() => update({ q: value || undefined }), 250);
+    const timer = window.setTimeout(() => { if (value !== latest.current.q) latest.current.update({ q: value || undefined }); }, 250);
     return () => window.clearTimeout(timer);
   }, [text]);
+  const options = useMemo<ComboOption[]>(() => {
+    if (!needle) return [];
+    const pick = (group: keyof typeof suggestionParams, items: ComboOption[]) => items.filter(item => plain(`${item.value} ${item.label ?? ''}`).includes(needle)).slice(0, 4).map(item => ({ ...item, group }));
+    return [
+      ...pick('Tipo de bien', assetKinds.map(value => ({ id: value, value: kinds[value].label }))),
+      ...pick('Estado', statusPills.flatMap(pill => pill.value ? [{ id: pill.value, value: pill.label }] : [])),
+      ...pick('Ubicación', (summary?.locations ?? []).map(value => ({ id: value, value }))),
+      ...pick('Responsable', (people.data ?? []).map(person => ({ id: person.id, value: person.name, label: person.unit ?? undefined }))),
+    ];
+  }, [needle, summary, people.data]);
   return <label className="assets-search" role="search"><span className="assets-sr">Buscar bienes</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
-    <input className="cenit-input" type="search" value={text} onChange={event => setText(event.target.value)} placeholder="Buscar por código, serie, persona o lugar"
-      title="Código, N° de inventario, serie, descripción, marca, responsable o ubicación" autoComplete="off" /></label>;
+    <Combobox className="cenit-input" type="search" value={text} onValueChange={setText} options={options} filter={false} limit={12} menuClassName="assets-suggest"
+      placeholder="Buscar por código, serie, persona o lugar" title="Código, N° de inventario, serie, descripción, marca, responsable o ubicación"
+      onPick={option => { const param = suggestionParams[option.group as keyof typeof suggestionParams]; if (param && option.id) { update({ [param]: option.id, q: undefined }); setText(''); } }} /></label>;
 }
 
 // Niveles de «Por página» guardados en la URL; en cuadrícula se redondean a filas completas sin pasar el máximo del API (100).
@@ -82,7 +101,7 @@ const statusPills: { value?: AssetStatus; label: string; count: (summary: AssetS
   { value: 'sin_responsable', label: 'Sin responsable', count: summary => summary.unassigned },
 ];
 
-// Inventario: estados arriba, panel lateral con los préstamos vencidos y los tipos, y cuadrícula (o lista) que se desplaza sola.
+// Inventario: estados arriba, panel lateral con los tipos de bien, y cuadrícula (o lista) que se desplaza sola.
 export function Inventory() {
   const { params, update, clear } = useInventoryParams(), navigate = useNavigate();
   const summary = useAssetSummary().data;
@@ -114,7 +133,7 @@ export function Inventory() {
       </div>
       <div className="assets-filters__end">
         <div className="assets-place"><MapPinIcon size={16} aria-hidden="true" />
-          <Select className="cenit-button assets-place__trigger" label="Ubicación" placeholder="Ubicación" value={location ?? ''} onValueChange={value => update({ ubicacion: value || undefined })}
+          <Select className="cenit-button assets-place__trigger" menuClassName="assets-place__menu" label="Ubicación" placeholder="Ubicación" value={location ?? ''} onValueChange={value => update({ ubicacion: value || undefined })}
             options={[{ value: '', label: 'Todas las ubicaciones' }, ...(location && !summary?.locations.includes(location) ? [location] : []).concat(summary?.locations ?? []).map(value => ({ value, label: value }))]} /></div>
         <div className="assets-view" role="group" aria-label="Vista">
           <button type="button" aria-label="Lista" title="Lista" aria-pressed={view === 'lista'} onClick={() => update({ vista: 'lista', pagina: params.get('pagina') ?? undefined })}><RowsIcon size={16} aria-hidden="true" /></button>
@@ -123,8 +142,7 @@ export function Inventory() {
       </div>
     </div>
     <div className="assets-body">
-      <aside className="assets-rail" aria-label="Préstamos vencidos y tipos de bien">
-        <OverdueCard count={summary?.overdue} />
+      <aside className="assets-rail" aria-label="Tipos de bien">
         <nav className="assets-kindlist" aria-labelledby="assets-kinds-title">
           <h2 id="assets-kinds-title">Tipo de bien</h2>
           <button type="button" aria-pressed={!kind} onClick={() => update({ tipo: undefined })}><span><SquaresFourIcon size={16} aria-hidden="true" />Todos los tipos</span><b className="assets-num">{summary?.total}</b></button>
@@ -133,11 +151,9 @@ export function Inventory() {
         </nav>
       </aside>
       <section className="assets-results" aria-label="Bienes">
-        {(custodianId || filtered) && <div className="assets-chips">
-          {custodianId && <button type="button" onClick={() => update({ responsable: undefined })} aria-label="Quitar filtro de responsable">Responsable: {custodianName ?? '…'}<XIcon size={12} aria-hidden="true" /></button>}
-          {location && <button type="button" onClick={() => update({ ubicacion: undefined })} aria-label="Quitar filtro de ubicación">{location}<XIcon size={12} aria-hidden="true" /></button>}
-          {filtered && <button type="button" onClick={clear}>Limpiar filtros<XIcon size={12} aria-hidden="true" /></button>}
-        </div>}
+        {filtered && <FilterChips className="assets-chips" onClear={clear} onRemove={key => update({ [key]: undefined })}
+          filters={[...(custodianId ? [{ key: 'responsable', label: `Responsable: ${custodianName ?? '…'}`, removeLabel: 'Quitar filtro de responsable' }] : []),
+            ...(location ? [{ key: 'ubicacion', label: location, removeLabel: 'Quitar filtro de ubicación' }] : [])]} />}
         {query.isFetching && !query.isPending && <LoadingLabel>Actualizando resultados…</LoadingLabel>}
         <div className="assets-scroll" ref={scroll} aria-busy={query.isFetching}>
           <LoadState query={query} label="el inventario" columns={[2, 1.5, 1.5, 1, .15]} />
@@ -190,16 +206,4 @@ function AssetCard({ asset }: { asset: AssetListItem }) {
       <span title={asset.location}><MapPinIcon size={14} aria-hidden="true" /><span className="assets-clip">{asset.location}</span></span>
     </span>
   </Link>;
-}
-
-/** Préstamos vencidos: el número grande, los tres más atrasados y el acceso a registrar sus devoluciones. Sin vencidos, no aparece. */
-// Sólo la alerta: los préstamos vencidos ya aparecen primero en el inventario, marcados en rojo.
-function OverdueCard({ count }: { count?: number }) {
-  if (!count) return null;
-  return <section className="assets-overdue" aria-labelledby="assets-overdue-title">
-    <div className="assets-overdue__head"><WarningCircleIcon size={22} weight="fill" aria-hidden="true" /><b className="assets-num">{count}</b>
-      <h2 id="assets-overdue-title">{count === 1 ? 'préstamo vencido' : 'préstamos vencidos'}</h2></div>
-    <p>{count === 1 ? 'Aparece primero en el inventario, marcado en rojo.' : 'Aparecen primero en el inventario, marcados en rojo.'}</p>
-    <Link className="cenit-button assets-overdue__all" to="/administracion/bienes/prestamos?estado=vencido">Ver y registrar devoluciones</Link>
-  </section>;
 }

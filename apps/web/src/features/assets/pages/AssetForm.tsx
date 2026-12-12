@@ -7,7 +7,7 @@ import { assetAltaEntries, assetAltaForm, type AssetData, type AssetDetail, type
 import { createAsset, getAsset, updateAsset } from '../api/assets.js';
 import { kindOrder, kinds, today, usesSerial } from '../model/labels.js';
 import { assetCatalog, predictCatalog, suggestAssets } from '../model/icons.js';
-import { Combobox } from '../../purchases/components/Combobox.js';
+import { Combobox } from '../../../shared/components/Combobox.js';
 import { AssetTile, BackLink, DateBlock, LoadState, TextField, focusFirstError, missingMessage, nullable, useAssetSummary } from '../components/AssetsUi.js';
 import { PersonPicker, PurchasePicker, type LinkedPurchase } from '../components/Pickers.js';
 import { FormPreview } from '../components/Documents.js';

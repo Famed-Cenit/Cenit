@@ -24,13 +24,15 @@
 .assets-search { position: relative; flex: 1 1 320px; min-width: 0; }
 .assets-search > svg { position: absolute; top: 50%; left: 12px; margin-top: -8px; color: var(--color-ink-placeholder); pointer-events: none; }
 .assets-search > .cenit-input { padding-left: 36px; }
+.cenit-combobox.assets-suggest { width: max(380px, var(--radix-popover-trigger-width)); }
+.assets-suggest .cenit-combobox__value { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assets-suggest .cenit-combobox__label { flex: 0 3 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-subtle); white-space: nowrap; }
 .assets-search .cenit-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .assets-toolbar .cenit-select-trigger { min-height: 42px; padding: 10px 12px 10px 14px; border-radius: var(--radius-md); font-size: 14px; font-weight: 400; }
 .assets-segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--color-surface-muted); }
 .assets-segmented button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 14px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-ink-secondary); font: inherit; font-size: 14px; cursor: pointer; transition: background-color 150ms ease-out; }
 .assets-segmented button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-control); }
-.assets-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
-.assets-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 5px; background: var(--color-surface-chip); color: var(--color-ink-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.assets-chips { margin: -4px 0 12px; }
 
 .assets-table-wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); }
 .assets-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -183,7 +185,6 @@
   .assets-table tbody tr[data-href]:hover { background: var(--color-surface-subtle); }
   .assets-table tbody tr[data-href]:hover th a { text-decoration: underline; }
   .assets-segmented button:hover:not([aria-pressed="true"]) { background: #ffffff8c; }
-  .assets-chips button:hover { background: var(--color-surface-muted); }
   .assets-options li:hover:not([aria-disabled="true"]):not(.assets-options__note) { background: var(--color-surface-hover); }
   .assets-back:hover { text-decoration: underline; }
 }
@@ -318,8 +319,10 @@
 .assets-pills button[aria-pressed="true"] b { color: #fff; }
 .assets-pills__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger-icon); }
 .assets-place { position: relative; display: flex; }
-.assets-place > svg { position: absolute; top: 50%; left: 14px; margin-top: -8px; color: var(--color-icon); pointer-events: none; }
+.assets-place > svg { position: absolute; z-index: 1; top: 50%; left: 14px; margin-top: -8px; color: var(--color-icon); pointer-events: none; }
 .assets-page .assets-place__trigger { gap: 8px; max-width: 260px; min-height: 40px; padding: 0 12px 0 38px; font-size: 14px; font-weight: 400; }
+.cenit-popover.cenit-select-menu.assets-place__menu { max-width: 320px; }
+.assets-place__menu [role="option"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assets-place__trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assets-view { display: flex; padding: 3px; border-radius: 10px; background: var(--color-surface-chip); }
 .assets-view button { display: grid; place-items: center; width: 36px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--color-icon); cursor: pointer; }
@@ -338,15 +341,6 @@
 .assets-icon--lg { width: 52px; height: 52px; border-radius: 12px; }
 .assets-icon--late { background: var(--color-danger-soft); color: var(--color-danger-icon); }
 .assets-icon--sm.assets-icon--late { background: var(--color-surface); }
-
-/* Préstamos vencidos en el panel lateral. */
-.assets-overdue { padding: 16px; border: 1px solid var(--color-danger-line); border-radius: var(--radius-lg); background: var(--color-danger-soft); }
-.assets-overdue__head { display: flex; align-items: center; gap: 8px; }
-.assets-overdue__head > svg { flex: none; color: var(--color-danger); }
-.assets-overdue__head b { color: var(--color-danger); font-size: 28px; font-weight: 600; letter-spacing: -.6px; line-height: 1; }
-.assets-overdue__head h2 { margin: 0; color: #7d2b28; font-size: 15px; font-weight: 600; }
-.assets-overdue > p { margin: 8px 0 14px; color: #7d2b28; font-size: 13px; line-height: 1.45; opacity: .85; }
-.assets-page .assets-overdue__all { width: 100%; min-height: 40px; color: var(--color-danger); }
 
 /* Tipos de bien en el panel lateral. */
 .assets-kindlist h2 { margin: 0 0 6px 10px; color: var(--color-ink-subtle); font-size: 12px; font-weight: 500; }
@@ -409,16 +403,14 @@
 .assets-page--fill .assets-heading > div:first-child { min-width: 0; }
 .assets-page--fill .assets-actions { flex: none; flex-wrap: nowrap; }
 .assets-count { white-space: nowrap; }
-.assets-page .assets-overdue__all { padding-inline: 10px; white-space: nowrap; }
-@media (max-width: 1360px) { .assets-page .assets-overdue__all { font-size: 13px; } }
 
 /* Descripción con sugerencias: el ícono a la izquierda cambia mientras se escribe. */
 .assets-describe { display: flex; align-items: center; gap: 10px; }
 .assets-describe > .assets-icon { width: 42px; height: 42px; border-radius: 10px; }
 .assets-describe > .cenit-input { flex: 1; min-width: 0; }
-.purchase-combobox [role="option"]:has(> .assets-icon) { align-items: center; }
-.purchase-combobox [role="option"] > .assets-icon { background: var(--color-surface-chip); }
-.purchase-combobox [role="option"] > .assets-icon + .purchase-combobox__value { flex: 1; min-width: 0; font-weight: 500; }
+.cenit-combobox [role="option"]:has(> .assets-icon) { align-items: center; }
+.cenit-combobox [role="option"] > .assets-icon { background: var(--color-surface-chip); }
+.cenit-combobox [role="option"] > .assets-icon + .cenit-combobox__value { flex: 1; min-width: 0; font-weight: 500; }
 
 /* Paso 1 del alta: la descripción con sugerencias y, debajo, los siete tipos en tarjetas iguales (ícono arriba, nombre corto abajo). */
 .assets-kindpick { margin-top: 18px; }

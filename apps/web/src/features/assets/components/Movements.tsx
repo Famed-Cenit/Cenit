@@ -9,7 +9,7 @@ import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.
 import { DateField } from '../../../shared/components/DateField.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { nullable } from './AssetsUi.js';
-import { Combobox } from '../../purchases/components/Combobox.js';
+import { Combobox } from '../../../shared/components/Combobox.js';
 
 const message = (cause: unknown) => cause instanceof HttpError ? cause.message : 'No pudimos registrar el movimiento.';
 
