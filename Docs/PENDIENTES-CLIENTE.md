@@ -12,7 +12,7 @@ Funcionamiento vigente en [Arquitectura › Compras](ARQUITECTURA.md#compras) y 
 | RUT | Es el del proveedor y viene al final de DETALLE como `_NNNNNNNN` | ¿Ese sufijo es el RUT? ¿Lleva dígito verificador? ¿Hay otra pantalla de Oracle (p. ej. «Visualizar Detalles de Solicitud Interna») que muestre el RUT y se pueda capturar? |
 | ITEM | Categoría del gasto según la cuenta (HONORARIOS, ALIMENTACIÓN, PASAJES, ARRIENDOS…) | ¿Qué anota en ITEM y con qué valores? |
 | Situación de pago | PENDIENTE al registrar, PAGADO después | ¿Qué valores usa (p. ej. rendido, anulado)? ¿Cómo se entera de que se pagó? |
-| UNIDAD | FAMED, CLINICA, CIENCIAS BIOMEDICAS, SALUD PUBLICA; las carreras quedan en FAMED | ¿Cuál es la lista completa? ¿Cómo decide cuál poner? |
+| UNIDAD | FAMED, CLINICA, CIENCIAS BIOMEDICAS, SALUD PUBLICA; las carreras quedan en FAMED; en pantalla es el nombre de la «Unidad» | ¿Cuál es la lista completa? ¿Cómo decide cuál poner? |
 | Cuentas FAMED | 24 cuentas de la tabla de la definición; vistas en muestras: 410102, 410103, 420401, 420405 y 420632 | ¿Qué cuentas usa realmente la Facultad? |
 | Tipo documento | COTIZACIÓN y HONORARIOS | ¿Hay otros tipos (factura, boleta, rendición)? |
 | Documento | Siempre «SISTEMA DE COMPRAS» | ¿Registra en el Excel gastos que no pasen por el sistema de compras? |

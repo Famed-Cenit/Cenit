@@ -1,12 +1,12 @@
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { documentPath, getLoan } from '../api/assets.js';
-import { relativeDue } from '../model/labels.js';
+import { loanStatuses, relativeDue, sheetTones } from '../model/labels.js';
 import { LoanChip, PdfButton } from './AssetsUi.js';
 import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
 import { ReturnLoanButton } from './Movements.js';
-import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
+import { LoanTerm, SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 
@@ -19,15 +19,15 @@ export function LoanSheet({ id, neighbours, onNavigate, onClose }: { id: string;
   return <SideSheet id={id} state={state} titleId="loan-sheet-title" loadingLabel="Cargando el préstamo…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose}
     navigationLabels={{ group: 'Recorrer los préstamos de esta página', previous: 'Préstamo anterior', next: 'Préstamo siguiente' }}
     eyebrow={loan && <>Préstamo N° {loan.number} · Fecha {displayDate(loan.loanedOn)}</>}
-    header={<>
-      <SheetIdentity state={state} titleId="loan-sheet-title" headingRef={heading} loadingTitle="Ficha de préstamo" label="Prestado a"
-        title={loan?.borrower.name} subtitle={[loan?.borrower.position, loan?.borrower.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'}
-        aside={loan && <SheetHighlight label="Devolución esperada" value={loan.dueOn ? displayDate(loan.dueOn) : 'Sin fecha'} />} />
-      <SheetStatusRow state={state}>{loan && <>
+    tone={loan && sheetTones[loanStatuses[loan.status].tone]}
+    header={<SheetIdentity state={state} titleId="loan-sheet-title" headingRef={heading} loadingTitle="Ficha de préstamo" label="Prestado a"
+        title={loan?.borrower.name} subtitle={[loan?.borrower.position, loan?.borrower.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'} />}
+    summary={<SheetStatusRow state={state}>{loan && <>
         <LoanChip status={loan.status} />
+        <SheetHighlight label="Devolución esperada" value={loan.dueOn ? displayDate(loan.dueOn) : 'Sin fecha'} />
+        {loan.status !== 'devuelto' && loan.dueOn && <LoanTerm loanedOn={loan.loanedOn} dueOn={loan.dueOn} />}
         {loan.status !== 'devuelto' && <ReturnLoanButton primary loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} />}
-      </>}</SheetStatusRow>
-    </>}
+      </>}</SheetStatusRow>}
     footer={loan ? <>
       <span />
       <PdfButton path={documentPath.loan(loan.id)} fileName={`prestamo-${loan.number.replace('/', '-')}`}>Descargar documento para firmar</PdfButton>

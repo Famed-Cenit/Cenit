@@ -6,12 +6,14 @@ import { useSheetDialog } from '../lib/use-sheet-dialog.js';
 import { useArrival } from '../lib/use-enter-on-change.js';
 import { Skeleton } from './Skeleton.js';
 
+export type SheetTone = 'neutral' | 'ok' | 'warn' | 'info' | 'danger';
+
 /**
  * Ficha lateral: un <dialog> modal que se abre sobre el listado, desde un borde y con el fondo oscurecido.
  * Pone el marco (barra con «anterior / siguiente» y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
  * Los estilos son los `purchase-sheet*` de `features/purchases/records.css`, el mismo diseño que la ficha de una compra.
  */
-export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, header, footer, arrival = false, children }: {
+export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, tone = 'neutral', header, summary, footer, arrival = false, children }: {
   /** Registro abierto; al cambiarlo el contenido hace la transición entre fichas. */
   id: string;
   side?: 'left' | 'right';
@@ -26,30 +28,35 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
   navigationLabels: { group: string; previous: string; next: string };
   onNavigate: (id: string) => void;
   onClose: () => void;
+  /** Color de la franja superior según el estado del registro. */
+  tone?: SheetTone;
   header: ReactNode;
+  /** Tarjeta que cruza la franja: el dato clave, el estado y su acción. */
+  summary?: ReactNode;
   footer?: ReactNode;
   /** El cuerpo entra con un fundido propio cuando llegan los datos. Apagado, el panel ya se anuncia con su propia entrada y no se suma otro fundido. */
   arrival?: boolean;
   children: ReactNode;
 }) {
   const { dialog, closing, close } = useSheetDialog();
-  const header$ = useRef<HTMLElement>(null);
-  const [previousHeaderHeight, setPreviousHeaderHeight] = useState<number>();
+  const top$ = useRef<HTMLDivElement>(null);
+  const [previousTopHeight, setPreviousTopHeight] = useState<number>();
   const loading = state === 'loading', ready = state === 'ready';
   const contentKey = ready ? id : `loading-${id}`;
   const arrived = useArrival(loading);
-  const transition = previousHeaderHeight !== undefined && ready ? 'purchase-sheet__change' : undefined;
+  const transition = previousTopHeight !== undefined && ready ? 'purchase-sheet__change' : undefined;
   const index = neighbours.indexOf(id);
   const go = (step: number) => {
     const next = neighbours[index + step];
     if (!next) return;
-    setPreviousHeaderHeight(header$.current?.getBoundingClientRect().height);
+    setPreviousTopHeight(top$.current?.getBoundingClientRect().height);
     onNavigate(next);
   };
-  return <dialog ref={dialog} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby={titleId} onClose={onClose}
+  return <dialog ref={dialog} data-sheet-tone={ready ? tone : 'neutral'} className={`purchase-sheet${side === 'left' ? ' purchase-sheet--left' : ''}${closing ? ' purchase-sheet--closing' : ''}`} aria-labelledby={titleId} onClose={onClose}
     onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="purchase-sheet__surface" inert={closing}>
-      <header className="purchase-sheet__header" ref={header$} style={loading ? { minHeight: previousHeaderHeight } : undefined}>
+      <div className="purchase-sheet__top" ref={top$} style={loading ? { minHeight: previousTopHeight } : undefined}>
+      <header className={`purchase-sheet__header${summary && state !== 'error' ? ' purchase-sheet__header--summary' : ''}`}>
         <div className="purchase-sheet__bar">
           <p className="purchase-sheet__eyebrow" role="status">{ready ? eyebrow : loading && <><span className="purchase-sr-only">{loadingLabel}</span><Skeleton className="purchase-sheet__placeholder" width="16rem" height="18px" /></>}</p>
           {neighbours.length > 1 && index >= 0 && <div className="purchase-sheet__nav" role="group" aria-label={navigationLabels.group}>
@@ -61,6 +68,8 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
         </div>
         <div key={contentKey} className={loading ? 'purchase-sheet__placeholder' : transition}>{header}</div>
       </header>
+      {state !== 'error' && summary && <div key={contentKey} className={`purchase-sheet__summary${loading ? ' purchase-sheet__placeholder' : transition ? ` ${transition}` : ''}`}>{summary}</div>}
+      </div>
       <div key={contentKey} aria-busy={loading} className={`purchase-sheet__body${transition ? ` ${transition}` : ready && arrival ? arrived : ''}`}>{children}</div>
       {state !== 'error' && footer && <footer className="purchase-sheet__footer">{footer}</footer>}
     </div>

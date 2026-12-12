@@ -58,6 +58,6 @@ export function PurchaseCreate() {
     {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus datos siguen aquí.</p>}
     <RecordForm heading="La fila que se guardará" draft={draft} sources={sources} problems={problems} disabled={mutation.isPending}
       onChange={(next, nextSources) => { setDraft(next); setSources(nextSources); setProblems([]); mutation.reset(); }}
-      note="Completa Fecha, Nº Documento, DETALLE, Monto y Documento. Los códigos se pueden completar después." />
+      note="Completa Fecha, Nº Documento, Detalle, Monto y Documento. Los códigos se pueden completar después." />
   </form>;
 }

@@ -232,3 +232,11 @@ textarea.cenit-input { resize: vertical; }
 .cenit-filter-chips > .cenit-button { min-height: 32px; padding: 6px 10px; border-color: var(--color-shell-line); background: var(--color-surface-muted); color: var(--color-ink-secondary); box-shadow: none; font-size: 12px; overflow-wrap: anywhere; }
 .cenit-filter-chips > .cenit-filter-chips__clear { border-color: transparent; background: transparent; color: var(--color-ink-muted); }
 @media (hover: hover) { .cenit-filter-chips > .cenit-button:hover { background: var(--color-surface-hover); color: var(--color-ink); } }
+
+/* Tono de una ficha lateral según su estado, con los mismos colores suaves que usa el resto de la app. */
+[data-sheet-tone] { --tone-bg: var(--color-surface-chip); --tone-ink: var(--color-ink-secondary); --tone-line: var(--color-line-strong); }
+[data-sheet-tone="ok"] { --tone-bg: var(--color-success-soft); --tone-ink: var(--color-success); --tone-line: var(--color-success-line); }
+[data-sheet-tone="warn"] { --tone-bg: var(--color-warning-soft); --tone-ink: var(--color-warning); --tone-line: var(--color-warning-line); }
+[data-sheet-tone="info"] { --tone-bg: var(--color-info-soft); --tone-ink: var(--color-info-icon); --tone-line: var(--color-info-line); }
+[data-sheet-tone="danger"] { --tone-bg: var(--color-danger-soft); --tone-ink: var(--color-danger); --tone-line: var(--color-danger-line); }
+.cenit-button.cenit-button--copy { min-height: 34px; padding: 6px 12px; font-size: 13px; }

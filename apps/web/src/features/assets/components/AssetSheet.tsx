@@ -10,10 +10,10 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import type { AssetDetail as Detail, AssetEvent } from '@cenit/contracts/assets';
 import { documentPath, getAsset } from '../api/assets.js';
-import { kinds, relativeDue, daysFromToday } from '../model/labels.js';
+import { kinds, relativeDue, daysFromToday, sheetTones, statuses } from '../model/labels.js';
 import { Avatar, PdfButton, StatusChip, useAssetSummary } from './AssetsUi.js';
 import { RelocateButton, ReturnLoanButton } from './Movements.js';
-import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
+import { LoanTerm, SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 
@@ -50,17 +50,17 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
   return <SideSheet id={id} state={state} titleId="asset-sheet-title" loadingLabel="Cargando la ficha del bien…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose}
     navigationLabels={{ group: 'Recorrer los bienes de esta página', previous: 'Bien anterior', next: 'Bien siguiente' }}
     eyebrow={asset && <>{asset.code}{asset.inventoryNumber ? ` · N° inventario ${asset.inventoryNumber}` : ''} · {kinds[asset.kind].label}</>}
-    header={<>
-      <SheetIdentity state={state} titleId="asset-sheet-title" headingRef={heading} loadingTitle="Ficha del bien" label="Bien" title={asset?.description}
-        subtitle={asset && [asset.kind === 'mueble' || asset.kind === 'construccion' ? null : [asset.brand, asset.model].filter(Boolean).join(' '), asset.quantity > 1 ? `× ${asset.quantity}` : null].filter(Boolean).join(' · ')} />
-      <SheetStatusRow state={state}>{asset && <>
+    tone={asset && sheetTones[statuses[asset.status].tone]}
+    header={<SheetIdentity state={state} titleId="asset-sheet-title" headingRef={heading} loadingTitle="Ficha del bien" title={asset?.description}
+        subtitle={asset && [asset.kind === 'mueble' || asset.kind === 'construccion' ? null : [asset.brand, asset.model].filter(Boolean).join(' '), asset.quantity > 1 ? `× ${asset.quantity}` : null].filter(Boolean).join(' · ')} />}
+    summary={<SheetStatusRow state={state}>{asset && <>
         <StatusChip status={asset.status} />
+        {loan?.dueOn && <><SheetHighlight label="Vuelve el" value={displayDate(loan.dueOn)} /><LoanTerm loanedOn={loan.loanedOn} dueOn={loan.dueOn} /></>}
         <div className="purchase-sheet__actions">{loan ? <ReturnLoanButton loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} primary /> : <>
           <Link className="cenit-button" to={`/administracion/bienes/prestamos/nuevo?bien=${asset.id}`}>Prestar</Link>
           <Link className="cenit-button cenit-button--primary" to={`/administracion/bienes/entregas/nueva?bien=${asset.id}`}><HandArrowDownIcon size={16} aria-hidden="true" />Entregar a una persona</Link>
         </>}</div>
-      </>}</SheetStatusRow>
-    </>}
+      </>}</SheetStatusRow>}
     footer={asset ? <>
       <PdfButton path={documentPath.alta(asset.id)} fileName={`alta-${asset.code}`}>Descargar formulario de alta</PdfButton>
       <Link className="cenit-button" to={`/administracion/bienes/${asset.id}/editar`}><PencilSimpleIcon size={16} aria-hidden="true" />Editar datos</Link>

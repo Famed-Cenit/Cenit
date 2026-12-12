@@ -5,7 +5,7 @@ import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import type { PurchaseProjectOption, PurchaseProjectSummary } from '@cenit/contracts/purchases';
 import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
-import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
+import { catalogName, companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
@@ -75,7 +75,7 @@ function Figure({ label, value, detail, children }: { label: string; value: stri
 /** Todas las cuentas del proyecto, de mayor a menor; si no caben, la lista desplaza dentro de su tarjeta. */
 function Accounts({ data }: { data: PurchaseProjectSummary }) {
   const largest = largestOf(data.accounts);
-  const named = data.accounts.map(account => ({ ...account, label: account.name ?? (account.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable') }));
+  const named = data.accounts.map(account => ({ ...account, label: account.name ? catalogName(account.name) : (account.code ? 'Sin nombre en el catálogo' : 'Sin cuenta contable') }));
   return <section className="home-card" aria-labelledby="accounts-title">
     <div className="home-heading"><h2 id="accounts-title">Por cuenta contable</h2><span>{data.accounts.length}</span></div>
     {named.length && BigInt(data.amount) > 0n ? <BarList label="Gasto del proyecto por cuenta contable" items={named.map(row => ({ key: row.code ?? row.label,
@@ -111,7 +111,7 @@ function OtherProjects({ year, projects, projectHref }: { year: string; projects
     </div>
     <div ref={ref} id="other-projects" className={`home-project-scroll${scrollable ? ' is-scrollable' : ''}${dragging ? ' is-dragging' : ''}`} {...handlers}>
       <ul className="cenit-panel__cards">{projects.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
-        <span title={project.name ?? undefined}>{project.name ?? `Proyecto ${project.code}`}</span>
+        <span title={project.name ? catalogName(project.name) : undefined}>{project.name ? catalogName(project.name) : `Proyecto ${project.code}`}</span>
         <b>{amountLabel(project.amount)}</b>
         <small>{purchasesLabel(project.count)}</small>
       </Link></li>)}</ul>
@@ -148,12 +148,12 @@ function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
     <thead><tr><th scope="col">Documento</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col" className="home-table__detail">Detalle</th><th scope="col" className="home-table__account">Cuenta</th><th scope="col" className="home-table__num">Monto</th></tr></thead>
     <tbody>{data.purchases.map(purchase => {
       const provider = purchase.provider && companyName(purchase.provider);
-      const detail = `${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${purchase.description}`;
+      const detail = `${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${sentenceCase(purchase.description)}`;
       return <tr key={purchase.id} data-row className={`is-link${purchase.id === selected ? ' is-open' : ''}`} onClick={event => openRow(event, purchase.id)}>
         <th scope="row" className="home-num" title={purchase.requestNumber}><Link id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${provider ? ` de ${provider}` : ''}`}>{purchase.requestNumber}</Link></th>
         <td className="home-num home-table__muted">{dateLabel(purchase.sentDate)}</td>
         <td title={provider ?? undefined}>{provider ?? 'Sin proveedor'}</td>
-        <td className="home-table__muted home-table__detail" title={detail}>{purchase.description}</td>
+        <td className="home-table__muted home-table__detail" title={detail}>{sentenceCase(purchase.description)}</td>
         <td className="home-num home-table__account" title={purchase.accountName ?? undefined}>{purchase.accountingCode ?? '—'}</td>
         <td className="home-table__num"><b>{amountLabel(purchase.amount)}</b></td>
       </tr>; })}</tbody>

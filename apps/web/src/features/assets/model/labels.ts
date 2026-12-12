@@ -28,6 +28,8 @@ export const statuses: Record<AssetStatus, { label: string; tone: string; help: 
   revisar: { label: 'Por revisar', tone: 'review', help: 'Su responsable ya no pertenece a la institución.' },
   sin_responsable: { label: 'Sin responsable', tone: 'none', help: 'Registrado, aún sin entregar.' },
 };
+/** Color de la ficha lateral según el tono del estado. */
+export const sheetTones: Record<string, 'neutral' | 'ok' | 'warn' | 'info' | 'danger'> = { ok: 'ok', loan: 'warn', late: 'danger', review: 'warn', none: 'neutral' };
 export const loanStatuses: Record<LoanStatus, { label: string; tone: string }> = {
   activo: { label: 'Activo', tone: 'loan' }, vencido: { label: 'Vencido', tone: 'late' }, devuelto: { label: 'Devuelto', tone: 'none' },
 };
@@ -47,6 +49,6 @@ export function relativeDue(value: string | null, returned = false) {
 }
 export const brandLine = (item: { kind: AssetKind; brand: string | null; model: string | null; material?: string | null; dimensions?: string | null }) =>
   [kinds[item.kind].label, ...(item.kind === 'mueble' ? [item.material, item.dimensions] : [item.brand, item.model])].filter(Boolean).join(' · ');
-export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('es');
+export { initials } from '../../../shared/lib/initials.js';
 // Nombre corto de un préstamo: su primer bien y cuántos más lleva.
 export const loanName = (loan: Pick<LoanListItem, 'items' | 'number'>) => `${loan.items[0]?.description ?? `Préstamo ${loan.number}`}${loan.items.length > 1 ? ` y ${loan.items.length - 1} más` : ''}`;

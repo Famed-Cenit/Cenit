@@ -10,7 +10,7 @@ import {
 import { DateField } from '../../../shared/components/DateField.js';
 import { findProviders, listPurchases } from '../api/purchases.js';
 import { useCatalogOptions } from '../model/catalog.js';
-import { amountLabel, captureSourcePath, dateLabel, groupThousands, hasRegion, normalizeAmountInput, oracleLabels, purchaseProblemLabel, recordLabels } from '../model/fields.js';
+import { amountLabel, captureSourcePath, dateLabel, groupThousands, hasRegion, normalizeAmountInput, oracleLabels, purchaseProblemLabel, recordLabels, shownValue } from '../model/fields.js';
 import { Combobox, type ComboOption } from '../../../shared/components/Combobox.js';
 import { DescriptionFormatSuggestion } from './DescriptionFormatSuggestion.js';
 
@@ -31,6 +31,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
   /** Al editar, la compra misma no cuenta como repetida. */
   purchaseId?: string;
 }) {
+  const [writingDocument, setWritingDocument] = useState(false);
   const form = useRef<HTMLDivElement>(null), errorSummary = useRef<HTMLHeadingElement>(null);
   const record = draft.record;
   const errors = [...new Map(problems.map(problem => [problem.path, problem])).values()].map(problem => {
@@ -90,8 +91,8 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     if (sources[key] === 'suggested') {
       if (key === 'recordDate' && dateSource) return suggested(dateHints[dateSource]);
       if (key === 'rut') return suggested(sources.rutFromPurchase ? `De la compra ${sources.rutFromPurchase}` : 'Del texto de la solicitud');
-      if (key === 'bi') return suggested(record.bi === 'S/N' ? 'Sin boleta detectada' : 'Del DETALLE o el anexo');
-      if (key === 'documentType') return suggested('Del DETALLE o el anexo');
+      if (key === 'bi') return suggested(record.bi === 'S/N' ? 'Sin boleta detectada' : 'Del detalle o el anexo');
+      if (key === 'documentType') return suggested('Del detalle o el anexo');
       if (key === 'area') return suggested('Sugerido por Cenit');
       if (key === 'item') return suggested('Del Código Contable');
     }
@@ -100,7 +101,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     if (sources[key] === 'read') return { text: name ? `De la captura · ${name}` : 'De la captura' };
     return name ? { text: name } : null;
   };
-  // `span` en sextos del ancho (la grilla tiene doce columnas): 1.5 deja lugar al segmentado y a «SISTEMA DE COMPRAS».
+  // `span` en sextos del ancho (la grilla tiene doce columnas): 1.5 deja lugar al segmentado y a «Sistema de compras».
   function cell(key: Key, control: (props: Record<string, unknown>) => ReactNode, span: Span = 1, extra?: ReactNode) {
     const id = `purchase-record-${key}`, error = problem(key), text = hint(key);
     const missing = !record[key] && required.has(key);
@@ -118,8 +119,11 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     </div>;
   }
   const text = (key: Key, span: Span = 1) => cell(key, props => <input {...props} type="text" maxLength={255} value={record[key] ?? ''} onChange={event => update({ [key]: event.target.value || null })} />, span);
+  const documentCell = cell('document', props => <input {...props} type="text" maxLength={255} value={writingDocument ? record.document ?? '' : shownValue.document!(record.document ?? '')}
+    onFocus={() => { setWritingDocument(true); (props.onFocus as () => void)(); }} onBlur={() => setWritingDocument(false)}
+    onChange={event => update({ document: event.target.value || null })} />, 1.5);
   const combo = (key: Key, options: ComboOption[], span: Span = 1, after?: (value: string | null) => Partial<PurchaseDraft['record']>) => cell(key, props =>
-    <Combobox {...props} aria-label={recordLabels[key]} value={record[key] ?? ''} options={options} maxLength={255}
+    <Combobox {...props} aria-label={recordLabels[key]} value={record[key] ?? ''} options={options} maxLength={255} format={shownValue[key]}
       onValueChange={value => update({ [key]: value || null }, after?.(value || null))} />, span);
   // Pegar (o escribir) la cuenta completa «01.02.270101.00000000.410103» en cualquiera de los tres códigos la separa.
   const code = (key: 'unitCode' | 'projectCode' | 'accountingCode', options: ComboOption[], span: Span) => cell(key, props =>
@@ -188,27 +192,27 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
           </div>}
         <fieldset className="purchase-account">
           <legend>Cuenta de cargo{readAccount ? <span className="purchase-account__read" title="Leída de la captura">{readAccount}</span>
-            : <span className="purchase-account__tip">Puedes pegar la cuenta completa en cualquiera de los tres</span>}</legend>
+            : <span className="purchase-account__tip">Puedes pegar la cuenta completa en cualquiera de los códigos</span>}</legend>
           <div className="purchase-row-grid">
-            {code('unitCode', unitOptions, 1.5)}
-            {code('projectCode', projectOptions, 3)}
+            {code('unitCode', unitOptions, 1)}
+            {combo('area', AREAS.map(value => ({ value })), 1.5)}
+            {code('projectCode', projectOptions, 2)}
             {code('accountingCode', accountOptions, 1.5)}
           </div>
         </fieldset>
 
-        {combo('area', AREAS.map(value => ({ value })), 2)}
         {combo('item', items)}
         {cell('paymentSituation', () => <div className="purchase-segmented" role="group" aria-label={recordLabels.paymentSituation}>
           {PAYMENT_SITUATIONS.map(value => <button key={value} type="button" disabled={disabled} aria-pressed={record.paymentSituation === value} data-tone={value === 'PAGADO' ? 'paid' : 'pending'}
             onClick={() => update({ paymentSituation: value })}>{value === 'PAGADO' ? 'Pagado' : 'Pendiente'}</button>)}
         </div>, 1.5)}
-        {text('document', 1.5)}
+        {documentCell}
       </div>
       {note && <p className="purchase-row-card__note">{note}</p>}
     </section>
 
     <details className="purchase-oracle">
-      <summary><CaretRightIcon className="purchase-chevron" size={14} aria-hidden="true" />Datos de Oracle<span>Fecha de envío, ID, Desde, A, impuesto, anexos{draft.lines.length ? ` y ${draft.lines.length} ${draft.lines.length === 1 ? 'línea' : 'líneas'}` : ''}</span></summary>
+      <summary><CaretRightIcon className="purchase-chevron" size={14} aria-hidden="true" />Datos de Oracle<span>Fecha de envío, ID, responsable, aprobador, impuesto, anexos{draft.lines.length ? ` y ${draft.lines.length} ${draft.lines.length === 1 ? 'línea' : 'líneas'}` : ''}</span></summary>
       <div className="purchase-oracle__body">
         <div className="purchase-row-grid">
           {(Object.keys(draft.oracle) as (keyof PurchaseDraft['oracle'])[]).map(key => {

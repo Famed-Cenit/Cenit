@@ -125,7 +125,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
           <td className="purchase-sent-date">{dateLabel(record.recordDate)}</td>
           <th scope="row" className="purchase-request-number"><Link id={`purchase-row-${record.id}`} to={detail(record.id)} aria-disabled={updating} onClick={event => { if (updating) event.preventDefault(); }} state={{ purchasesReturnTo: returnTo }} aria-label={`Abrir la ficha de la compra ${record.requestNumber}`}>{record.requestNumber}</Link></th>
           <td className="purchase-provider"><span>{record.provider ? companyName(record.provider) : 'Sin dato'}</span></td>
-          <td className="purchase-description"><span>{record.description}</span></td>
+          <td className="purchase-description"><span>{sentenceCase(record.description)}</span></td>
           <td className="purchase-document-type">{record.documentType ? sentenceCase(record.documentType) : 'Sin dato'}</td>
           <td className="purchase-unit">{record.unitCode ?? '—'}</td>
           <td className="purchase-money">{amountLabel(record.totalAmount)}</td>
@@ -250,7 +250,7 @@ export function Purchases() {
     const id = 'purchase-filter-q', error = touched.includes('q') ? errors.find(problem => problem.path === '/q') : undefined;
     return <div className="purchase-input" key="q"><label htmlFor={id} className="purchase-sr-only">{labels.q}</label><div className="purchase-search-input"><MagnifyingGlassIcon size={18} aria-hidden="true" />
       <input id={id} value={inputs.q} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} onBlur={() => touch('q')} className="cenit-input" type="text"
-        placeholder="Nº, DETALLE, proveedor o RUT" maxLength={100} onChange={event => setInputs(previous => ({ ...previous, q: event.target.value }))} />
+        placeholder="Nº, detalle, proveedor o RUT" maxLength={100} onChange={event => setInputs(previous => ({ ...previous, q: event.target.value }))} />
     </div>{error && <p role="alert" className="purchase-field-error" id={`${id}-error`}>{error.message}</p>}</div>;
   }
   // Proyecto va en la barra (es el filtro más usado); unidad y cuenta, en «Más filtros». Se puede elegir del catálogo o escribir un código.

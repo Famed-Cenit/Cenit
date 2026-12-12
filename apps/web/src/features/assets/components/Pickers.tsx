@@ -9,7 +9,7 @@ import { brandLine, statuses } from '../model/labels.js';
 import { Avatar, TextField, nullable } from './AssetsUi.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { displayDate } from '../../../shared/lib/dates.js';
-import { companyName } from '../../../shared/lib/text-case.js';
+import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { listPurchases } from '../../purchases/api/purchases.js';
 import { amountLabel } from '../../purchases/model/fields.js';
 
@@ -152,12 +152,12 @@ export function PurchasePicker({ id, label, value, onChange, text, setText, erro
   if (value) return <div className="assets-field"><span style={{ color: 'var(--color-ink-label)', fontSize: 13, fontWeight: 500 }}>{label}</span>
     <div className="assets-picked">
       <span className="assets-icon assets-icon--sm" aria-hidden="true"><ReceiptIcon size={18} weight="duotone" /></span>
-      <div><strong>N° {value.requestNumber}</strong><span className="assets-sub">{value.description}</span>{purchaseLine(value) && <span className="assets-sub">{purchaseLine(value)}</span>}</div>
+      <div><strong>N° {value.requestNumber}</strong><span className="assets-sub">{sentenceCase(value.description)}</span>{purchaseLine(value) && <span className="assets-sub">{purchaseLine(value)}</span>}</div>
       <button type="button" className="cenit-button cenit-button--quiet" onClick={() => onChange(null)}>Cambiar</button>
     </div></div>;
   return <Combo id={id} label={label} placeholder="Busca por N° de solicitud, proveedor, detalle o RUT" text={text} setText={setText} error={error}
     results={matches} loading={results.isFetching || serverWord(text.trim()) !== server}
     render={record => ({ key: record.id, content: <><span className="assets-icon assets-icon--sm" aria-hidden="true"><ReceiptIcon size={18} weight="duotone" /></span>
-      <div><span>N° {record.requestNumber} · {record.description}</span><small>{purchaseLine(record)}</small></div></> })}
+      <div><span>N° {record.requestNumber} · {sentenceCase(record.description)}</span><small>{purchaseLine(record)}</small></div></> })}
     onPick={record => { setText(''); onChange(record); }} />;
 }

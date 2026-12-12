@@ -10,9 +10,12 @@ export const plain = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/
  * o elegir uno de la lista con el teclado. El foco se queda en el campo, como pide el patrón combobox.
  */
 // `filter={false}`: las opciones ya vienen filtradas (por sinónimos, por ejemplo) y la lista sólo se abre cuando hay algo que sugerir.
-export function Combobox({ value, onValueChange, options, emptyText = 'Sin coincidencias. Puedes dejar lo escrito.', limit = 60, filter = true, onPick, menuClassName, ...input }:
+export function Combobox({ value, onValueChange, options, emptyText = 'Sin coincidencias. Puedes dejar lo escrito.', limit = 60, filter = true, onPick, menuClassName, format, ...input }:
   Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'role'> & { value: string; onValueChange: (value: string) => void; options: ComboOption[]; emptyText?: string; limit?: number;
-    filter?: boolean; onPick?: (option: ComboOption) => void; menuClassName?: string }) {
+    filter?: boolean; onPick?: (option: ComboOption) => void; menuClassName?: string;
+    /** Cómo se lee un valor guardado mientras no se está escribiendo en el campo. */
+    format?: (value: string) => string }) {
+  const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false), [active, setActive] = useState(-1), [typed, setTyped] = useState(false);
   const list = useId(), field = useRef<HTMLInputElement>(null);
   // Al abrir con un valor ya elegido se muestra la lista completa; al escribir, sólo lo que coincide.
@@ -28,12 +31,12 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
   if (visible) host.current = field.current?.closest('dialog') ?? null;
   return <Popover.Root open={visible} onOpenChange={next => { if (!next) setOpen(false); }}>
     <Popover.Anchor asChild>
-      <input {...input} ref={field} value={value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
+      <input {...input} ref={field} value={format && !focused ? format(value) : value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
         aria-activedescendant={visible && active >= 0 ? optionId(active) : undefined} autoComplete="off"
         onChange={event => { onValueChange(event.target.value); setTyped(true); setOpen(true); setActive(-1); }}
-        onFocus={event => { input.onFocus?.(event); }}
+        onFocus={event => { setFocused(true); input.onFocus?.(event); }}
         onClick={() => setOpen(true)}
-        onBlur={event => { input.onBlur?.(event); }}
+        onBlur={event => { setFocused(false); input.onBlur?.(event); }}
         onKeyDown={event => {
           input.onKeyDown?.(event);
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -51,7 +54,7 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
         {option.group && option.group !== shown[index - 1]?.group && <p className="cenit-combobox__group">{option.group}</p>}
         <div id={optionId(index)} role="option" aria-selected={option.value === value} data-active={index === active}
           onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} onMouseMove={() => setActive(index)}>
-          {option.icon}<span className="cenit-combobox__value">{option.value}</span>{option.label && <span className="cenit-combobox__label">{option.label}</span>}
+          {option.icon}<span className="cenit-combobox__value">{format ? format(option.value) : option.value}</span>{option.label && <span className="cenit-combobox__label">{option.label}</span>}
         </div>
       </div>) : <p className="cenit-combobox__empty">{emptyText}</p>}
     </Popover.Content></Popover.Portal>

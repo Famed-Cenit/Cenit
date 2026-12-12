@@ -4,7 +4,7 @@ import { documentPath, getDelivery } from '../api/assets.js';
 import { PdfButton } from './AssetsUi.js';
 import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
-import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity } from './SheetParts.js';
+import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 
@@ -19,8 +19,11 @@ export function DeliverySheet({ id, neighbours, onNavigate, onClose }: { id: str
     navigationLabels={{ group: 'Recorrer las entregas de esta página', previous: 'Entrega anterior', next: 'Entrega siguiente' }}
     eyebrow={delivery && <>Entrega N° {delivery.number} · Fecha {displayDate(delivery.deliveredOn)}</>}
     header={<SheetIdentity state={state} titleId="delivery-sheet-title" headingRef={heading} loadingTitle="Ficha de entrega" label="Recibe"
-      title={delivery?.receiver.name} subtitle={[delivery?.receiver.position, delivery?.receiver.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'}
-      aside={<SheetHighlight label="Entregados" value={`${count} ${count === 1 ? 'bien' : 'bienes'}`} />} />}
+      title={delivery?.receiver.name} subtitle={[delivery?.receiver.position, delivery?.receiver.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'} />}
+    summary={<SheetStatusRow state={state}>{delivery && <>
+      <SheetHighlight label="Entregados" value={`${count} ${count === 1 ? 'bien' : 'bienes'}`} />
+      <SheetHighlight label="Fecha de entrega" value={displayDate(delivery.deliveredOn)} />
+    </>}</SheetStatusRow>}
     footer={delivery ? <>
       <span className="purchase-sheet__hint">Imprime el acta y pide las firmas; Cenit no guarda el papel firmado.</span>
       <PdfButton primary path={documentPath.delivery(delivery.id)} fileName={`entrega-${delivery.number.replace('/', '-')}`}>Descargar acta para firmar</PdfButton>

@@ -143,10 +143,10 @@ test('registrar a mano: guarda la fila con sugerencias, abre su ficha y muestra 
   await field('totalAmount').fill('9007199254740993');
   // DETALLE con boleta y RUT al final: Cenit propone Tipo documento, bi, RUT y UNIDAD sin pisar lo escrito.
   await field('description').fill('HONORARIOS DOCENCIA FICTICIA, BOL/27, DEPTO SALUD PUBLICA_769182403');
-  await expect(field('documentType')).toHaveValue('HONORARIOS');
+  await expect(field('documentType')).toHaveValue('Honorarios');
   await expect(field('bi')).toHaveValue('27');
   await expect(field('rut')).toHaveValue('76.918.240-3');
-  await expect(field('area')).toHaveValue('SALUD PUBLICA');
+  await expect(field('area')).toHaveValue('Salud Pública');
   // Pegar la cuenta completa en un código la separa en Unidad, Proyecto y Código Contable.
   await field('unitCode').fill('01.02.270101.00000000.410103');
   await expect(field('unitCode')).toHaveValue('270101');
