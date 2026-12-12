@@ -1,3 +1,4 @@
+import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -105,21 +106,24 @@ export function AssetPeek({ id, label, backTo, backLabel, closing, onClose, onEx
       <div className="assets-peek__bar"><p>{asset ? `${asset.code} · ${kinds[asset.kind].label}` : <Skeleton width="10rem" />}</p>
         <button ref={dismiss} type="button" className="cenit-button cenit-button--icon cenit-button--quiet" aria-label="Cerrar el bien" onClick={onClose}><XIcon size={20} aria-hidden="true" /></button></div>
       <div key={contentKey} className={`assets-peek__identity ${asset ? fade ?? '' : waiting ?? fade}`}>
-        <p>{label}</p>
-        <h3 id="asset-peek-title">{asset?.description ?? (failed ? 'No pudimos cargar el bien' : <><span className="purchase-sr-only">Cargando el bien…</span><Skeleton width="13rem" height="23px" /></>)}</h3>
-        {asset ? model && <span>{model}</span> : !failed && <Skeleton width="8rem" />}
+        {asset ? <AssetTile description={asset.description} kind={asset.kind} size="lg" late={asset.status === 'vencido'} /> : !failed && <Skeleton width="52px" height="52px" />}
+        <div>
+          <p>{label}</p>
+          <h3 id="asset-peek-title">{asset?.description ?? (failed ? 'No pudimos cargar el bien' : <><span className="purchase-sr-only">Cargando el bien…</span><Skeleton width="11rem" height="23px" /></>)}</h3>
+          {asset ? model && <span>{model}</span> : !failed && <Skeleton width="8rem" />}
+        </div>
       </div>
     </header>
     <div className="assets-peek__summary">
       <div key={contentKey} className={asset ? fade : waiting ?? fade}>{asset ? <>
-        <AssetTile description={asset.description} kind={asset.kind} size="lg" late={asset.status === 'vencido'} />
+        <span className="assets-situation__icon" aria-hidden="true"><MapPinIcon size={20} weight="duotone" /></span>
         <div><p>Ubicación</p><strong>{asset.location ?? 'Sin información'}</strong><StatusChip status={asset.status} /></div>
-      </> : !failed && <><Skeleton width="52px" height="52px" /><div><Skeleton width="4rem" /><Skeleton width="8rem" height="18px" /></div></>}</div>
+      </> : !failed && <><Skeleton width="40px" height="40px" /><div><Skeleton width="4rem" /><Skeleton width="8rem" height="18px" /></div></>}</div>
     </div>
     <div className="assets-peek__body">
       <div key={contentKey} className={asset ? fade : waiting ?? fade}>
         {failed ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !asset ? <>
-          <div className="assets-peek__person"><Skeleton width="34px" height="34px" /><div><Skeleton width="5rem" /><Skeleton width="10rem" height="18px" /></div></div>
+          <div className="assets-peek__person"><Skeleton width="40px" height="40px" /><div><Skeleton width="5rem" /><Skeleton width="10rem" height="18px" /></div></div>
           <div className="assets-peek__rows">{[0, 1, 2, 3, 4].map(row => <div key={row}><Skeleton width="6rem" /><Skeleton width="8rem" /></div>)}</div>
         </> : <>
           <div className="assets-peek__person">
