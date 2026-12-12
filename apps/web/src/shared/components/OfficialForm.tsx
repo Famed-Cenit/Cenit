@@ -82,6 +82,5 @@ export function OfficialForm<Cell extends string>({ label, template, alt, layout
           } as CSSProperties}><span>{value}</span></div>;
       })}
     </div>
-    <small className="cenit-form__draft" style={{ bottom: percent(frame.mark, letterPage.height) }}>BORRADOR</small>
   </article>;
 }

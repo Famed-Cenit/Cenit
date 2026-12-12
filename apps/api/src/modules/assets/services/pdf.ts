@@ -7,7 +7,7 @@ import { ApiError } from '../../../infrastructure/errors.js';
 import { fillForm } from '../../../infrastructure/forms.js';
 
 // Documentos de Bienes sobre la copia exacta de los formularios recibidos (alta de la Sección Registro, entrega y
-// préstamo), sin los datos del ejemplo. Firmas vacías y marca «BORRADOR».
+// préstamo), sin los datos del ejemplo. Firmas vacías.
 const template = (name: string) => new URL(`../../../../assets/${name}`, import.meta.url);
 const templates = { alta: template('asset-alta-template.pdf'), delivery: template('asset-delivery-template.pdf'), loan: template('asset-loan-template.pdf') };
 

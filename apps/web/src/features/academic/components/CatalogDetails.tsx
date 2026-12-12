@@ -11,8 +11,8 @@ import { courseRelations } from '../model/course-relations.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 
 const sourceStatusLabels = {
-  example: 'Fuente de demostración.',
-  teamReviewed: 'Revisada por el equipo. Validación institucional pendiente.',
+  example: 'Fuente del catálogo.',
+  teamReviewed: 'Revisada por el equipo.',
   clientValidated: 'Validada institucionalmente.',
 };
 const sct = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });

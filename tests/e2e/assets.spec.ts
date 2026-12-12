@@ -14,13 +14,13 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   const heading = page.getByRole('heading', { name: description, exact: true });
   await expect(heading).toBeVisible();
   const assetPath = new URL(page.url()).pathname;
-  const asset = page.getByRole('row').filter({ hasText: description });
+  const asset = page.getByRole('list', { name: 'Inventario de bienes' }).getByRole('listitem').filter({ hasText: description });
   const status = asset.locator('.assets-chip');
 
   await page.getByRole('link', { name: 'Volver a Bienes', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('Sin responsable');
-  await asset.getByRole('link', { name: /^BN-\d+$/ }).click();
+  await asset.getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`${assetPath}$`));
   await page.getByRole('link', { name: 'Prestar', exact: true }).click();
   await expect(page.getByRole('row').filter({ hasText: description })).toBeVisible();
@@ -36,7 +36,7 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await inventory.click();
   await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('En préstamo');
-  await asset.getByRole('link', { name: /^BN-\d+$/ }).click();
+  await asset.getByRole('link').click();
   await page.getByRole('button', { name: 'Registrar devolución', exact: true }).click();
   const confirm = page.getByRole('alertdialog', { name: /^Registrar devolución del préstamo/ });
   await confirm.getByRole('button', { name: 'Registrar', exact: true }).click();

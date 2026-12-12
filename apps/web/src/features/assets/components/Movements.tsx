@@ -9,6 +9,7 @@ import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.
 import { DateField } from '../../../shared/components/DateField.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { nullable } from './AssetsUi.js';
+import { Combobox } from '../../purchases/components/Combobox.js';
 
 const message = (cause: unknown) => cause instanceof HttpError ? cause.message : 'No pudimos registrar el movimiento.';
 
@@ -63,8 +64,8 @@ export function RelocateButton({ asset, locations }: { asset: AssetDetail; locat
     <ContextualConfirm open={open} origin={button.current} wide title="Cambiar ubicación" description={`Hoy está en ${asset.location}. El cambio queda anotado en el historial del bien.`}
       confirmLabel="Guardar ubicación" cancelLabel="Cancelar" busy={busy} busyLabel="Guardando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
       <div className="assets-field" style={{ marginTop: 14 }}><label htmlFor="relocate-place">Nueva ubicación</label>
-        <input id="relocate-place" className="cenit-input" list="relocate-places" value={location} maxLength={255} autoComplete="off" placeholder="Recinto, pabellón o unidad" onChange={event => setLocation(event.target.value)} />
-        <datalist id="relocate-places">{locations.filter(place => place !== asset.location).map(place => <option key={place} value={place} />)}</datalist></div>
+        <Combobox id="relocate-place" className="cenit-input" value={location} maxLength={255} placeholder="Recinto, pabellón o unidad" onValueChange={setLocation}
+          options={locations.filter(place => place !== asset.location).map(place => ({ value: place }))} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor="relocate-date">Fecha del cambio</label><DateField id="relocate-date" label="Fecha del cambio" value={date} onValueChange={setDate} onValidationError={setError} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor="relocate-note">Motivo <small>(opcional)</small></label>
         <input id="relocate-note" className="cenit-input" value={note} maxLength={500} onChange={event => setNote(event.target.value)} /></div>

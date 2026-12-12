@@ -205,7 +205,7 @@ test('comisión: financiamiento muestra todos los campos en cada ancho', async (
 test('comisión: cancelar una respuesta tardía y revisar la vista previa', async ({ page }) => {
   await fillCommission(page);
   await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
-  await expect(page.getByText('Vista previa aproximada; el documento final se genera al descargar o imprimir.')).toBeVisible();
+  await expect(page.getByText('Vista previa; el documento se genera al descargar o imprimir.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Volver al formulario' }).click();
   let release!: () => void;

@@ -1,27 +1,22 @@
 /* Bienes: inventario, ficha, entregas, préstamos y responsables. Usa los tokens y primitivas de Cenit. */
 .assets-page { min-width: 0; font-size: 15px; line-height: 1.55; }
-.assets-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; }
+.assets-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; }
 .assets-heading p { margin: 0; max-width: 75ch; color: var(--color-ink-muted); }
 .assets-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* Los botones que van juntos (encabezados, pie de formulario, ficha) comparten el alto del principal; en tablas e íconos se conservan compactos. */
 .assets-page .cenit-button:not(.cenit-button--icon):not(.assets-table *) { min-height: 44px; }
 .assets-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Cifras que filtran: cada una lleva a su vista. */
-.assets-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; padding: 0; list-style: none; }
-.assets-tile { display: block; height: 100%; padding: 13px 16px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--color-surface); color: inherit; text-decoration: none; box-shadow: var(--shadow-control); transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
-.assets-tile[aria-current="true"] { border-color: var(--color-focus); box-shadow: 0 0 0 3px var(--color-focus-glow); }
-.assets-tile > span { display: block; color: var(--color-ink-label); font-size: 14px; }
-.assets-tile > strong { display: block; margin: 4px 0 2px; font-size: clamp(22px, 2vw, 28px); font-weight: 600; letter-spacing: -.9px; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.assets-tile > small { display: block; color: var(--color-ink-muted); font-size: 13px; }
-.assets-tile > small:has(.cenit-skeleton) { display: flex; min-height: 1.55em; align-items: center; }
-.assets-tile > small.assets-warn { color: var(--color-warning); }
-.assets-tile > small.assets-late { color: var(--color-danger); }
 
-.assets-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--color-line); }
-.assets-tabs a { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 10px 12px; border-bottom: 2px solid transparent; color: var(--color-ink-muted); font-size: 15px; text-decoration: none; transition: color 150ms ease-out; }
-.assets-tabs a[aria-current="page"] { border-color: var(--color-primary); color: var(--color-ink); font-weight: 500; }
-.assets-count { display: inline-flex; padding: 0 6px; border-radius: 4px; background: var(--color-surface-chip); color: var(--color-ink-subtle); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* Pestañas y, a su derecha, la herramienta de la vista (la búsqueda del inventario). */
+.assets-tabbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid var(--color-line); }
+.assets-tabbar__tools { display: flex; gap: 8px; width: min(420px, 38%); padding-bottom: 8px; }
+.assets-tabbar__tools .assets-search { flex: 1; }
+.assets-tabbar__tools .cenit-input { min-height: 40px; }
+.assets-tabs { display: flex; gap: 28px; }
+.assets-tabs a { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 11px 2px; border-bottom: 2px solid transparent; color: var(--color-ink-muted); font-size: 15px; text-decoration: none; transition: color 150ms ease-out; }
+.assets-tabs a[aria-current="page"] { border-color: var(--color-ink); color: var(--color-ink); font-weight: 500; }
+.assets-count { display: inline-flex; padding: 1px 7px; border-radius: 5px; background: var(--color-surface-chip); color: var(--color-ink-subtle); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .assets-count--warn { background: var(--color-warning-soft); color: var(--color-warning); }
 .assets-count--late { background: var(--color-danger-soft); color: var(--color-danger); }
 
@@ -142,13 +137,6 @@
 .assets-field > p { margin: 0; color: var(--color-ink-muted); font-size: 14px; }
 .assets-field > p.assets-error { color: var(--color-danger); font-weight: 500; }
 .assets-field textarea.cenit-input { line-height: 1.5; }
-.assets-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
-.assets-kinds label { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-ink-secondary); font-size: 13px; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
-.assets-kinds input { position: absolute; opacity: 0; pointer-events: none; }
-.assets-kinds label:has(:checked) { border-color: var(--color-focus); background: var(--color-info-soft); color: var(--color-ink); }
-.assets-kinds label:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.assets-kinds svg { flex: none; color: var(--color-icon); }
-.assets-kinds label:has(:checked) svg { color: var(--color-focus); }
 .assets-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); font-size: 13px; cursor: pointer; }
 .assets-check input { margin: 3px 0 0; accent-color: var(--color-focus); }
 .assets-check small { display: block; color: var(--color-ink-muted); font-size: 12px; }
@@ -191,7 +179,6 @@
 .assets-doc-meta dd { margin: 2px 0 0; color: var(--color-ink); font-size: 13px; }
 
 @media (hover: hover) {
-  .assets-tile:hover:not([aria-current="true"]) { box-shadow: 0 0 0 1px #0000001a, 0 2px 6px #0000000f; }
   .assets-tabs a:hover { color: var(--color-ink); }
   .assets-table tbody tr[data-href]:hover { background: var(--color-surface-subtle); }
   .assets-table tbody tr[data-href]:hover th a { text-decoration: underline; }
@@ -199,39 +186,16 @@
   .assets-chips button:hover { background: var(--color-surface-muted); }
   .assets-options li:hover:not([aria-disabled="true"]):not(.assets-options__note) { background: var(--color-surface-hover); }
   .assets-back:hover { text-decoration: underline; }
-  .assets-kinds label:hover:not(:has(:checked)) { background: var(--color-surface-hover); }
 }
 @media (max-width: 1180px) {
   .assets-layout, .assets-form-layout { grid-template-columns: minmax(0, 1fr); }
   .assets-aside { position: static; max-width: 560px; }
-  .assets-tiles { gap: 8px; }
-  .assets-tile { padding: 10px 12px; }
-  .assets-tile > small { font-size: 12px; }
 }
 /* El pie fijo llega al borde inferior del panel: sin relleno debajo que deje ver el contenido. */
 .admin-content:has(.assets-footer) { padding-bottom: 0; }
 .assets-items .assets-table td:nth-child(3) { white-space: nowrap; }
-/* Inventario: reparto de columnas que evita nombres y lugares en tres líneas en ventanas de 1000–1300 px. */
-.assets-inventory td:nth-child(2) { min-width: 200px; max-width: 360px; }
-.assets-inventory td:nth-child(4) { min-width: 170px; }
-.assets-inventory td:nth-child(5) { min-width: 140px; max-width: 240px; }
-.assets-inventory td:nth-child(6) { white-space: nowrap; }
 .assets-serial-inline { display: none; }
-/* Ventanas medianas: la serie pasa bajo la descripción y la tabla cabe sin desplazamiento lateral. */
-@media (max-width: 1600px) {
-  .assets-inventory :is(th, td):nth-child(3) { display: none; }
-  .assets-inventory .assets-serial-inline { display: block; }
-}
-@media (max-width: 1440px) {
-  .assets-inventory :is(th, td) { padding-inline: 10px; }
-}
-/* Ventanas de escritorio reducidas (1000–1180 px): columnas sin mínimos y sin la flecha decorativa. */
 @media (max-width: 1180px) {
-  .assets-inventory td:nth-child(n) { min-width: 0; }
-  .assets-inventory td:nth-child(2) { min-width: 160px; max-width: 230px; }
-  .assets-inventory td:nth-child(5) { min-width: 110px; }
-  .assets-inventory td:nth-child(4) { min-width: 124px; }
-  .assets-inventory :is(th, td):last-child { display: none; }
   .assets-table :is(th, td) { padding-inline: 10px; }
 }
 .assets-narrow-only { display: none; }
@@ -267,8 +231,6 @@
   .assets-people .assets-row-actions .cenit-button { padding-inline: 10px; }
 }
 @media (max-width: 1060px) {
-  .assets-inventory td:nth-child(4) { min-width: 110px; }
-  .assets-inventory td:nth-child(5) { min-width: 90px; }
   .assets-loans td:nth-child(2) { max-width: 170px; }
   .assets-loans td:nth-child(3) { min-width: 130px; }
   .assets-table :is(th, td) { padding-inline: 8px; }
@@ -277,7 +239,6 @@
 .assets-table :is(th, td) { overflow-wrap: break-word; }
 .assets-people td:nth-child(2) { min-width: 150px; }
 .assets-people tbody th { white-space: normal; }
-@media (max-width: 1060px) { .assets-inventory td:nth-child(2) { min-width: 150px; } }
 .assets-checks { display: flex; flex-wrap: wrap; gap: 10px; }
 .assets-checks:empty { display: none; }
 .assets-checks .assets-check { flex: 1 1 280px; max-width: 520px; }
@@ -311,13 +272,6 @@
 .assets-uniform .assets-clip { display: block; }
 .assets-uniform .assets-narrow-only { display: none; }
 .assets-uniform .assets-caret { width: 40px; }
-.assets-inventory.assets-uniform :is(th, td) { min-width: 0 !important; max-width: none !important; }
-.assets-inventory thead th:nth-child(1) { width: 120px; }
-.assets-inventory thead th:nth-child(3) { width: 140px; }
-.assets-inventory thead th:nth-child(4) { width: 19%; }
-.assets-inventory thead th:nth-child(5) { width: 16%; }
-.assets-inventory thead th:nth-child(6) { width: 180px; }
-.assets-inventory thead th:nth-child(7) { width: 40px; }
 .assets-deliveries thead th:nth-child(1) { width: 88px; }
 .assets-deliveries thead th:nth-child(2) { width: 120px; }
 .assets-deliveries thead th:nth-child(3) { width: 26%; }
@@ -332,10 +286,8 @@
 @media (max-width: 1360px) {
   .assets-loans .assets-narrow-only { display: inline; }
   .assets-loans .assets-narrow-hide { display: none; }
-  .assets-inventory thead th:nth-child(6) { width: 172px; }
 }
 @media (max-width: 1180px) {
-  .assets-inventory thead th:nth-child(1) { width: 100px; }
   .assets-deliveries thead th:nth-child(1) { width: 84px; }
   .assets-deliveries thead th:nth-child(2) { width: 96px; }
   .assets-deliveries :is(th, td):last-child { display: none; }
@@ -344,20 +296,152 @@
   .assets-loans thead th:nth-child(7) { width: 150px; }
   .assets-uniform tbody :is(th, td) { height: 72px; }
 }
-@media (max-width: 1600px) { .assets-inventory.assets-uniform .assets-serial-inline { display: inline; } }
 .assets-uniform .assets-chip + .assets-sub { margin-top: 2px; line-height: 1.3; }
 .assets-uniform td:has(.assets-chip) .assets-chip { padding-block: 2px; }
 .assets-uniform .assets-holder.assets-clip { display: flex; align-items: center; gap: 6px; }
 .assets-uniform tbody :is(th, td) { height: 68px; }
 @media (max-width: 1180px) { .assets-uniform tbody :is(th, td), .assets-people tbody :is(th, td) { height: 76px; } }
-/* La ubicación usa hasta dos líneas antes de cortarse («Bodeg…»). */
-.assets-inventory.assets-uniform td:nth-child(5) .assets-clip { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-/* «Bien» recibe el resto; Código y Estado miden lo que necesitan su dato y el chip más largo («Préstamo vencido»). */
-@media (max-width: 1440px) { .assets-inventory thead th:nth-child(1) { width: 112px; } }
-@media (max-width: 1180px) {
-  .assets-inventory thead th:nth-child(1) { width: 92px; }
-  .assets-inventory thead th:nth-child(4) { width: 16%; }
-  .assets-inventory thead th:nth-child(5) { width: 19%; }
-  .assets-inventory thead th:nth-child(6) { width: 166px; }
-  .assets-inventory.assets-uniform td:nth-child(4) .assets-muted { white-space: normal; }
+
+/* Inventario (B3): ocupa el alto de la ventana. Estados arriba; debajo, panel lateral (vencidos y tipos) y cuadrícula o lista que se desplaza sola. */
+.assets-page--fill { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.assets-page--fill > .assets-outlet { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.admin-content:has(.assets-page--fill) { padding-bottom: 20px; }
+.assets-page--fill .assets-heading, .assets-page--fill .assets-tabbar { flex: none; }
+.assets-page--fill .assets-tabbar { margin-bottom: 0; }
+
+.assets-filters { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
+.assets-filters__end { display: flex; flex: none; gap: 8px; }
+.assets-pills { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.assets-pills button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 11px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); color: var(--color-ink-secondary); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.assets-pills button b { color: var(--color-ink-muted); font-weight: 500; }
+.assets-pills button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.assets-pills button[aria-pressed="true"] b { color: #fff; }
+.assets-pills__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger-icon); }
+.assets-place { position: relative; display: flex; }
+.assets-place > svg { position: absolute; top: 50%; left: 14px; margin-top: -8px; color: var(--color-icon); pointer-events: none; }
+.assets-page .assets-place__trigger { gap: 8px; max-width: 260px; min-height: 40px; padding: 0 12px 0 38px; font-size: 14px; font-weight: 400; }
+.assets-place__trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assets-view { display: flex; padding: 3px; border-radius: 10px; background: var(--color-surface-chip); }
+.assets-view button { display: grid; place-items: center; width: 36px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--color-icon); cursor: pointer; }
+.assets-view button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-icon-active); box-shadow: 0 1px 2px #0000001a; }
+
+.assets-body { flex: 1; display: flex; gap: 24px; min-height: 0; margin-top: 16px; }
+.assets-rail { flex: 0 0 268px; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.assets-results { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.assets-results > .assets-chips { flex: none; margin: 0 0 10px; }
+.assets-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 2px; scrollbar-gutter: stable; }
+.assets-results .purchase-pagination { flex: none; margin-top: 12px; }
+
+/* Cuadro del ícono del bien. */
+.assets-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--color-surface-chip); color: var(--color-icon-active); }
+.assets-icon--sm { width: 32px; height: 32px; background: var(--color-surface); }
+.assets-icon--lg { width: 52px; height: 52px; border-radius: 12px; }
+.assets-icon--late { background: var(--color-danger-soft); color: var(--color-danger-icon); }
+.assets-icon--sm.assets-icon--late { background: var(--color-surface); }
+
+/* Préstamos vencidos en el panel lateral. */
+.assets-overdue { padding: 16px; border: 1px solid var(--color-danger-line); border-radius: var(--radius-lg); background: var(--color-danger-soft); }
+.assets-overdue__head { display: flex; align-items: center; gap: 8px; }
+.assets-overdue__head > svg { flex: none; color: var(--color-danger); }
+.assets-overdue__head b { color: var(--color-danger); font-size: 28px; font-weight: 600; letter-spacing: -.6px; line-height: 1; }
+.assets-overdue__head h2 { margin: 0; color: #7d2b28; font-size: 15px; font-weight: 600; }
+.assets-overdue > p { margin: 8px 0 14px; color: #7d2b28; font-size: 13px; line-height: 1.45; opacity: .85; }
+.assets-page .assets-overdue__all { width: 100%; min-height: 40px; color: var(--color-danger); }
+
+/* Tipos de bien en el panel lateral. */
+.assets-kindlist h2 { margin: 0 0 6px 10px; color: var(--color-ink-subtle); font-size: 12px; font-weight: 500; }
+.assets-kindlist button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-ink-secondary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.assets-kindlist button > span { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.assets-kindlist button svg { flex: none; color: var(--color-icon); }
+.assets-kindlist button b { color: var(--color-ink-subtle); font-size: 13px; font-weight: 400; }
+.assets-kindlist button[aria-pressed="true"] { background: var(--color-surface-chip); color: var(--color-ink); font-weight: 500; }
+.assets-kindlist button[aria-pressed="true"] svg { color: var(--color-icon-active); }
+
+/* Cuadrícula de bienes. */
+.assets-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.assets-card-item { display: flex; flex-direction: column; height: 100%; min-height: 196px; padding: 14px; border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink); font-size: 14px; text-decoration: none; transition: box-shadow 150ms ease-out; }
+.assets-card-item--late { box-shadow: 0 0 0 1px var(--color-danger-line), 0 2px 4px #0000000a; }
+.assets-card-item__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.assets-card-item__top .assets-chip { font-size: 13px; }
+.assets-card-item__name { display: -webkit-box; margin-top: 12px; overflow: hidden; font-weight: 500; line-height: 1.3; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.assets-card-item .assets-sub { margin-top: 2px; font-size: 13px; }
+.assets-card-item__meta { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--color-line-soft); color: var(--color-ink-secondary); font-size: 13px; }
+.assets-card-item > .assets-sub { margin-bottom: 12px; }
+.assets-card-item__meta > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.assets-card-item__meta > span + span { color: var(--color-ink-muted); }
+.assets-card-item__meta svg { flex: none; color: var(--color-icon); }
+.assets-card-item__gone, .assets-card-item__gone svg { color: var(--color-warning); }
+.assets-chip--overdue { background: var(--color-danger); color: #fff; }
+.assets-chip--overdue::before { display: none; }
+
+/* Lista: la misma información en filas parejas; el encabezado queda fijo al desplazar. */
+.assets-inventory thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface-header); }
+.assets-inventory thead th:nth-child(2) { width: 19%; }
+.assets-inventory thead th:nth-child(3) { width: 18%; }
+.assets-inventory thead th:nth-child(4) { width: 172px; }
+.assets-inventory thead th:nth-child(5) { width: 40px; }
+.assets-inventory tbody th { font-weight: 400; }
+.assets-inventory tr[data-late] > * { background: #fdf8f7; }
+.assets-thing { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.assets-thing > span:last-child { min-width: 0; }
+.assets-thing .assets-sub a { color: var(--color-ink-secondary); }
+.assets-scroll > .assets-table-wrap { overflow: visible; }
+
+@media (hover: hover) {
+  .assets-pills button:hover:not([aria-pressed="true"]) { border-color: var(--color-line-strong); background: var(--color-surface-hover); }
+  .assets-view button:hover:not([aria-pressed="true"]) { color: var(--color-icon-active); }
+  .assets-kindlist button:hover:not([aria-pressed="true"]) { background: var(--color-surface-hover); }
+  .assets-card-item:hover { box-shadow: 0 0 0 1px #0000001a, 0 4px 10px #0000000f; }
+  .assets-card-item--late:hover { box-shadow: 0 0 0 1px var(--color-danger-border), 0 4px 10px #0000000f; }
 }
+/* Ventanas de escritorio reducidas: el panel lateral se angosta y los estados pueden ocupar dos líneas. */
+@media (max-width: 1360px) {
+  .assets-rail { flex-basis: 236px; }
+  .assets-body { gap: 18px; }
+}
+@media (max-width: 1180px) {
+  .assets-rail { flex-basis: 216px; }
+  .assets-tabs { gap: 20px; }
+  .assets-inventory thead th:nth-child(4) { width: 160px; }
+}
+/* En ventanas medianas el título y las acciones siguen en una fila (el texto se reparte en dos líneas) y los rótulos cortos no se parten. */
+.assets-page--fill .assets-heading { flex-wrap: nowrap; }
+.assets-page--fill .assets-heading > div:first-child { min-width: 0; }
+.assets-page--fill .assets-actions { flex: none; flex-wrap: nowrap; }
+.assets-count { white-space: nowrap; }
+.assets-page .assets-overdue__all { padding-inline: 10px; white-space: nowrap; }
+@media (max-width: 1360px) { .assets-page .assets-overdue__all { font-size: 13px; } }
+
+/* Descripción con sugerencias: el ícono a la izquierda cambia mientras se escribe. */
+.assets-describe { display: flex; align-items: center; gap: 10px; }
+.assets-describe > .assets-icon { width: 42px; height: 42px; border-radius: 10px; }
+.assets-describe > .cenit-input { flex: 1; min-width: 0; }
+.purchase-combobox [role="option"]:has(> .assets-icon) { align-items: center; }
+.purchase-combobox [role="option"] > .assets-icon { background: var(--color-surface-chip); }
+.purchase-combobox [role="option"] > .assets-icon + .purchase-combobox__value { flex: 1; min-width: 0; font-weight: 500; }
+
+/* Paso 1 del alta: la descripción con sugerencias y, debajo, los siete tipos en tarjetas iguales (ícono arriba, nombre corto abajo). */
+.assets-kindpick { margin-top: 18px; }
+.assets-kindpick > p { margin: 0 0 8px; color: var(--color-ink-label); font-size: 14px; }
+.assets-kindpick > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.assets-kindpick label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 84px; padding: 12px 6px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink-secondary); font-size: 13px; text-align: center; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out; }
+.assets-kindpick label > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assets-kindpick input { position: absolute; opacity: 0; pointer-events: none; }
+.assets-kindpick svg { flex: none; color: var(--color-icon); }
+.assets-kindpick label:has(:checked) { border-color: var(--color-focus); background: var(--color-info-soft); color: var(--color-ink); font-weight: 500; box-shadow: 0 0 0 1px var(--color-focus); }
+.assets-kindpick label:has(:checked) svg { color: var(--color-focus); }
+.assets-kindpick label:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .assets-kindpick label:hover:not(:has(:checked)) { background: var(--color-surface-hover); } }
+/* Columna angosta (ventanas de 1280 px): cuatro arriba y tres centradas abajo, para que ningún nombre se corte. */
+.assets-kindpick { container-type: inline-size; }
+@container (max-width: 720px) {
+  .assets-kindpick > div { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .assets-kindpick label { grid-column: span 2; }
+  .assets-kindpick label:nth-child(5) { grid-column: 2 / span 2; }
+}
+.assets-form-main { min-width: 0; }
+/* Compra asociada: ícono de la compra en las opciones y en la tarjeta elegida. */
+.assets-options li > .assets-icon { display: grid; background: var(--color-surface-chip); }
+.assets-picked > .assets-icon { background: var(--color-surface-chip); }
+.assets-picked .assets-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assets-options li > .assets-icon + div > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

@@ -4,6 +4,7 @@ import type {
   AssetDetail, AssetEvent, AssetListItem, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan,
   Delivery, DeliveryListResponse, DocumentItem, DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, UpdateAsset,
 } from '@cenit/contracts/assets';
+import { assetKinds } from '@cenit/contracts/assets';
 import { ApiError } from '../../../infrastructure/errors.js';
 
 type Db = Pick<PoolClient, 'query'>;
@@ -70,13 +71,16 @@ export class AssetRepository {
     return this.transaction(async db => {
       const { rows: [counts] } = await db.query(`SELECT count(*)::int AS total, (count(*) FILTER (WHERE status IN ('prestamo','vencido')))::int AS on_loan,
         (count(*) FILTER (WHERE status = 'vencido'))::int AS overdue, (count(*) FILTER (WHERE ${reviewPredicate('s')}))::int AS review,
-        (count(*) FILTER (WHERE status = 'sin_responsable'))::int AS unassigned FROM (${assetRows}) s`);
+        (count(*) FILTER (WHERE status = 'sin_responsable'))::int AS unassigned, (count(*) FILTER (WHERE status = 'asignado'))::int AS assigned FROM (${assetRows}) s`);
+      const { rows: kindRows } = await db.query(`SELECT kind, count(*)::int AS count FROM cenit.assets GROUP BY kind`);
+      const byKind = new Map<string, number>(kindRows.map(row => [row.kind, row.count]));
       const { rows: [other] } = await db.query(`SELECT (SELECT count(*)::int FROM cenit.asset_deliveries) AS deliveries,
         (SELECT count(*)::int FROM cenit.asset_loans WHERE returned_on IS NULL) AS loans,
         (SELECT count(*)::int FROM cenit.asset_loans WHERE returned_on IS NULL AND due_on BETWEEN ${today} AND ${today} + 7) AS due_soon, (SELECT count(*)::int FROM cenit.asset_people) AS people,
         (SELECT count(*)::int FROM cenit.asset_people p WHERE NOT p.active AND EXISTS (SELECT 1 FROM cenit.assets a WHERE a.custodian_id = p.id)) AS people_review`);
       const { rows: locations } = await db.query(`SELECT location FROM cenit.assets GROUP BY location ORDER BY count(*) DESC, location LIMIT 200`);
       return { total: counts.total, onLoan: counts.on_loan, overdue: counts.overdue, dueSoon: other.due_soon, review: counts.review, unassigned: counts.unassigned,
+        assigned: counts.assigned, kinds: assetKinds.map(kind => ({ kind, count: byKind.get(kind) ?? 0 })),
         deliveries: other.deliveries, loans: other.loans, people: other.people, peopleReview: other.people_review, locations: locations.map(row => row.location) };
     }, true);
   }
@@ -90,10 +94,11 @@ export class AssetRepository {
     else if (query.status) predicates.push(`s.status = ${parameter(query.status)}`);
     if (query.custodianId) predicates.push(`s.custodian_id = ${parameter(query.custodianId)}`);
     if (query.available === 'loan') predicates.push(`s.loan_id IS NULL`);
+    if (query.location) predicates.push(`s.location = ${parameter(query.location)}`);
     const where = predicates.length ? `WHERE ${predicates.join(' AND ')}` : '';
     return this.transaction(async db => {
       const { rows: [{ total }] } = await db.query(`SELECT count(*)::int AS total FROM (${assetRows}) s ${where}`, values);
-      const { rows } = await db.query(`SELECT * FROM (${assetRows}) s ${where} ORDER BY s.number DESC
+      const { rows } = await db.query(`SELECT * FROM (${assetRows}) s ${where} ORDER BY (s.status = 'vencido') DESC, s.number DESC
         LIMIT ${parameter(query.pageSize)} OFFSET ${parameter((query.page - 1) * query.pageSize)}`, values);
       return { data: rows.map(listItem), pagination: { page: query.page, pageSize: query.pageSize, total } };
     }, true);

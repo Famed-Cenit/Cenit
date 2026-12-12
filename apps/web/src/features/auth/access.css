@@ -3,7 +3,6 @@
 .cenit-access button { cursor: pointer; }
 .cenit-access button:disabled { cursor: wait; }
 .cenit-access__shell { --access-inset: clamp(64px, 10vw, 240px); position: relative; isolation: isolate; min-height: calc(100svh - 32px); border: 1px solid var(--color-shell-line); border-radius: 18px; background: var(--color-surface); overflow: clip; box-shadow: 0 2px 4px #20212403; }
-.cenit-access__badge { position: absolute; top: 28px; right: 28px; z-index: 2; padding: 4px 8px; border: 1px solid var(--color-line); border-radius: 6px; color: var(--color-ink-subtle); background: #ffffffeb; font-size: 12px; line-height: 1.4; font-weight: 500; letter-spacing: .01em; }
 .cenit-access__landscape { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .cenit-access__topography { position: absolute; height: max(960px, 120%); width: auto; max-width: none; left: max(32%, calc(var(--access-inset) + 236px)); top: clamp(24px, 5vh, 60px); user-select: none; }
 .cenit-access__location { position: absolute; right: 32px; bottom: 28px; z-index: 2; color: var(--color-place); font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: .01em; padding: 7px 11px; border: 1px solid var(--color-place-line); border-radius: 6px; background: var(--color-place-soft); box-shadow: 0 1px 3px #5b3e2410; }

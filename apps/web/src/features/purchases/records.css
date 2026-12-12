@@ -55,7 +55,6 @@
 .purchase-detail-section { margin-top: 28px; }
 .purchase-detail-section > h2 { margin-bottom: 14px; }
 .purchase-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.purchase-origin-tag { display: inline-block; margin-top: 6px; padding: 2px 6px; border-radius: 5px; background: var(--color-surface-chip); color: var(--color-ink-subtle); font-size: 12px; }
 .purchase-origin-badge { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid var(--admin-line); border-radius: 5px; background: var(--color-surface-subtle); color: var(--admin-muted); font-size: 12px; }
 .purchase-filters { margin: 20px 0 24px; }
 .purchase-search-input { position: relative; }
@@ -361,6 +360,8 @@ button.purchase-pill { cursor: pointer; }
 .purchase-sheet .purchase-oracle__lines { margin: 0 0 16px; }
 
 /* Buscador de catálogo: código en negrita y nombre debajo. */
+/* Por encima de las confirmaciones (z 101): un combobox puede abrirse dentro de una, como «Cambiar ubicación». */
+.cenit-popover.purchase-combobox { z-index: 110; }
 .purchase-combobox { width: max(460px, var(--radix-popover-trigger-width)); max-width: min(520px, calc(100vw - 32px)); }
 .purchase-combobox [role="option"] { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--color-ink-secondary); cursor: pointer; }
 .purchase-combobox [role="option"][data-active="true"] { background: var(--color-surface-hover); }

@@ -6,15 +6,17 @@ import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { assetAltaEntries, assetAltaForm, type AssetData, type AssetDetail, type AssetKind, type Person } from '@cenit/contracts/assets';
 import { createAsset, getAsset, updateAsset } from '../api/assets.js';
 import { kindOrder, kinds, today, usesSerial } from '../model/labels.js';
-import { BackLink, DateBlock, LoadState, TextField, focusFirstError, missingMessage, nullable, useAssetSummary } from '../components/AssetsUi.js';
-import { PersonPicker } from '../components/Pickers.js';
+import { assetCatalog, predictCatalog, suggestAssets } from '../model/icons.js';
+import { Combobox } from '../../purchases/components/Combobox.js';
+import { AssetTile, BackLink, DateBlock, LoadState, TextField, focusFirstError, missingMessage, nullable, useAssetSummary } from '../components/AssetsUi.js';
+import { PersonPicker, PurchasePicker, type LinkedPurchase } from '../components/Pickers.js';
 import { FormPreview } from '../components/Documents.js';
 import template from '../components/alta-template.png';
 import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
-import { listPurchases } from '../../purchases/api/purchases.js';
 import '../assets.css';
+import '../../purchases/records.css';
 
 type Draft = Record<'description' | 'quantity' | 'inventoryNumber' | 'brand' | 'model' | 'serialNumber' | 'furnitureType' | 'material' | 'dimensions' | 'area' | 'notes' | 'location' | 'registeredOn' | 'purchase', string>
   & { kind: AssetKind; systemPart: boolean; wallMounted: boolean; assembled: boolean };
@@ -22,7 +24,7 @@ const blank = (): Draft => ({ kind: 'equipo_computacional', description: '', qua
   notes: '', location: '', registeredOn: today(), purchase: '', systemPart: false, wallMounted: false, assembled: false });
 const fromAsset = (asset: AssetDetail): Draft => ({ ...blank(), kind: asset.kind, description: asset.description, quantity: String(asset.quantity), inventoryNumber: asset.inventoryNumber ?? '',
   brand: asset.brand ?? '', model: asset.model ?? '', serialNumber: asset.serialNumber ?? '', furnitureType: asset.furnitureType ?? '', material: asset.material ?? '', dimensions: asset.dimensions ?? '',
-  area: asset.area ?? '', notes: asset.notes ?? '', location: asset.location, registeredOn: asset.registeredOn, purchase: asset.purchase?.requestNumber ?? '',
+  area: asset.area ?? '', notes: asset.notes ?? '', location: asset.location, registeredOn: asset.registeredOn, purchase: asset.purchase?.id ?? '',
   systemPart: asset.systemPart, wallMounted: asset.wallMounted, assembled: asset.assembled });
 
 /** Alta y edición de un bien. Los campos se adaptan al tipo, según lo que pide la Sección Registro. */
@@ -39,14 +41,16 @@ function Form({ asset }: { asset?: AssetDetail }) {
   const [draft, setDraft] = useState(initial), [custodian, setCustodian] = useState<Person | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({}), [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false), operation = useRef(crypto.randomUUID());
+  // El tipo sigue a la descripción mientras no se elija a mano (y nunca al editar un bien ya registrado).
+  const [kindChosen, setKindChosen] = useState(!!asset);
+  const describe = (value: string) => { set('description')(value); const item = kindChosen ? undefined : predictCatalog(value); if (item) set('kind')(item.kind); };
   const locations = useAssetSummary().data?.locations ?? [];
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!custodian;
+  const [purchase, setPurchase] = useState<LinkedPurchase | null>(asset?.purchase ?? null), [purchaseText, setPurchaseText] = useState('');
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!custodian || !!purchaseText.trim();
   const discard = useCallback(() => {}, []);
   useGuardChanges(dirty && !busy, busy, discard);
   const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => { setDraft(current => ({ ...current, [key]: value })); setErrors(current => ({ ...current, [key]: undefined })); };
-  const purchaseText = draft.purchase.trim();
-  const purchases = useQuery({ queryKey: ['assets', 'purchase-lookup', purchaseText], queryFn: ({ signal }) => listPurchases(1, signal, { q: purchaseText }, { sort: 'dateDesc', pageSize: 5 }), enabled: purchaseText.length >= 3 });
-  const purchase = purchases.data?.data.find(record => record.requestNumber.toLocaleLowerCase('es') === purchaseText.toLocaleLowerCase('es'));
+  const linkPurchase = (value: LinkedPurchase | null) => { setPurchase(value); set('purchase')(value?.id ?? ''); };
   const kind = kinds[draft.kind];
   const [overflow, setOverflow] = useState<string[]>([]);
 
@@ -56,7 +60,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
     if (!/^[1-9]\d{0,3}$/.test(draft.quantity.trim())) next.quantity = 'Usa un número entero entre 1 y 9999.';
     if (!editing() && !draft.location.trim()) next.location = 'Indica dónde queda el bien.';
     if (!editing() && !/^\d{4}-\d{2}-\d{2}$/.test(draft.registeredOn)) next.registeredOn = 'Indica la fecha de alta.';
-    if (purchaseText && !purchase && !(asset?.purchase && asset.purchase.requestNumber === purchaseText)) next.purchase = 'No encontramos esa compra en Cenit. Revisa el número o deja el campo vacío.';
+    if (purchaseText.trim() && !purchase) next.purchase = 'Elige la compra de la lista o borra lo que escribiste.';
     setErrors(next);
     return Object.keys(next).length;
   }
@@ -72,7 +76,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
       furnitureType: furniture ? nullable(draft.furnitureType) : null, material: furniture || building ? nullable(draft.material) : null, dimensions: furniture ? nullable(draft.dimensions) : null,
       area: building ? nullable(draft.area) : null, systemPart: ['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && draft.systemPart,
       wallMounted: furniture && draft.wallMounted, assembled: draft.kind === 'equipo_computacional' && draft.assembled, notes: nullable(draft.notes),
-      purchaseId: purchaseText ? purchase?.id ?? asset?.purchase?.id ?? null : null,
+      purchaseId: purchase?.id ?? null,
     };
     setBusy(true);
     try {
@@ -86,69 +90,83 @@ function Form({ asset }: { asset?: AssetDetail }) {
   }
 
   return <section className="assets-page assets-page--doc">
-    <BackLink to={asset ? `/administracion/bienes/${asset.id}` : '/administracion/bienes'}>{asset ? `Volver a la ficha de ${asset.code}` : 'Volver a Bienes'}</BackLink>
-    <header className="assets-heading"><div><h1>{asset ? 'Editar datos del bien' : 'Registrar bien'}</h1>
-      <p>{asset ? 'Corrige los datos del bien. Para cambiar responsable o ubicación usa «Entregar a una persona» o «Cambiar ubicación» en la ficha.' : 'Completa los datos que pide la Sección Registro. Lo que no sepas, déjalo en blanco.'}</p></div></header>
+    {/* El título va en la columna del formulario: así el panel lateral queda arriba desde el inicio y fijo al desplazar. */}
     <div className="assets-form-layout">
-      <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
-        <fieldset>
-          <legend>1. ¿Qué tipo de bien es?</legend>
-          <div className="assets-kinds">{kindOrder.map(value => { const Icon = kinds[value].icon; return <label key={value}>
-            <input type="radio" name="asset-kind" value={value} checked={draft.kind === value} onChange={() => set('kind')(value)} />
-            <Icon size={20} aria-hidden="true" />{kinds[value].label}</label>; })}</div>
-        </fieldset>
-        <fieldset>
-          <legend>2. Datos del bien</legend>
-          <div className="assets-grid">
-            <TextField id="asset-description" label="Descripción" wide value={draft.description} onChange={set('description')} error={errors.description} placeholder="Por ejemplo: Notebook ThinkBook 14" />
-            {usesSerial(draft.kind) && <>
-              <TextField id="asset-brand" label="Marca" optional value={draft.brand} onChange={set('brand')} />
-              <TextField id="asset-model" label="Modelo" optional value={draft.model} onChange={set('model')} />
-              <TextField id="asset-serial" label="Número de serie" optional value={draft.serialNumber} onChange={set('serialNumber')} hint="Aparece en la etiqueta del equipo o en la factura." />
-            </>}
-            {draft.kind === 'mueble' && <>
-              <TextField id="asset-furniture" label="Tipo de mueble" optional value={draft.furnitureType} onChange={set('furnitureType')} placeholder="Escritorio, silla, estante…" />
-              <TextField id="asset-material" label="Material" optional value={draft.material} onChange={set('material')} />
-              <TextField id="asset-dimensions" label="Medidas" optional value={draft.dimensions} onChange={set('dimensions')} placeholder="Ancho × fondo × alto" />
-            </>}
-            {draft.kind === 'construccion' && <>
-              <TextField id="asset-area" label="Superficie" optional value={draft.area} onChange={set('area')} placeholder="Por ejemplo: 12 m²" />
-              <TextField id="asset-material" label="Materiales" optional value={draft.material} onChange={set('material')} />
-            </>}
-            <TextField id="asset-quantity" label="Cantidad" value={draft.quantity} onChange={set('quantity')} error={errors.quantity} inputMode="numeric" />
-            <TextField id="asset-inventory" label="Número de inventario" optional value={draft.inventoryNumber} onChange={set('inventoryNumber')} hint="Lo asigna la Sección Registro. Si aún no lo tienes, déjalo en blanco." />
-            <div className="assets-wide assets-checks">
-            {draft.kind === 'equipo_computacional' && <label className="assets-check"><input type="checkbox" checked={draft.assembled} onChange={event => set('assembled')(event.target.checked)} /><span>Es un equipo armado<small>Computador armado con piezas, no de una marca.</small></span></label>}
-            {['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && <label className="assets-check"><input type="checkbox" checked={draft.systemPart} onChange={event => set('systemPart')(event.target.checked)} /><span>Es parte de un sistema<small>Por ejemplo, un monitor que funciona junto a otro equipo.</small></span></label>}
-            {draft.kind === 'mueble' && <label className="assets-check"><input type="checkbox" checked={draft.wallMounted} onChange={event => set('wallMounted')(event.target.checked)} /><span>Va adosado al piso o a la pared</span></label>}
+      <div className="assets-form-main">
+        <BackLink to={asset ? `/administracion/bienes/${asset.id}` : '/administracion/bienes'}>{asset ? `Volver a la ficha de ${asset.code}` : 'Volver a Bienes'}</BackLink>
+        <header className="assets-heading"><div><h1>{asset ? 'Editar datos del bien' : 'Registrar bien'}</h1>
+          <p>{asset ? 'Corrige los datos del bien. Para cambiar responsable o ubicación usa «Entregar a una persona» o «Cambiar ubicación» en la ficha.' : 'Completa los datos que pide la Sección Registro. Lo que no sepas, déjalo en blanco.'}</p></div></header>
+        <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
+          <fieldset>
+            <legend>1. ¿Qué bien es?</legend>
+            <div className="assets-field">
+              <label htmlFor="asset-description">Descripción</label>
+              <div className="assets-describe"><AssetTile description={draft.description} kind={draft.kind} />
+                <Combobox id="asset-description" className="cenit-input" value={draft.description} onValueChange={describe} filter={false} placeholder="Escribe qué es; por ejemplo: notebook, microscopio, camilla"
+                  options={suggestAssets(draft.description).map(item => { const Icon = item.icon; return { value: item.name, label: kinds[item.kind].short, icon: <span className="assets-icon assets-icon--sm" aria-hidden="true"><Icon size={18} weight="duotone" /></span> }; })}
+                  onPick={option => { const item = assetCatalog.find(candidate => candidate.name === option.value); if (item) set('kind')(item.kind); }}
+                  aria-invalid={!!errors.description || undefined} aria-describedby={errors.description ? 'asset-description-error' : undefined} />
+              </div>
+              {errors.description && <p className="assets-error" id="asset-description-error">{errors.description}</p>}
             </div>
-            <TextField id="asset-notes" label="Más datos" optional textarea wide value={draft.notes} onChange={set('notes')} hint="Accesorios incluidos, características o cualquier dato útil para identificarlo." />
+            <div className="assets-kindpick" role="radiogroup" aria-labelledby="asset-kind-title">
+              <p id="asset-kind-title">Tipo de bien</p>
+              <div>{kindOrder.map(value => { const Icon = kinds[value].icon; return <label key={value} title={kinds[value].label}>
+                <input type="radio" name="asset-kind" value={value} checked={draft.kind === value} onChange={() => { set('kind')(value); setKindChosen(true); }} aria-label={kinds[value].label} />
+                <Icon size={22} weight={draft.kind === value ? 'duotone' : 'regular'} aria-hidden="true" /><span>{kinds[value].short}</span></label>; })}</div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>2. Datos del bien</legend>
+            <div className="assets-grid">
+              {usesSerial(draft.kind) && <>
+                <TextField id="asset-brand" label="Marca" optional value={draft.brand} onChange={set('brand')} />
+                <TextField id="asset-model" label="Modelo" optional value={draft.model} onChange={set('model')} />
+                <TextField id="asset-serial" label="Número de serie" optional value={draft.serialNumber} onChange={set('serialNumber')} hint="Aparece en la etiqueta del equipo o en la factura." />
+              </>}
+              {draft.kind === 'mueble' && <>
+                <TextField id="asset-furniture" label="Tipo de mueble" optional value={draft.furnitureType} onChange={set('furnitureType')} placeholder="Escritorio, silla, estante…" />
+                <TextField id="asset-material" label="Material" optional value={draft.material} onChange={set('material')} />
+                <TextField id="asset-dimensions" label="Medidas" optional value={draft.dimensions} onChange={set('dimensions')} placeholder="Ancho × fondo × alto" />
+              </>}
+              {draft.kind === 'construccion' && <>
+                <TextField id="asset-area" label="Superficie" optional value={draft.area} onChange={set('area')} placeholder="Por ejemplo: 12 m²" />
+                <TextField id="asset-material" label="Materiales" optional value={draft.material} onChange={set('material')} />
+              </>}
+              <TextField id="asset-quantity" label="Cantidad" value={draft.quantity} onChange={set('quantity')} error={errors.quantity} inputMode="numeric" />
+              <TextField id="asset-inventory" label="Número de inventario" optional value={draft.inventoryNumber} onChange={set('inventoryNumber')} hint="Lo asigna la Sección Registro. Si aún no lo tienes, déjalo en blanco." />
+              <div className="assets-wide assets-checks">
+              {draft.kind === 'equipo_computacional' && <label className="assets-check"><input type="checkbox" checked={draft.assembled} onChange={event => set('assembled')(event.target.checked)} /><span>Es un equipo armado<small>Computador armado con piezas, no de una marca.</small></span></label>}
+              {['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && <label className="assets-check"><input type="checkbox" checked={draft.systemPart} onChange={event => set('systemPart')(event.target.checked)} /><span>Es parte de un sistema<small>Por ejemplo, un monitor que funciona junto a otro equipo.</small></span></label>}
+              {draft.kind === 'mueble' && <label className="assets-check"><input type="checkbox" checked={draft.wallMounted} onChange={event => set('wallMounted')(event.target.checked)} /><span>Va adosado al piso o a la pared</span></label>}
+              </div>
+              <TextField id="asset-notes" label="Más datos" optional textarea wide value={draft.notes} onChange={set('notes')} hint="Accesorios incluidos, características o cualquier dato útil para identificarlo." />
+            </div>
+          </fieldset>
+          {!asset && <fieldset>
+            <legend>3. ¿Dónde queda y quién lo tiene?</legend>
+            <div className="assets-grid">
+              <TextField id="asset-location" label="Ubicación" value={draft.location} onChange={set('location')} error={errors.location} suggestions={locations} placeholder="Recinto, pabellón o unidad" />
+              <DateBlock id="asset-date" label="Fecha de alta" value={draft.registeredOn} onChange={set('registeredOn')} error={errors.registeredOn} />
+              <div className="assets-wide"><PersonPicker id="asset-custodian" label="Responsable (opcional)" value={custodian} onChange={setCustodian} />
+                <p className="assets-sub" style={{ marginTop: 6 }}>Si todavía no se entrega a nadie, déjalo en blanco. Después puedes usar «Entregar» y se generará el acta.</p></div>
+            </div>
+          </fieldset>}
+          <fieldset>
+            <legend>{asset ? '3.' : '4.'} Compra asociada <small>(opcional)</small></legend>
+            <div className="assets-grid">
+              <div className="assets-wide"><PurchasePicker id="asset-purchase" label="Compra" value={purchase} onChange={linkPurchase} text={purchaseText}
+                setText={value => { setPurchaseText(value); setErrors(current => ({ ...current, purchase: undefined })); }} error={errors.purchase} /></div>
+            </div>
+          </fieldset>
+          <div className="assets-footer">
+            {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
+            <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : asset ? 'Guardar cambios' : 'Registrar bien'}</button>
+            <Link className="cenit-button cenit-button--quiet" to={asset ? `/administracion/bienes/${asset.id}` : '/administracion/bienes'}>Cancelar</Link>
+            {!asset && <p>Cenit le asigna un código al guardar.</p>}
           </div>
-        </fieldset>
-        {!asset && <fieldset>
-          <legend>3. ¿Dónde queda y quién lo tiene?</legend>
-          <div className="assets-grid">
-            <TextField id="asset-location" label="Ubicación" value={draft.location} onChange={set('location')} error={errors.location} list="asset-locations" placeholder="Recinto, pabellón o unidad" />
-            <datalist id="asset-locations">{locations.map(place => <option key={place} value={place} />)}</datalist>
-            <DateBlock id="asset-date" label="Fecha de alta" value={draft.registeredOn} onChange={set('registeredOn')} error={errors.registeredOn} />
-            <div className="assets-wide"><PersonPicker id="asset-custodian" label="Responsable (opcional)" value={custodian} onChange={setCustodian} />
-              <p className="assets-sub" style={{ marginTop: 6 }}>Si todavía no se entrega a nadie, déjalo en blanco. Después puedes usar «Entregar» y se generará el acta.</p></div>
-          </div>
-        </fieldset>}
-        <fieldset>
-          <legend>{asset ? '3.' : '4.'} Compra asociada <small>(opcional)</small></legend>
-          <div className="assets-grid">
-            <TextField id="asset-purchase" label="Número de solicitud de compra" value={draft.purchase} onChange={set('purchase')} error={errors.purchase} placeholder="Por ejemplo: CENIT-2026-063"
-              hint={purchase ? `Compra encontrada: ${purchase.description}` : 'Si el bien se compró y la compra está en Cenit, escribe su número para vincularla.'} />
-          </div>
-        </fieldset>
-        <div className="assets-footer">
-          {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
-          <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : asset ? 'Guardar cambios' : 'Registrar bien'}</button>
-          <Link className="cenit-button cenit-button--quiet" to={asset ? `/administracion/bienes/${asset.id}` : '/administracion/bienes'}>Cancelar</Link>
-          {!asset && <p>Cenit le asigna un código al guardar.</p>}
-        </div>
-      </form>
+        </form>
+      </div>
       <aside className="assets-aside">
         <div className="assets-requires">
           <h2><InfoIcon size={18} aria-hidden="true" />Qué pide la Sección Registro</h2>

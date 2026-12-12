@@ -66,6 +66,8 @@ export type AssetListItem = Static<typeof AssetListItemSchema>;
 export const AssetListQuerySchema = object({
   q: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })), kind: Type.Optional(AssetKindSchema), status: Type.Optional(AssetStatusSchema),
   custodianId: Type.Optional(uuid), available: Type.Optional(Type.Literal('loan')),
+  // Ubicación exacta, tal como la muestra el resumen (`locations`).
+  location: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
   page: Type.Integer({ minimum: 1, maximum: 100000 }), pageSize: Type.Integer({ minimum: 1, maximum: 100 }),
 });
 export type AssetListQuery = Static<typeof AssetListQuerySchema>;
@@ -96,6 +98,10 @@ export const AssetSummarySchema = object({ data: object({
   // Préstamos abiertos que vencen hoy o en los próximos siete días (Inicio los muestra como aviso).
   dueSoon: Type.Optional(Type.Integer({ minimum: 0 })),
   review: Type.Integer({ minimum: 0 }), unassigned: Type.Integer({ minimum: 0 }),
+  // Con responsable vigente y sin préstamo abierto (estado «Asignado»).
+  assigned: Type.Integer({ minimum: 0 }),
+  // Bienes por tipo, para el filtro lateral del inventario; trae los siete tipos aunque alguno tenga cero.
+  kinds: Type.Array(object({ kind: AssetKindSchema, count: Type.Integer({ minimum: 0 }) }), { maxItems: assetKinds.length }),
   deliveries: Type.Integer({ minimum: 0 }), loans: Type.Integer({ minimum: 0 }), people: Type.Integer({ minimum: 0 }), peopleReview: Type.Integer({ minimum: 0 }),
   locations: Type.Array(Type.String(), { maxItems: 200 }),
 }) });

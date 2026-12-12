@@ -1,12 +1,17 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
+import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
-import type { AssetStatus, LoanStatus } from '@cenit/contracts/assets';
+import type { AssetKind, AssetStatus, LoanStatus } from '@cenit/contracts/assets';
 import { downloadPdf, getAssetSummary } from '../api/assets.js';
 import { initials, loanStatuses, statuses } from '../model/labels.js';
+import { assetIcon } from '../model/icons.js';
+import { Combobox } from '../../purchases/components/Combobox.js';
+import '../../purchases/records.css';
 import { DateField } from '../../../shared/components/DateField.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
@@ -17,46 +22,41 @@ export function useAssetSummary() {
   return useQuery({ queryKey: summaryKey, queryFn: ({ signal }) => getAssetSummary(signal), refetchOnMount: 'always' });
 }
 
-// Encabezado común de las cuatro vistas: acciones, cifras que filtran y pestañas.
-export function AssetsHeader({ actions }: { actions?: ReactNode }) {
-  const summaryQuery = useAssetSummary(), summary = summaryQuery.data, location = useLocation(), [params] = useSearchParams();
-  const path = location.pathname, status = params.get('estado');
-  const tiles = [
-    { to: '/administracion/bienes', label: 'Bienes registrados', value: summary?.total, detail: 'Todos los tipos', current: path === '/administracion/bienes' && !status && !params.get('responsable') },
-    { to: '/administracion/bienes/prestamos', label: 'En préstamo', value: summary?.onLoan, current: path === '/administracion/bienes/prestamos',
-      detail: summary && (summary.overdue ? `${summary.overdue} con devolución vencida` : 'Sin devoluciones vencidas'), tone: summary?.overdue ? 'late' : '' },
-    { to: '/administracion/bienes?estado=revisar', label: 'Por revisar', value: summary?.review, current: status === 'revisar',
-      detail: 'Su responsable ya no pertenece', tone: summary?.review ? 'warn' : '' },
-    { to: '/administracion/bienes?estado=sin_responsable', label: 'Sin responsable', value: summary?.unassigned, detail: 'Registrados, sin entregar', current: status === 'sin_responsable' },
-  ];
+// Encabezado común de las cuatro vistas: título, acciones y pestañas. A la derecha de las pestañas va la herramienta de la vista
+// (la búsqueda del inventario); los préstamos vencidos se anuncian en su pestaña.
+export function AssetsHeader({ actions, tools }: { actions?: ReactNode; tools?: ReactNode }) {
+  const summaryQuery = useAssetSummary(), summary = summaryQuery.data, path = useLocation().pathname;
   const tabs = [
     { to: '/administracion/bienes', label: 'Inventario', count: summary?.total },
     { to: '/administracion/bienes/entregas', label: 'Entregas', count: summary?.deliveries },
-    { to: '/administracion/bienes/prestamos', label: 'Préstamos', count: summary?.loans, tone: summary?.overdue ? 'late' : '' },
+    { to: '/administracion/bienes/prestamos', label: 'Préstamos', count: summary && (summary.overdue ? `${summary.overdue} ${summary.overdue === 1 ? 'vencido' : 'vencidos'}` : summary.loans), tone: summary?.overdue ? 'late' : '' },
     { to: '/administracion/bienes/responsables', label: 'Responsables', count: summary?.people, tone: summary?.peopleReview ? 'warn' : '' },
   ];
   return <>
     <header className="assets-heading">
-      <div><h1>Bienes</h1><p>Inventario, entregas y préstamos. Cada movimiento queda en la ficha del bien; no reemplaza el registro de la Sección Registro.</p></div>
+      <div><h1>Bienes</h1><p>Inventario de la Facultad, de un vistazo.</p></div>
       <div className="assets-actions" key={path}>{actions ?? <>
-        <Link className="cenit-button" to="/administracion/bienes/prestamos/nuevo">Nuevo préstamo</Link>
-        <Link className="cenit-button" to="/administracion/bienes/entregas/nueva">Nueva entrega</Link>
+        <Link className="cenit-button" to="/administracion/bienes/entregas/nueva"><HandArrowDownIcon size={16} aria-hidden="true" />Nueva entrega</Link>
+        <Link className="cenit-button" to="/administracion/bienes/prestamos/nuevo"><ArrowsLeftRightIcon size={16} aria-hidden="true" />Nuevo préstamo</Link>
         <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo"><PlusIcon size={16} aria-hidden="true" />Registrar bien</Link>
       </>}</div>
     </header>
     {summaryQuery.isPending && <LoadingLabel>Cargando el resumen de bienes…</LoadingLabel>}
-    <ul className="assets-tiles" aria-label="Resumen de bienes">
-      {tiles.map(tile => <li key={tile.label}><Link className="assets-tile" to={tile.to} aria-current={tile.current ? 'true' : undefined}>
-        <span>{tile.label}</span><strong>{summaryQuery.isPending ? <Skeleton width="2.5rem" height="1.15em" /> : tile.value ?? '—'}</strong>
-        <small className={tile.tone ? `assets-${tile.tone}` : undefined}>{tile.detail ?? (summaryQuery.isPending ? <Skeleton width="8rem" height="1em" /> : 'Estado sin consultar')}</small>
-      </Link></li>)}
-    </ul>
-    <nav className="assets-tabs" aria-label="Secciones de Bienes">
-      {tabs.map(tab => <Link key={tab.to} to={tab.to} aria-current={path === tab.to ? 'page' : undefined}>
-        {tab.label}{tab.count !== undefined ? <span className={`assets-count${tab.tone ? ` assets-count--${tab.tone}` : ''}`}>{tab.count}</span> : summaryQuery.isPending && <Skeleton className="assets-count" width="1.6rem" height="1.55em" />}
-      </Link>)}
-    </nav>
+    <div className="assets-tabbar">
+      <nav className="assets-tabs" aria-label="Secciones de Bienes">
+        {tabs.map(tab => <Link key={tab.to} to={tab.to} aria-current={path === tab.to ? 'page' : undefined}>
+          {tab.label}{tab.count !== undefined ? <span className={`assets-count${tab.tone ? ` assets-count--${tab.tone}` : ''}`}>{tab.count}</span> : summaryQuery.isPending && <Skeleton className="assets-count" width="1.6rem" height="1.55em" />}
+        </Link>)}
+      </nav>
+      {tools && <div className="assets-tabbar__tools">{tools}</div>}
+    </div>
   </>;
+}
+
+/** Cuadro con el ícono del bien (sugerido por su descripción). En rojo cuando su préstamo está vencido. */
+export function AssetTile({ description, kind, size = 'md', late = false }: { description: string; kind?: AssetKind; size?: 'sm' | 'md' | 'lg'; late?: boolean }) {
+  const Icon = assetIcon(description, kind);
+  return <span className={`assets-icon assets-icon--${size}${late ? ' assets-icon--late' : ''}`} aria-hidden="true"><Icon size={{ sm: 18, md: 20, lg: 30 }[size]} weight="duotone" /></span>;
 }
 
 export function StatusChip({ status }: { status: AssetStatus }) {
@@ -102,16 +102,17 @@ export function PdfButton({ path, fileName, children, primary = false }: { path:
   </span>;
 }
 
-// Campo de texto simple con etiqueta, ayuda y error.
-export function TextField({ id, label, value, onChange, optional, hint, error, textarea, list, placeholder, inputMode, wide }: {
+// Campo de texto simple con etiqueta, ayuda y error; con `suggestions`, sugiere valores con la lista de la app (se puede escribir otro).
+export function TextField({ id, label, value, onChange, optional, hint, error, textarea, suggestions, placeholder, inputMode, wide }: {
   id: string; label: string; value: string; onChange: (value: string) => void; optional?: boolean; hint?: string; error?: string;
-  textarea?: boolean; list?: string; placeholder?: string; inputMode?: 'numeric'; wide?: boolean;
+  textarea?: boolean; suggestions?: string[]; placeholder?: string; inputMode?: 'numeric'; wide?: boolean;
 }) {
   const props = { id, value, className: 'cenit-input', placeholder, 'aria-invalid': !!error || undefined, 'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined };
   return <div className={`assets-field${wide ? ' assets-wide' : ''}`}>
     <label htmlFor={id}>{label}{optional && <small> (opcional)</small>}</label>
     {textarea ? <textarea {...props} rows={3} onChange={event => onChange(event.target.value)} />
-      : <input {...props} list={list} inputMode={inputMode} autoComplete="off" onChange={event => onChange(event.target.value)} />}
+      : suggestions ? <Combobox {...props} onValueChange={onChange} options={suggestions.map(place => ({ value: place }))} emptyText="Sin coincidencias. Puedes dejar lo escrito." />
+      : <input {...props} inputMode={inputMode} autoComplete="off" onChange={event => onChange(event.target.value)} />}
     {error ? <p className="assets-error" id={`${id}-error`}>{error}</p> : hint && <p id={`${id}-hint`}>{hint}</p>}
   </div>;
 }

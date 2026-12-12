@@ -76,7 +76,7 @@ export class PurchaseRepository {
   private async lockEditable(db: Db, id: string) {
     const { rows: [row] } = await db.query<{ version: number; source: string }>('SELECT version,source FROM cenit.purchase_requests WHERE id=$1 FOR UPDATE', [id]);
     if (!row) throw new ApiError(404, 'NOT_FOUND', 'Solicitud inexistente.');
-    if (row.source === 'contract_example') throw new ApiError(409, 'EXAMPLE_READ_ONLY', 'Los ejemplos de demostración no se pueden editar.');
+    if (row.source === 'contract_example') throw new ApiError(409, 'EXAMPLE_READ_ONLY', 'Este registro no se puede editar.');
     return row;
   }
   async get(id: string) { return this.transaction(db => this.detail(db, id), true); }

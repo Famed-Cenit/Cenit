@@ -24,7 +24,7 @@ const chargeAccount = ({ record, lines }: PurchaseRecord) => lines.find(line => 
   const parts = splitChargeAccount(line.chargeAccount);
   return parts?.unitCode === record.unitCode && parts.projectCode === record.projectCode && parts.accountingCode === record.accountingCode;
 })?.chargeAccount ?? null;
-const source = (record: PurchaseRecord) => record.source === 'image_capture' ? 'Desde una captura revisada' : record.source === 'manual' ? 'Registrada a mano' : 'Ejemplo de demostración';
+const source = (record: PurchaseRecord) => record.source === 'image_capture' ? 'Desde una captura revisada' : record.source === 'manual' ? 'Registrada a mano' : 'Registro precargado';
 
 /**
  * Ficha de una compra: se abre sobre el registro, desde la derecha y con el fondo oscurecido, como el detalle de una asignatura.
@@ -145,7 +145,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, s
         {record ? <>
           <DeleteRecord id={record.id} version={record.version} requestNumber={record.record.requestNumber} fallbackFocus={heading} onDeleted={() => onClose(true)}
             summary={<><div><dt>Proveedor</dt><dd>{record.record.provider ? companyName(record.record.provider) : 'Sin dato'}</dd></div><div><dt>Monto</dt><dd>{amountLabel(record.record.totalAmount)}</dd></div></>} />
-          {record.source === 'contract_example' ? <span className="purchase-origin-badge">Ejemplo de demostración</span>
+          {record.source === 'contract_example' ? <span className="purchase-origin-badge">Solo lectura</span>
             : <Link className="cenit-button" to={`/administracion/compras/${record.id}/editar`} state={{ purchasesReturnTo: returnTo }}><PencilSimpleIcon size={16} aria-hidden="true" />Editar</Link>}
         </> : <>
           <Skeleton className="purchase-sheet__placeholder" width="40px" height="40px" />

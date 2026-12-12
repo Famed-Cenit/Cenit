@@ -3,7 +3,7 @@ import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import type { LoanListResponse } from '@cenit/contracts/assets';
 import { useQuery } from '@tanstack/react-query';
-import { daysFromToday, relativeDue } from '../../assets/model/labels.js';
+import { daysFromToday, loanName, relativeDue } from '../../assets/model/labels.js';
 import { listLoans } from '../../assets/api/assets.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { useWholeRows } from './useWholeRows.js';
@@ -14,7 +14,6 @@ import { useWholeRows } from './useWholeRows.js';
 const PAGE = 8;
 type Loan = LoanListResponse['data'][number];
 
-const loanName = (loan: Loan) => `${loan.items[0]?.description ?? `Préstamo ${loan.number}`}${loan.items.length > 1 ? ` y ${loan.items.length - 1} más` : ''}`;
 
 function LoanRows({ loans, badge }: { loans: Loan[]; badge: (loan: Loan) => { text: string; tone?: 'danger' | 'warning' } }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(loans.length);

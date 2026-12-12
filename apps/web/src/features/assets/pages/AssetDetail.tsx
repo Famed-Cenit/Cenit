@@ -11,6 +11,7 @@ import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import type { AssetDetail as Detail, AssetEvent } from '@cenit/contracts/assets';
 import { documentPath, getAsset } from '../api/assets.js';
 import { kinds, relativeDue, daysFromToday } from '../model/labels.js';
+import { assetIcon } from '../model/icons.js';
 import { Avatar, BackLink, LoadState, PdfButton, StatusChip, useAssetSummary } from '../components/AssetsUi.js';
 import { RelocateButton, ReturnLoanButton } from '../components/Movements.js';
 import { displayDate } from '../../../shared/lib/dates.js';
@@ -46,12 +47,12 @@ export function AssetDetail() {
   const asset = query.data;
   const arrived = useArrival(!asset);
   if (!asset) return <section className="assets-page assets-page--doc"><BackLink /><LoadState query={query} label="la ficha del bien" /></section>;
-  const Icon = kinds[asset.kind].icon, loan = asset.loan, late = loan?.dueOn ? daysFromToday(loan.dueOn) < 0 : false;
+  const Icon = assetIcon(asset.description, asset.kind), loan = asset.loan, late = loan?.dueOn ? daysFromToday(loan.dueOn) < 0 : false;
   return <section className={`assets-page assets-page--doc${arrived}`}>
     <BackLink />
     <header className="assets-heading" style={{ alignItems: 'center' }}>
       <div className="assets-title">
-        <span className="assets-kind"><Icon size={26} aria-hidden="true" /></span>
+        <span className="assets-kind"><Icon size={28} weight="duotone" aria-hidden="true" /></span>
         <div><h1>{asset.description}</h1><p><span className="assets-num">{asset.code}</span>{asset.inventoryNumber && <> · N° inventario <span className="assets-num">{asset.inventoryNumber}</span></>} · {kinds[asset.kind].label}</p></div>
         <StatusChip status={asset.status} />
       </div>

@@ -249,7 +249,7 @@ test('edición: ejemplos de sólo lectura y sesión inválida descarta el borrad
   await expect(page.getByRole('dialog')).toContainText(`Solicitud ${example.record.requestNumber}`);
   await expect(page.getByRole('link', { name: 'Editar', exact: true })).toHaveCount(0);
   await page.goto(`/administracion/compras/${example.id}/editar`);
-  await expect(page.getByText('Los ejemplos de demostración no se pueden editar.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Este registro no se puede editar.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guardar cambios', exact: true })).toHaveCount(0);
   const record = await createRecord(page);
   await page.goto(`/administracion/compras/${record.id}/editar`);

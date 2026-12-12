@@ -155,6 +155,25 @@ describe('Bienes: «por revisar» y responsables', () => {
     const review = await (await api('/?status=revisar')).json();
     expect(review.data.map((row: { id: string; status: string }) => [row.id, row.status])).toEqual([[asset.id, 'prestamo']]);
   });
+
+  it('cuenta los asignados y los tipos, filtra por ubicación y deja primero los préstamos vencidos', async () => {
+    const holder = await newPerson('Responsable con bien asignado');
+    const before = (await (await api('/summary')).json()).data;
+    const assigned = await newAsset('Bien asignado del resumen', holder.id);
+    const overdue = await newAsset('Bien con préstamo vencido');
+    const loan = await api('/loans', 'POST', { ...loanBody(holder.id, [overdue.id]), loanedOn: '2026-01-02', dueOn: '2026-01-05' });
+    expect(loan.status).toBe(201);
+    const summary = (await (await api('/summary')).json()).data;
+    expect(summary.assigned).toBe(before.assigned + 1);
+    expect(summary.kinds).toHaveLength(7);
+    expect(summary.kinds.find((row: { kind: string }) => row.kind === 'equipo').count).toBe(before.kinds.find((row: { kind: string }) => row.kind === 'equipo').count + 2);
+    const placed = await (await api('/?location=Docencia&pageSize=100&page=1')).json();
+    expect(placed.data.map((row: { id: string }) => row.id)).toEqual(expect.arrayContaining([assigned.id, overdue.id]));
+    expect((await (await api('/?location=Otra%20sala&pageSize=100&page=1')).json()).data.some((row: { id: string }) => row.id === assigned.id)).toBe(false);
+    const first = (await (await api('/?pageSize=100&page=1')).json()).data;
+    const lastOverdue = first.map((row: { status: string }) => row.status).lastIndexOf('vencido');
+    expect(first.slice(0, lastOverdue + 1).every((row: { status: string }) => row.status === 'vencido')).toBe(true);
+  });
 });
 
 describe('Bienes: validaciones con mensaje claro', () => {

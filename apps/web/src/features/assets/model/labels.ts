@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { assetKindLabels as label, type AssetKind, type AssetStatus, type LoanStatus } from '@cenit/contracts/assets';
+import { assetKindLabels as label, type AssetKind, type AssetStatus, type LoanListItem, type LoanStatus } from '@cenit/contracts/assets';
 import { DesktopIcon } from '@phosphor-icons/react/dist/csr/Desktop';
 import { ProjectorScreenIcon } from '@phosphor-icons/react/dist/csr/ProjectorScreen';
 import { ArmchairIcon } from '@phosphor-icons/react/dist/csr/Armchair';
@@ -8,7 +8,8 @@ import { BuildingsIcon } from '@phosphor-icons/react/dist/csr/Buildings';
 import { PlugIcon } from '@phosphor-icons/react/dist/csr/Plug';
 import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package';
 
-type Icon = ComponentType<{ size?: number; weight?: 'regular' | 'fill'; 'aria-hidden'?: 'true' }>;
+export type AssetIcon = ComponentType<{ size?: number; weight?: 'regular' | 'fill' | 'duotone'; 'aria-hidden'?: 'true' }>;
+type Icon = AssetIcon;
 // Tipos de bien de los formularios recibidos; «requiere» resume la Nota 2 de la Sección Registro.
 export const kinds: Record<AssetKind, { label: string; short: string; icon: Icon; requires: string }> = {
   equipo_computacional: { label: label.equipo_computacional, short: 'Computacional', icon: DesktopIcon, requires: 'Marca, modelo y N° de serie. Indica si es un equipo armado.' },
@@ -47,3 +48,5 @@ export function relativeDue(value: string | null, returned = false) {
 export const brandLine = (item: { kind: AssetKind; brand: string | null; model: string | null; material?: string | null; dimensions?: string | null }) =>
   [kinds[item.kind].label, ...(item.kind === 'mueble' ? [item.material, item.dimensions] : [item.brand, item.model])].filter(Boolean).join(' · ');
 export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('es');
+// Nombre corto de un préstamo: su primer bien y cuántos más lleva.
+export const loanName = (loan: Pick<LoanListItem, 'items' | 'number'>) => `${loan.items[0]?.description ?? `Préstamo ${loan.number}`}${loan.items.length > 1 ? ` y ${loan.items.length - 1} más` : ''}`;

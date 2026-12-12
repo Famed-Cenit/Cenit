@@ -50,7 +50,7 @@ export function DocumentPreview({ onClose, actions, pending, onFix, children }: 
       </div>
       {actions}
     </div>
-    <p className="personnel-preview__notice">Vista previa aproximada; el documento final se genera al descargar o imprimir.</p>
+    <p className="personnel-preview__notice">Vista previa; el documento se genera al descargar o imprimir.</p>
     {pending > 0 && <div className="personnel-preview__pending" role="status">
       <p>{pending === 1 ? 'Falta 1 campo por completar o corregir.' : `Faltan ${pending} campos por completar o corregir.`} El documento no se descarga ni se imprime hasta resolverlos.</p>
       <button type="button" className="cenit-button" onClick={onFix}>Corregir</button>

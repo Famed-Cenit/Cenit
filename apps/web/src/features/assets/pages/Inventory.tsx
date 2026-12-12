@@ -1,35 +1,44 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package';
-import { assetKinds, assetStatuses, type AssetKind, type AssetStatus } from '@cenit/contracts/assets';
+import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
+import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
+import { RowsIcon } from '@phosphor-icons/react/dist/csr/Rows';
+import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour';
+import { assetKinds, assetStatuses, type AssetKind, type AssetListItem, type AssetStatus, type AssetSummary } from '@cenit/contracts/assets';
 import { listAssets, listPeople } from '../api/assets.js';
-import { brandLine, kinds, statuses } from '../model/labels.js';
-import { LoadState, StatusChip } from '../components/AssetsUi.js';
+import { brandLine, kinds, relativeDue } from '../model/labels.js';
+import { AssetTile, LoadState, StatusChip, useAssetSummary } from '../components/AssetsUi.js';
 import { Select } from '../../../shared/components/Select.js';
-import { LoadingLabel } from '../../../shared/components/Skeleton.js';
+import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { PurchasePagination } from '../../purchases/components/PurchasePagination.js';
 import '../assets.css';
 import '../../purchases/records.css';
 
-// Inventario con búsqueda por palabras clave; los filtros viven en la URL para volver al mismo listado.
-export function Inventory() {
-  const [params, setParams] = useSearchParams(), navigate = useNavigate();
-  const [text, setText] = useState(params.get('q') ?? '');
-  const kind = assetKinds.includes(params.get('tipo') as AssetKind) ? params.get('tipo') as AssetKind : undefined;
-  const status = assetStatuses.includes(params.get('estado') as AssetStatus) ? params.get('estado') as AssetStatus : undefined;
-  const custodianId = params.get('responsable') ?? undefined, q = params.get('q') ?? '';
-  const page = Math.max(1, Number(params.get('pagina')) || 1), pageSize = [20, 50, 100].includes(Number(params.get('porPagina'))) ? Number(params.get('porPagina')) : 20;
+// Los filtros viven en la URL para volver al mismo listado (q, tipo, estado, ubicacion, responsable, vista, pagina, porPagina).
+function useInventoryParams() {
+  const [params, setParams] = useSearchParams();
   const update = (changes: Record<string, string | undefined>) => setParams(current => {
     const next = new URLSearchParams(current);
     for (const [key, value] of Object.entries(changes)) if (value) next.set(key, value); else next.delete(key);
     if (!('pagina' in changes)) next.delete('pagina');
     return next;
   }, { replace: true });
+  // Limpiar conserva la vista elegida (lista o cuadrícula).
+  const clear = () => setParams(current => { const view = current.get('vista'); return new URLSearchParams(view ? { vista: view } : {}); }, { replace: true });
+  return { params, update, clear };
+}
+
+/** Búsqueda del inventario; vive en la fila de pestañas y escribe `q` en la URL 250 ms después de la última tecla. */
+export function InventorySearch() {
+  const { params, update } = useInventoryParams(), q = params.get('q') ?? '';
+  const [text, setText] = useState(q);
   useEffect(() => { setText(current => current.trim() === q ? current : q); }, [q]);
   useEffect(() => {
     const value = text.trim();
@@ -37,51 +46,160 @@ export function Inventory() {
     const timer = window.setTimeout(() => update({ q: value || undefined }), 250);
     return () => window.clearTimeout(timer);
   }, [text]);
-  const filters = { q: q || undefined, kind, status, custodianId, page, pageSize };
-  const query = useQuery({ queryKey: ['assets', 'list', filters], queryFn: ({ signal }) => listAssets(filters, signal), placeholderData: keepPreviousData });
+  return <label className="assets-search" role="search"><span className="assets-sr">Buscar bienes</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
+    <input className="cenit-input" type="search" value={text} onChange={event => setText(event.target.value)} placeholder="Buscar por código, serie, persona o lugar"
+      title="Código, N° de inventario, serie, descripción, marca, responsable o ubicación" autoComplete="off" /></label>;
+}
+
+// Niveles de «Por página» guardados en la URL; en cuadrícula se redondean a filas completas sin pasar el máximo del API (100).
+const levels = [20, 50, 100];
+const fitRows = (value: number, columns: number) => columns * Math.max(1, Math.min(Math.ceil(value / columns), Math.floor(100 / columns)));
+const cardMin = 232, cardGap = 14;
+/** Columnas de la cuadrícula `repeat(auto-fill, minmax(232px, 1fr))` según el ancho disponible; se recalcula al cambiar el tamaño de la ventana. */
+function useGridColumns(target: RefObject<HTMLDivElement | null>) {
+  const [columns, setColumns] = useState<number>();
+  useEffect(() => {
+    const element = target.current;
+    if (!element) return;
+    const measure = () => {
+      const style = getComputedStyle(element), width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      if (width > 0) setColumns(Math.max(1, Math.floor((width + cardGap) / (cardMin + cardGap))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [target]);
+  return columns;
+}
+
+const statusPills: { value?: AssetStatus; label: string; count: (summary: AssetSummary) => number }[] = [
+  { label: 'Todos', count: summary => summary.total },
+  { value: 'asignado', label: 'Asignados', count: summary => summary.assigned },
+  { value: 'prestamo', label: 'En préstamo', count: summary => summary.onLoan - summary.overdue },
+  { value: 'vencido', label: 'Vencidos', count: summary => summary.overdue },
+  { value: 'revisar', label: 'Por revisar', count: summary => summary.review },
+  { value: 'sin_responsable', label: 'Sin responsable', count: summary => summary.unassigned },
+];
+
+// Inventario: estados arriba, panel lateral con los préstamos vencidos y los tipos, y cuadrícula (o lista) que se desplaza sola.
+export function Inventory() {
+  const { params, update, clear } = useInventoryParams(), navigate = useNavigate();
+  const summary = useAssetSummary().data;
+  const kind = assetKinds.includes(params.get('tipo') as AssetKind) ? params.get('tipo') as AssetKind : undefined;
+  const status = assetStatuses.includes(params.get('estado') as AssetStatus) ? params.get('estado') as AssetStatus : undefined;
+  const location = params.get('ubicacion') ?? undefined, custodianId = params.get('responsable') ?? undefined, q = params.get('q') ?? '';
+  const view = params.get('vista') === 'lista' ? 'lista' : 'cuadricula';
+  const page = Math.max(1, Number(params.get('pagina')) || 1), level = levels.includes(Number(params.get('porPagina'))) ? Number(params.get('porPagina')) : 20;
+  // En cuadrícula, cada página llena filas completas: la cantidad se ajusta a las columnas que caben (20 con 4 o 5 columnas, 21 con 3, 24 con 6).
+  const scroll = useRef<HTMLDivElement>(null), columns = useGridColumns(scroll);
+  const grid = view === 'cuadricula', sizes = grid && columns ? levels.map(value => fitRows(value, columns)) : levels;
+  const pageSize = sizes[levels.indexOf(level)] ?? level;
+  const filters = { q: q || undefined, kind, status, location, custodianId, page, pageSize };
+  const query = useQuery({ queryKey: ['assets', 'list', filters], queryFn: ({ signal }) => listAssets(filters, signal), placeholderData: keepPreviousData, enabled: !grid || !!columns });
   const custodian = useQuery({ queryKey: ['assets', 'people', 'all'], queryFn: ({ signal }) => listPeople({}, signal), enabled: !!custodianId });
   const custodianName = custodian.data?.find(person => person.id === custodianId)?.name;
-  const data = query.data, filtered = !!(q || kind || status || custodianId);
+  const data = query.data, filtered = !!(q || kind || status || location || custodianId);
   function open(event: MouseEvent<HTMLTableRowElement>, id: string) {
     if (event.button || event.metaKey || event.ctrlKey || (event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
     navigate(`/administracion/bienes/${id}`);
   }
   return <>
-    <div className="assets-toolbar" role="search">
-      <label className="assets-search"><span className="assets-sr">Buscar bienes</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
-        <input className="cenit-input" type="search" value={text} onChange={event => setText(event.target.value)} placeholder="Código, N° inventario, serie, descripción, marca, responsable o ubicación" autoComplete="off" /></label>
-      <Select label="Tipo de bien" value={kind ?? ''} onValueChange={value => update({ tipo: value || undefined })} options={[{ value: '', label: 'Todos los tipos' }, ...assetKinds.map(value => ({ value, label: kinds[value].label }))]} />
-      <Select label="Estado" value={status ?? ''} onValueChange={value => update({ estado: value || undefined })} options={[{ value: '', label: 'Todos los estados' }, ...assetStatuses.map(value => ({ value, label: statuses[value].label }))]} />
+    <div className="assets-filters">
+      <div className="assets-pills" role="group" aria-label="Filtrar por estado">
+        {statusPills.map(pill => <button key={pill.label} type="button" aria-pressed={status === pill.value} onClick={() => update({ estado: pill.value })}>
+          {pill.value === 'vencido' && <i className="assets-pills__dot" aria-hidden="true" />}{pill.label}
+          {summary ? <b className="assets-num">{pill.count(summary)}</b> : <Skeleton width="1.2rem" height="1em" />}
+        </button>)}
+      </div>
+      <div className="assets-filters__end">
+        <div className="assets-place"><MapPinIcon size={16} aria-hidden="true" />
+          <Select className="cenit-button assets-place__trigger" label="Ubicación" placeholder="Ubicación" value={location ?? ''} onValueChange={value => update({ ubicacion: value || undefined })}
+            options={[{ value: '', label: 'Todas las ubicaciones' }, ...(location && !summary?.locations.includes(location) ? [location] : []).concat(summary?.locations ?? []).map(value => ({ value, label: value }))]} /></div>
+        <div className="assets-view" role="group" aria-label="Vista">
+          <button type="button" aria-label="Lista" title="Lista" aria-pressed={view === 'lista'} onClick={() => update({ vista: 'lista', pagina: params.get('pagina') ?? undefined })}><RowsIcon size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Cuadrícula" title="Cuadrícula" aria-pressed={view === 'cuadricula'} onClick={() => update({ vista: undefined, pagina: params.get('pagina') ?? undefined })}><SquaresFourIcon size={16} aria-hidden="true" /></button>
+        </div>
+      </div>
     </div>
-    {(custodianId || filtered) && <div className="assets-chips">
-      {custodianId && <button type="button" onClick={() => update({ responsable: undefined })} aria-label="Quitar filtro de responsable">Responsable: {custodianName ?? '…'}<XIcon size={12} aria-hidden="true" /></button>}
-      {filtered && <button type="button" onClick={() => { setText(''); setParams({}, { replace: true }); }}>Limpiar filtros<XIcon size={12} aria-hidden="true" /></button>}
-    </div>}
-    {query.isFetching && !query.isPending && <LoadingLabel>Actualizando resultados…</LoadingLabel>}
-    <LoadState query={query} label="el inventario" columns={[1, 2, 1, 1.5, 1, 1, .15]} />
-    {data && !query.isError && (!data.data.length ? <div className="cenit-empty cenit-empty--bordered">
-      <span className="cenit-empty__icon">{filtered ? <MagnifyingGlassIcon size={26} aria-hidden="true" /> : <PackageIcon size={26} aria-hidden="true" />}</span>
-      <h3>{filtered ? 'No encontramos bienes con estos filtros' : 'Aún no hay bienes registrados'}</h3>
-      <p>{filtered ? 'Prueba con otra palabra: serie, marca, ubicación o el nombre del responsable.' : 'Registra el primer bien para empezar su trazabilidad.'}</p>
-      {filtered ? <button type="button" className="cenit-button" onClick={() => { setText(''); setParams({}, { replace: true }); }}>Quitar filtros</button>
-        : <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo">Registrar bien</Link>}
-    </div> : <>
-      <div className="assets-table-wrap" aria-busy={query.isFetching}><table className="assets-table assets-inventory assets-uniform">
-        <caption className="assets-sr">Inventario de bienes</caption>
-        <thead><tr><th scope="col">Código</th><th scope="col">Bien</th><th scope="col">N° de serie</th><th scope="col">Responsable</th><th scope="col">Ubicación</th><th scope="col">Estado</th><th aria-hidden="true" className="assets-caret" /></tr></thead>
-        <tbody>{data.data.map(asset => <tr key={asset.id} data-href onClick={event => open(event, asset.id)}>
-          <th scope="row"><Link to={`/administracion/bienes/${asset.id}`} className="assets-num">{asset.code}</Link>{asset.inventoryNumber && <span className="assets-sub assets-num assets-clip" title={`N° de inventario ${asset.inventoryNumber}`}>{asset.inventoryNumber}</span>}</th>
-          <td title={[asset.description, brandLine(asset), asset.serialNumber && `N° de serie ${asset.serialNumber}`].filter(Boolean).join('\n')}><span className="assets-clip">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span><span className="assets-sub assets-clip">{brandLine(asset)}{asset.serialNumber && <span className="assets-serial-inline"> · Serie {asset.serialNumber}</span>}</span></td>
-          <td className="assets-num">{asset.serialNumber ?? <span className="assets-muted">{['mueble', 'construccion'].includes(asset.kind) ? 'No aplica' : 'Sin dato'}</span>}</td>
-          <td title={asset.custodian ? `${asset.custodian.name}${asset.custodian.unit ? ` · ${asset.custodian.unit}` : ''}` : undefined}>{asset.custodian ? <><span className="assets-holder assets-clip">{!asset.custodian.active && <WarningIcon size={14} aria-label="Ya no pertenece a la institución" />}{asset.custodian.name}</span>
-            <span className="assets-sub assets-clip">{asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'}</span></> : <span className="assets-muted">Sin responsable</span>}</td>
-          <td title={asset.location}><span className="assets-clip">{asset.location}</span></td>
-          <td title={asset.loan ? `Prestado a ${asset.loan.borrowerName}` : undefined}><StatusChip status={asset.status} />{asset.loan && <span className="assets-sub assets-clip">a {asset.loan.borrowerName}</span>}</td>
-          <td aria-hidden="true" className="assets-caret"><CaretRightIcon size={16} /></td>
-        </tr>)}</tbody>
-      </table></div>
-      <PurchasePagination title="Inventario" page={page} pageSize={pageSize} total={data.pagination.total} updating={query.isFetching}
-        setPage={value => update({ pagina: String(value) })} setPageSize={value => update({ porPagina: String(value) })} />
-    </>)}
+    <div className="assets-body">
+      <aside className="assets-rail" aria-label="Préstamos vencidos y tipos de bien">
+        <OverdueCard count={summary?.overdue} />
+        <nav className="assets-kindlist" aria-labelledby="assets-kinds-title">
+          <h2 id="assets-kinds-title">Tipo de bien</h2>
+          <button type="button" aria-pressed={!kind} onClick={() => update({ tipo: undefined })}><span><SquaresFourIcon size={16} aria-hidden="true" />Todos los tipos</span><b className="assets-num">{summary?.total}</b></button>
+          {assetKinds.map(value => { const Icon = kinds[value].icon, count = summary?.kinds.find(row => row.kind === value)?.count;
+            return <button key={value} type="button" aria-pressed={kind === value} onClick={() => update({ tipo: value })}><span><Icon size={16} aria-hidden="true" />{kinds[value].label}</span><b className="assets-num">{count}</b></button>; })}
+        </nav>
+      </aside>
+      <section className="assets-results" aria-label="Bienes">
+        {(custodianId || filtered) && <div className="assets-chips">
+          {custodianId && <button type="button" onClick={() => update({ responsable: undefined })} aria-label="Quitar filtro de responsable">Responsable: {custodianName ?? '…'}<XIcon size={12} aria-hidden="true" /></button>}
+          {location && <button type="button" onClick={() => update({ ubicacion: undefined })} aria-label="Quitar filtro de ubicación">{location}<XIcon size={12} aria-hidden="true" /></button>}
+          {filtered && <button type="button" onClick={clear}>Limpiar filtros<XIcon size={12} aria-hidden="true" /></button>}
+        </div>}
+        {query.isFetching && !query.isPending && <LoadingLabel>Actualizando resultados…</LoadingLabel>}
+        <div className="assets-scroll" ref={scroll} aria-busy={query.isFetching}>
+          <LoadState query={query} label="el inventario" columns={[2, 1.5, 1.5, 1, .15]} />
+          {data && !query.isError && (!data.data.length ? <div className="cenit-empty cenit-empty--bordered">
+            <span className="cenit-empty__icon">{filtered ? <MagnifyingGlassIcon size={26} aria-hidden="true" /> : <PackageIcon size={26} aria-hidden="true" />}</span>
+            <h3>{filtered ? 'No encontramos bienes con estos filtros' : 'Aún no hay bienes registrados'}</h3>
+            <p>{filtered ? 'Prueba con otra palabra: serie, marca, ubicación o el nombre del responsable.' : 'Registra el primer bien para empezar su trazabilidad.'}</p>
+            {filtered ? <button type="button" className="cenit-button" onClick={clear}>Quitar filtros</button>
+              : <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo">Registrar bien</Link>}
+          </div> : view === 'cuadricula' ? <ul className="assets-cards" aria-label="Inventario de bienes">
+            {data.data.map(asset => <li key={asset.id}><AssetCard asset={asset} /></li>)}
+          </ul> : <div className="assets-table-wrap"><table className="assets-table assets-inventory assets-uniform" aria-label="Inventario de bienes">
+            <thead><tr><th scope="col">Bien</th><th scope="col">Responsable</th><th scope="col">Ubicación</th><th scope="col">Estado</th><th aria-hidden="true" className="assets-caret" /></tr></thead>
+            <tbody>{data.data.map(asset => <tr key={asset.id} data-href data-late={asset.status === 'vencido' || undefined} onClick={event => open(event, asset.id)}>
+              <th scope="row" title={[asset.description, brandLine(asset), asset.serialNumber && `N° de serie ${asset.serialNumber}`].filter(Boolean).join('\n')}><span className="assets-thing">
+                <AssetTile description={asset.description} kind={asset.kind} late={asset.status === 'vencido'} />
+                <span><span className="assets-clip">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span>
+                  <span className="assets-sub assets-clip"><Link to={`/administracion/bienes/${asset.id}`} className="assets-num">{asset.code}</Link>{brandLine(asset) && ` · ${brandLine(asset)}`}{asset.serialNumber && <span className="assets-serial-inline"> · Serie {asset.serialNumber}</span>}</span></span>
+              </span></th>
+              <td title={asset.custodian ? `${asset.custodian.name}${asset.custodian.unit ? ` · ${asset.custodian.unit}` : ''}` : undefined}>{asset.custodian ? <><span className="assets-holder assets-clip">{!asset.custodian.active && <WarningIcon size={14} aria-label="Ya no pertenece a la institución" />}{asset.custodian.name}</span>
+                <span className="assets-sub assets-clip">{asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'}</span></> : <span className="assets-muted">Sin responsable</span>}</td>
+              <td title={asset.location}><span className="assets-clip">{asset.location}</span></td>
+              <td title={asset.loan ? `Prestado a ${asset.loan.borrowerName}` : undefined}><StatusChip status={asset.status} />{asset.loan && <span className={`assets-sub assets-clip${asset.status === 'vencido' ? ' assets-due--late' : ''}`}>{asset.status === 'vencido' && asset.loan.dueOn ? relativeDue(asset.loan.dueOn) : `a ${asset.loan.borrowerName}`}</span>}</td>
+              <td aria-hidden="true" className="assets-caret"><CaretRightIcon size={16} /></td>
+            </tr>)}</tbody>
+          </table></div>)}
+        </div>
+        {data && !query.isError && data.data.length > 0 && <PurchasePagination title="Inventario" page={page} pageSize={pageSize} total={data.pagination.total} updating={query.isFetching}
+          setPage={value => update({ pagina: String(value) })} sizes={sizes}
+          setPageSize={value => update({ porPagina: String(levels[sizes.indexOf(value)] ?? 20) })} />}
+      </section>
+    </div>
   </>;
+}
+
+/** Tarjeta de un bien. Los vencidos van primero (lo ordena el servidor) y se marcan en rojo con los días de atraso. */
+function AssetCard({ asset }: { asset: AssetListItem }) {
+  const late = asset.status === 'vencido';
+  return <Link className={`assets-card-item${late ? ' assets-card-item--late' : ''}`} to={`/administracion/bienes/${asset.id}`}>
+    <span className="assets-card-item__top">
+      <AssetTile description={asset.description} kind={asset.kind} size="lg" late={late} />
+      {late && asset.loan?.dueOn ? <span className="assets-chip assets-chip--overdue">{relativeDue(asset.loan.dueOn)}</span> : <StatusChip status={asset.status} />}
+    </span>
+    <span className="assets-card-item__name">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span>
+    <span className="assets-sub"><span className="assets-num">{asset.code}</span> · {kinds[asset.kind].short}</span>
+    <span className="assets-card-item__meta">
+      <span className={asset.custodian && !asset.custodian.active ? 'assets-card-item__gone' : undefined} title={asset.custodian && !asset.custodian.active ? 'Ya no pertenece a la institución' : undefined}>
+        {asset.custodian && !asset.custodian.active ? <WarningIcon size={14} aria-hidden="true" /> : <UserIcon size={14} aria-hidden="true" />}
+        <span className="assets-clip">{asset.loan ? `Prestado a ${asset.loan.borrowerName}` : asset.custodian?.name ?? 'Sin responsable'}</span></span>
+      <span title={asset.location}><MapPinIcon size={14} aria-hidden="true" /><span className="assets-clip">{asset.location}</span></span>
+    </span>
+  </Link>;
+}
+
+/** Préstamos vencidos: el número grande, los tres más atrasados y el acceso a registrar sus devoluciones. Sin vencidos, no aparece. */
+// Sólo la alerta: los préstamos vencidos ya aparecen primero en el inventario, marcados en rojo.
+function OverdueCard({ count }: { count?: number }) {
+  if (!count) return null;
+  return <section className="assets-overdue" aria-labelledby="assets-overdue-title">
+    <div className="assets-overdue__head"><WarningCircleIcon size={22} weight="fill" aria-hidden="true" /><b className="assets-num">{count}</b>
+      <h2 id="assets-overdue-title">{count === 1 ? 'préstamo vencido' : 'préstamos vencidos'}</h2></div>
+    <p>{count === 1 ? 'Aparece primero en el inventario, marcado en rojo.' : 'Aparecen primero en el inventario, marcados en rojo.'}</p>
+    <Link className="cenit-button assets-overdue__all" to="/administracion/bienes/prestamos?estado=vencido">Ver y registrar devoluciones</Link>
+  </section>;
 }

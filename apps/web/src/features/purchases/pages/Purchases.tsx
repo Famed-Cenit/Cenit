@@ -125,7 +125,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
           <td className="purchase-sent-date">{dateLabel(record.recordDate)}</td>
           <th scope="row" className="purchase-request-number"><Link id={`purchase-row-${record.id}`} to={detail(record.id)} aria-disabled={updating} onClick={event => { if (updating) event.preventDefault(); }} state={{ purchasesReturnTo: returnTo }} aria-label={`Abrir la ficha de la compra ${record.requestNumber}`}>{record.requestNumber}</Link></th>
           <td className="purchase-provider"><span>{record.provider ? companyName(record.provider) : 'Sin dato'}</span></td>
-          <td className="purchase-description"><span>{record.description}</span>{record.source === 'contract_example' && <span className="purchase-origin-tag">Ejemplo de demostración</span>}</td>
+          <td className="purchase-description"><span>{record.description}</span></td>
           <td className="purchase-document-type">{record.documentType ? sentenceCase(record.documentType) : 'Sin dato'}</td>
           <td className="purchase-unit">{record.unitCode ?? '—'}</td>
           <td className="purchase-money">{amountLabel(record.totalAmount)}</td>

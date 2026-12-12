@@ -87,7 +87,7 @@ test('Inicio y el «por pagar» reflejan altas, pago y eliminación sin recarga'
   expect((await page.request.get(`/api/v1/purchases/${id}`)).status()).toBe(404);
   await home(); await check(before.overview.registeredThisYear, before.pending, before.pendingAmount);
 
-  // Los ejemplos de demostración también se eliminan desde su ficha.
+  // Los registros precargados también se eliminan desde su ficha.
   const example = structuredClone(manualPurchaseExample); example.operationId = crypto.randomUUID();
   example.origin = { type: 'contract_example', exampleId: 'recovered' }; example.record.requestNumber = `${number}-EXAMPLE`;
   example.record.recordDate = santiagoToday();
@@ -95,7 +95,7 @@ test('Inicio y el «por pagar» reflejan altas, pago y eliminación sin recarga'
   await page.getByRole('link', { name: 'Ir a Compras', exact: true }).click();
   await page.getByLabel('Buscar compras', { exact: true }).fill(example.record.requestNumber);
   const exampleRow = list(page).getByRole('row').filter({ hasText: example.record.requestNumber });
-  await expect(exampleRow.getByText('Ejemplo de demostración', { exact: true })).toBeVisible();
+  await expect(exampleRow).toBeVisible();
   await exampleRow.getByRole('link', { name: /^Abrir la ficha de la compra / }).click();
   const deleteButton = sheet(page).getByRole('button', { name: 'Eliminar', exact: true });
   await expect(deleteButton).toHaveText('');

@@ -56,7 +56,7 @@ describe('PDF provisional de comisión', () => {
     // Bytes WinAnsi de los valores y de la marca, sin depender de un extractor externo.
     expect(instructions).toContain('<4D4152CD4120454A454D504C4F> Tj');
     expect(instructions).toContain('<31302F6E6F762F3236> Tj');
-    expect(instructions).toContain('<424F525241444F52> Tj');
+    expect(instructions).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
   });
   it('imprime la descripción elegida sin incorporar los datos ocultos del evento', async () => {
     const response = await request({ ...input, activity: 'descripcion', description: 'Trabajo en terreno', eventName: 'NOMBRE OCULTO' });

@@ -57,44 +57,46 @@ export function LoanCreate() {
   }
 
   return <section className="assets-page assets-page--doc">
-    <BackLink to={preset ? `/administracion/bienes/${preset}` : '/administracion/bienes/prestamos'}>{preset ? 'Volver a la ficha del bien' : 'Volver a Préstamos'}</BackLink>
-    <header className="assets-heading"><div><h1>Nuevo préstamo</h1><p>Presta un bien por un tiempo. El responsable no cambia; cuando vuelva, registra la devolución.</p></div></header>
-    {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien ya está prestado" message={`Está prestado a ${presetAsset.data.loan.borrowerName}. Registra su devolución antes de prestarlo otra vez.`} /></div>}
+    {/* El título va en la columna del formulario: así el panel lateral queda arriba desde el inicio y fijo al desplazar. */}
     <div className="assets-form-layout">
-      <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
-        <fieldset><legend>1. ¿Qué bien se presta?</legend>
-          <AssetPicker id="loan-asset" label="Buscar en el inventario" forLoan disabled={assets.length >= 1} exclude={assets.map(asset => asset.id)} error={errors.assets}
-            onPick={asset => { setAssets([...assets, asset]); setErrors({ ...errors, assets: '' }); }} />
-          <div style={{ marginTop: 12 }}><ItemsTable items={items} onRemove={key => setAssets(assets.filter(asset => asset.id !== key))}
-            empty={preset && presetAsset.isPending ? <div style={{ display: 'grid', gap: 10 }}><LoadingLabel>Cargando los bienes elegidos…</LoadingLabel><Skeleton width="70%" /><Skeleton width="45%" /></div> : <p className="assets-sub" style={{ margin: 0 }}>Busca el bien arriba. Sólo aparecen los que no están prestados.</p>} /></div>
-          {assets.length >= 1 && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El formulario de préstamo es para un bien. Si va con accesorios (cargador, mouse), anótalos en Observaciones.</p>}
-        </fieldset>
-        <fieldset><legend>2. ¿Quién lo recibe?</legend>
-          <PersonPicker id="loan-borrower" label="Persona que recibe el préstamo" value={borrower} onChange={person => { setBorrower(person); setErrors({ ...errors, borrower: '' }); }} error={errors.borrower} />
-        </fieldset>
-        <fieldset><legend>3. Fechas y lugar</legend>
-          <div className="assets-grid">
-            <DateBlock id="loan-date" label="Fecha del préstamo" value={date} onChange={value => { setDate(value); setErrors({ ...errors, date: '' }); }} error={errors.date} />
-            <DateBlock id="loan-due" label="Devolución esperada" optional value={due} onChange={value => { setDue(value); setErrors({ ...errors, due: '' }); }} error={errors.due}
-              hint="Si pasa esta fecha, el préstamo aparecerá como vencido. Bórrala si no hay fecha." />
-            <TextField id="loan-location" label="¿Dónde se usará?" optional value={location} onChange={setLocation} list="loan-locations" placeholder="Por ejemplo: Docencia, Sala 204" />
-            <datalist id="loan-locations">{locations.map(place => <option key={place} value={place} />)}</datalist>
+      <div className="assets-form-main">
+        <BackLink to={preset ? `/administracion/bienes/${preset}` : '/administracion/bienes/prestamos'}>{preset ? 'Volver a la ficha del bien' : 'Volver a Préstamos'}</BackLink>
+        <header className="assets-heading"><div><h1>Nuevo préstamo</h1><p>Presta un bien por un tiempo. El responsable no cambia; cuando vuelva, registra la devolución.</p></div></header>
+        {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien ya está prestado" message={`Está prestado a ${presetAsset.data.loan.borrowerName}. Registra su devolución antes de prestarlo otra vez.`} /></div>}
+        <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
+          <fieldset><legend>1. ¿Qué bien se presta?</legend>
+            <AssetPicker id="loan-asset" label="Buscar en el inventario" forLoan disabled={assets.length >= 1} exclude={assets.map(asset => asset.id)} error={errors.assets}
+              onPick={asset => { setAssets([...assets, asset]); setErrors({ ...errors, assets: '' }); }} />
+            <div style={{ marginTop: 12 }}><ItemsTable items={items} onRemove={key => setAssets(assets.filter(asset => asset.id !== key))}
+              empty={preset && presetAsset.isPending ? <div style={{ display: 'grid', gap: 10 }}><LoadingLabel>Cargando los bienes elegidos…</LoadingLabel><Skeleton width="70%" /><Skeleton width="45%" /></div> : <p className="assets-sub" style={{ margin: 0 }}>Busca el bien arriba. Sólo aparecen los que no están prestados.</p>} /></div>
+            {assets.length >= 1 && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El formulario de préstamo es para un bien. Si va con accesorios (cargador, mouse), anótalos en Observaciones.</p>}
+          </fieldset>
+          <fieldset><legend>2. ¿Quién lo recibe?</legend>
+            <PersonPicker id="loan-borrower" label="Persona que recibe el préstamo" value={borrower} onChange={person => { setBorrower(person); setErrors({ ...errors, borrower: '' }); }} error={errors.borrower} />
+          </fieldset>
+          <fieldset><legend>3. Fechas y lugar</legend>
+            <div className="assets-grid">
+              <DateBlock id="loan-date" label="Fecha del préstamo" value={date} onChange={value => { setDate(value); setErrors({ ...errors, date: '' }); }} error={errors.date} />
+              <DateBlock id="loan-due" label="Devolución esperada" optional value={due} onChange={value => { setDue(value); setErrors({ ...errors, due: '' }); }} error={errors.due}
+                hint="Si pasa esta fecha, el préstamo aparecerá como vencido. Bórrala si no hay fecha." />
+              <TextField id="loan-location" label="¿Dónde se usará?" optional value={location} onChange={setLocation} suggestions={locations} placeholder="Por ejemplo: Docencia, Sala 204" />
+            </div>
+          </fieldset>
+          <fieldset><legend>4. Quién autoriza</legend>
+            <div className="assets-grid">
+              <TextField id="loan-authorizer" label="Nombre de quien autoriza" value={authorizer} onChange={value => { setAuthorizer(value); setErrors({ ...errors, authorizer: '' }); }} error={errors.authorizer} />
+              <TextField id="loan-authorizer-unit" label="Unidad" optional value={authorizerUnit} onChange={setAuthorizerUnit} />
+              <TextField id="loan-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} hint="Accesorios que se prestan junto al bien o su estado al salir. Se escriben en «MÁS DATOS» del documento." />
+            </div>
+          </fieldset>
+          <div className="assets-footer">
+            {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
+            <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar préstamo'}</button>
+            <Link className="cenit-button cenit-button--quiet" to="/administracion/bienes/prestamos">Cancelar</Link>
+            <p>El número del documento se asigna al guardar.</p>
           </div>
-        </fieldset>
-        <fieldset><legend>4. Quién autoriza</legend>
-          <div className="assets-grid">
-            <TextField id="loan-authorizer" label="Nombre de quien autoriza" value={authorizer} onChange={value => { setAuthorizer(value); setErrors({ ...errors, authorizer: '' }); }} error={errors.authorizer} />
-            <TextField id="loan-authorizer-unit" label="Unidad" optional value={authorizerUnit} onChange={setAuthorizerUnit} />
-            <TextField id="loan-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} hint="Accesorios que se prestan junto al bien o su estado al salir. Se escriben en «MÁS DATOS» del documento." />
-          </div>
-        </fieldset>
-        <div className="assets-footer">
-          {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
-          <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar préstamo'}</button>
-          <Link className="cenit-button cenit-button--quiet" to="/administracion/bienes/prestamos">Cancelar</Link>
-          <p>El número del documento se asigna al guardar.</p>
-        </div>
-      </form>
+        </form>
+      </div>
       <aside className="assets-aside">
         <FormPreview caption="Así queda el documento, en el formato oficial. El número se asigna al guardar." overflow={overflow} onOverflow={setOverflow}
           label="Vista previa del préstamo" template={template} alt="Préstamo transitorio de bienes de la Facultad de Medicina, con los datos del formulario."

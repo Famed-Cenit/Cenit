@@ -4,6 +4,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import { AssetsHeader } from '../components/AssetsUi.js';
 import { AddPerson } from './People.js';
+import { InventorySearch } from './Inventory.js';
 import { useEnterOnChange } from '../../../shared/lib/use-enter-on-change.js';
 import '../assets.css';
 import '../../purchases/records.css';
@@ -14,12 +15,14 @@ const actions: Record<string, ReactNode> = {
   '/administracion/bienes/responsables': <AddPerson />,
 };
 
-/** Marco de los cuatro listados: el encabezado y los resúmenes se montan una vez; al cambiar de pestaña sólo cambia el contenido de abajo. */
+/** Marco de los cuatro listados: el encabezado se monta una vez; al cambiar de pestaña sólo cambia el contenido de abajo. */
 export function AssetsLayout() {
   const path = useLocation().pathname;
   const enter = useEnterOnChange(path);
-  return <section className={`assets-page${path.endsWith('/responsables') ? '' : ' purchase-records'}`}>
-    <AssetsHeader actions={actions[path]} />
-    <div key={path} className={enter.trim() || undefined}><Outlet /></div>
+  const inventory = path === '/administracion/bienes';
+  // El inventario ocupa el alto de la ventana: sólo su cuadrícula (o tabla) se desplaza.
+  return <section className={`assets-page${path.endsWith('/responsables') ? '' : ' purchase-records'}${inventory ? ' assets-page--fill admin-fill' : ''}`}>
+    <AssetsHeader actions={actions[path]} tools={inventory ? <InventorySearch /> : undefined} />
+    <div key={path} className={`assets-outlet${enter}`}><Outlet /></div>
   </section>;
 }
