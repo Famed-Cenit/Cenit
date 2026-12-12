@@ -20,7 +20,7 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   const closeSheet = () => page.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
 
   await closeSheet();
-  await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
+  await page.getByRole('combobox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('Sin responsable');
   await asset.getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`${assetPath}$`));
@@ -38,7 +38,7 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
 
   await closeSheet();
   await inventory.click();
-  await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
+  await page.getByRole('combobox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('En préstamo');
   await asset.getByRole('link').click();
   await page.getByRole('button', { name: 'Registrar devolución', exact: true }).click();
@@ -53,6 +53,6 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
 
   await closeSheet();
   await inventory.click();
-  await page.getByRole('searchbox', { name: 'Buscar bienes', exact: true }).fill(description);
+  await page.getByRole('combobox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('Sin responsable');
 });

@@ -141,7 +141,7 @@ test('ficha: una compra lenta reserva el espacio del contenido y de las acciones
     expect(await positions()).toEqual(loadedPositions);
     await expect(sheet.getByRole('link', { name: 'Editar', exact: true })).toHaveCount(0);
     await expect(sheet.getByRole('button', { name: 'Marcar como pagado', exact: true })).toHaveCount(0);
-    await expect(sheet.locator('.purchase-sheet__loading')).toHaveCSS('transition-delay', '0.12s');
+    await expect(sheet.locator('.purchase-sheet__loading')).toHaveCSS('transition-delay', '0.08s');
     await expect(sheet.locator('.purchase-sheet__loading')).toHaveCSS('opacity', '1');
     await expect(next).toBeFocused();
     await page.screenshot({ path: 'tmp/purchase-sheet-loading.png' });
