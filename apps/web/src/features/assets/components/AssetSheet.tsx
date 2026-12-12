@@ -7,14 +7,15 @@ import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
+import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import type { AssetDetail as Detail, AssetEvent } from '@cenit/contracts/assets';
 import { documentPath, getAsset } from '../api/assets.js';
-import { kinds, relativeDue, daysFromToday, sheetTones, statuses } from '../model/labels.js';
+import { kinds, sheetTones, statuses } from '../model/labels.js';
 import { Avatar, PdfButton, StatusChip, useAssetSummary } from './AssetsUi.js';
 import { RelocateButton, ReturnLoanButton } from './Movements.js';
-import { LoanTerm, SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
+import { LoanDue, SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 
@@ -48,45 +49,49 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
   const locations = useAssetSummary().data?.locations ?? [];
   const asset = query.isError ? undefined : query.data;
   const state = query.isError ? 'error' : asset ? 'ready' : 'loading';
-  const loan = asset?.loan, late = loan?.dueOn ? daysFromToday(loan.dueOn) < 0 : false;
+  const loan = asset?.loan;
   return <SideSheet id={id} state={state} titleId="asset-sheet-title" loadingLabel="Cargando la ficha del bien…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose}
     navigationLabels={{ group: 'Recorrer los bienes de esta página', previous: 'Bien anterior', next: 'Bien siguiente' }}
     eyebrow={asset && <>{asset.code}{asset.inventoryNumber ? ` · N° inventario ${asset.inventoryNumber}` : ''} · {kinds[asset.kind].label}</>}
     tone={asset && sheetTones[statuses[asset.status].tone]}
     header={<SheetIdentity state={state} titleId="asset-sheet-title" headingRef={heading} loadingTitle="Ficha del bien" title={asset?.description}
         subtitle={asset && [asset.kind === 'mueble' || asset.kind === 'construccion' ? null : [asset.brand, asset.model].filter(Boolean).join(' '), asset.quantity > 1 ? `× ${asset.quantity}` : null].filter(Boolean).join(' · ')} />}
-    summary={<SheetStatusRow state={state}>{asset && <>
+    summary={<SheetStatusRow state={state}>{asset && (loan ? <LoanDue dueOn={loan.dueOn} action={<ReturnLoanButton loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} primary />} /> : <>
         <StatusChip status={asset.status} />
-        {loan?.dueOn && <><SheetHighlight label="Vuelve el" value={displayDate(loan.dueOn)} /><LoanTerm loanedOn={loan.loanedOn} dueOn={loan.dueOn} /></>}
-        <div className="purchase-sheet__actions">{loan ? <ReturnLoanButton loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} primary /> : <>
+        <div className="purchase-sheet__actions">
           <Link className="cenit-button" to={`/administracion/bienes/prestamos/nuevo?bien=${asset.id}`}>Prestar</Link>
           <Link className="cenit-button cenit-button--primary" to={`/administracion/bienes/entregas/nueva?bien=${asset.id}`}><HandArrowDownIcon size={16} aria-hidden="true" />Entregar a una persona</Link>
-        </>}</div>
-      </>}</SheetStatusRow>}
+        </div>
+      </>)}</SheetStatusRow>}
     footer={asset ? <>
       <PdfButton path={documentPath.alta(asset.id)} fileName={`alta-${asset.code}`}>Descargar formulario de alta</PdfButton>
       <Link className="cenit-button" to={`/administracion/bienes/${asset.id}/editar`}><PencilSimpleIcon size={16} aria-hidden="true" />Editar datos</Link>
     </> : <SheetFooterLoading />}>
     {from && <button type="button" className="cenit-button assets-back" onClick={onClose}><ArrowLeftIcon size={14} aria-hidden="true" />{from.label}</button>}
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !asset ? <SheetBodyLoading /> : <>
-      {loan && <div className={`assets-alert${late ? ' assets-alert--late' : ''}`} style={{ marginTop: 0 }}>
-        <strong>{late ? `Devolución vencida · ${relativeDue(loan.dueOn).replace('Vencido ', '')}` : 'En préstamo'}</strong>
-        <p>Prestado a {loan.borrowerName} desde el {displayDate(loan.loanedOn)}. {loan.dueOn ? `Devolución esperada el ${displayDate(loan.dueOn)}.` : 'Sin fecha de devolución.'}</p>
-        <Link className="cenit-button" to={`/administracion/bienes/prestamos/${loan.id}`}>Ver préstamo {loan.number}</Link>
-      </div>}
       {asset.custodian && !asset.custodian.active && <div className="assets-alert assets-alert--review" style={{ marginTop: 0 }}>
         <strong>Responsable sin vigencia</strong>
         <p>{asset.custodian.name} ya no pertenece a la institución{asset.custodian.inactiveSince ? ` desde el ${displayDate(asset.custodian.inactiveSince)}` : ''}. {loan ? 'Registra primero la devolución del préstamo y luego entrégalo a otra persona para actualizar su responsable.' : 'Entrega el bien a otra persona para actualizar su responsable.'}</p>
         {!loan && <Link className="cenit-button" to={`/administracion/bienes/entregas/nueva?desde=${asset.custodian.id}`}>Entregar sus bienes</Link>}
       </div>}
       <SheetCard title="Situación actual">
-        <dl className="assets-now" style={{ margin: 0 }}>
-          <dt>Responsable</dt>
-          <dd>{asset.custodian ? <div className="assets-person"><Avatar name={asset.custodian.name} inactive={!asset.custodian.active} /><div><strong>{asset.custodian.name}</strong><span className="assets-sub">{[asset.custodian.position, asset.custodian.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'}</span></div></div> : <span className="assets-muted">Sin responsable</span>}</dd>
-          <dt>Ubicación</dt>
-          <dd className="assets-location"><span>{asset.location}</span><RelocateButton asset={asset} locations={locations} /></dd>
-        </dl>
-        <p className="purchase-sheet__hint purchase-sheet__hint--card">Para cambiar el responsable usa «Entregar a una persona»{loan ? ', después de registrar la devolución' : ''}. Para cambiar el lugar usa «Cambiar ubicación». Todo queda anotado en el historial del bien.</p>
+        <ul className="assets-situation">
+          {loan && <li>
+            <Avatar name={loan.borrowerName} />
+            <div><p>Prestado a</p><strong>{loan.borrowerName}</strong><span>Desde el {displayDate(loan.loanedOn)}</span></div>
+            <Link className="cenit-button" to={`/administracion/bienes/prestamos/${loan.id}`}>Ver préstamo {loan.number}<ArrowRightIcon size={14} aria-hidden="true" /></Link>
+          </li>}
+          <li>
+            {asset.custodian ? <Avatar name={asset.custodian.name} inactive={!asset.custodian.active} /> : <span className="assets-situation__icon" aria-hidden="true"><UserIcon size={20} weight="duotone" /></span>}
+            <div><p>Responsable</p><strong className={asset.custodian ? undefined : 'assets-muted'}>{asset.custodian?.name ?? 'Sin responsable'}</strong>
+              <span>{asset.custodian ? [asset.custodian.position, asset.custodian.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad' : loan ? 'El préstamo no asigna responsable' : 'Se asigna al entregar el bien'}</span></div>
+          </li>
+          <li>
+            <span className="assets-situation__icon" aria-hidden="true"><MapPinIcon size={20} weight="duotone" /></span>
+            <div><p>Ubicación</p><strong>{asset.location}</strong></div>
+            <RelocateButton asset={asset} locations={locations} />
+          </li>
+        </ul>
       </SheetCard>
       <SheetCard title="Datos del bien">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">

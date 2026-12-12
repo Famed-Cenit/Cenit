@@ -1,6 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
-import { daysFromToday, relativeDue } from '../model/labels.js';
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
+import { daysFromToday } from '../model/labels.js';
+import { displayDate } from '../../../shared/lib/dates.js';
 
 /** Identidad de la ficha (quién o qué es), sobre la franja de color. */
 export function SheetIdentity({ state, titleId, headingRef, loadingTitle, label, title, subtitle }: {
@@ -29,15 +31,18 @@ export function SheetStatusRow({ state, children }: { state: 'loading' | 'ready'
   return state === 'ready' ? <div className="purchase-sheet__payment">{children}</div> : null;
 }
 
-/** Cuánto del plazo de un préstamo ya pasó. */
-export function LoanTerm({ loanedOn, dueOn }: { loanedOn: string; dueOn: string }) {
-  const left = daysFromToday(dueOn), total = left - daysFromToday(loanedOn);
-  const text = left < 0 ? relativeDue(dueOn) : left === 0 ? 'Vence hoy' : `${left === 1 ? 'Queda 1' : `Quedan ${left}`} de ${total} ${total === 1 ? 'día' : 'días'}`;
-  const elapsed = total > 0 ? Math.min(100, Math.max(0, (total - left) / total * 100)) : 100;
-  return <div className="assets-term">
-    <div className="assets-term__track" aria-hidden="true"><div style={{ width: `${elapsed}%` }} /></div>
-    <span>{text}</span>
-  </div>;
+/** Lo de un préstamo en la tarjeta: la fecha que importa a la izquierda; cuánto falta o lleva de atraso, y la acción, a la derecha. */
+export function LoanDue({ dueOn, returnedOn, action }: { dueOn: string | null; returnedOn?: string | null; action?: ReactNode }) {
+  const left = dueOn && !returnedOn ? daysFromToday(dueOn) : null, late = left !== null && left < 0;
+  const days = (count: number) => `${count} ${count === 1 ? 'día' : 'días'}`;
+  const status = returnedOn ? 'Devuelto' : left === null ? 'En préstamo' : late ? `${days(-left)} de atraso` : left === 0 ? 'Vence hoy' : `${left === 1 ? 'Queda' : 'Quedan'} ${days(left)}`;
+  return <>
+    <SheetHighlight label={returnedOn ? 'Devuelto el' : late ? 'Debía volver el' : 'Vuelve el'} value={returnedOn ? displayDate(returnedOn) : dueOn ? displayDate(dueOn) : 'Sin fecha'} />
+    <div className="purchase-sheet__pay">
+      <p className="purchase-sheet__state">{returnedOn ? <CheckIcon size={14} weight="bold" aria-hidden="true" /> : <span className="purchase-sheet__dot" aria-hidden="true" />}{status}</p>
+      {action}
+    </div>
+  </>;
 }
 
 export function SheetBodyLoading() {

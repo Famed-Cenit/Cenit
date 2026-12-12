@@ -2,14 +2,14 @@ import { useRef } from 'react';
 import { useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { documentPath, getLoan } from '../api/assets.js';
-import { loanStatuses, relativeDue, sheetTones } from '../model/labels.js';
-import { LoanChip, PdfButton } from './AssetsUi.js';
+import { loanStatuses, sheetTones } from '../model/labels.js';
+import { PdfButton } from './AssetsUi.js';
 import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
 import { AssetPeek, useAssetPeek } from './AssetPeek.js';
 import { assetsBase } from '../model/routes.js';
 import { ReturnLoanButton } from './Movements.js';
-import { LoanTerm, SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
+import { LoanDue, SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
 
@@ -27,24 +27,18 @@ export function LoanSheet({ id, neighbours, onNavigate, onClose }: { id: string;
     tone={loan && sheetTones[loanStatuses[loan.status].tone]}
     header={<SheetIdentity state={state} titleId="loan-sheet-title" headingRef={heading} loadingTitle="Ficha de préstamo" label="Prestado a"
         title={loan?.borrower.name} subtitle={[loan?.borrower.position, loan?.borrower.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'} />}
-    summary={<SheetStatusRow state={state}>{loan && <>
-        <LoanChip status={loan.status} />
-        <SheetHighlight label="Devolución esperada" value={loan.dueOn ? displayDate(loan.dueOn) : 'Sin fecha'} />
-        {loan.status !== 'devuelto' && loan.dueOn && <LoanTerm loanedOn={loan.loanedOn} dueOn={loan.dueOn} />}
-        {loan.status !== 'devuelto' && <ReturnLoanButton primary loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} />}
-      </>}</SheetStatusRow>}
+    summary={<SheetStatusRow state={state}>{loan && <LoanDue dueOn={loan.dueOn} returnedOn={loan.returnedOn}
+      action={loan.status !== 'devuelto' && <ReturnLoanButton primary loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} />} />}</SheetStatusRow>}
     footer={loan ? <>
       <span />
       <PdfButton path={documentPath.loan(loan.id)} fileName={`prestamo-${loan.number.replace('/', '-')}`}>Descargar documento para firmar</PdfButton>
     </> : <SheetFooterLoading />}>
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !loan ? <SheetBodyLoading /> : <>
-      {loan.status === 'vencido' && loan.dueOn && <div className="assets-alert assets-alert--late" style={{ marginTop: 0 }}><strong>La devolución está vencida</strong>
-        <p>Se esperaba el {displayDate(loan.dueOn)} ({relativeDue(loan.dueOn).toLocaleLowerCase('es')}). Contacta a {loan.borrower.name} o registra la devolución si ya volvió.</p></div>}
       <SheetCard title="Bienes prestados"><ItemsTable items={loan.items.map(item => ({ key: item.assetId, ...item }))} peeked={peek.expanded} onPeek={peek.toggle} /></SheetCard>
       <SheetCard title="Detalle">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
-          <SheetFact label="Devolución esperada" value={loan.dueOn ? displayDate(loan.dueOn) : null} empty="Sin fecha" />
-          <SheetFact label="Devuelto" value={loan.returnedOn ? displayDate(loan.returnedOn) : null} empty="Aún no" detail={loan.returnNote} />
+          {loan.returnedOn && <SheetFact label="Devolución esperada" value={loan.dueOn ? displayDate(loan.dueOn) : null} empty="Sin fecha" />}
+          {loan.returnedOn && loan.returnNote && <SheetFact label="Nota de devolución" value={loan.returnNote} />}
           <SheetFact label="¿Dónde se usa?" value={loan.location} empty="Sin información" />
           <SheetFact label="Autoriza" value={loan.authorizerName} detail={loan.authorizerUnit} />
           <SheetFact label="Registrado en Cenit" value={displayInstantDate(loan.createdAt)} detail={`por ${loan.createdBy}`} />

@@ -267,12 +267,14 @@ button.purchase-pill { cursor: pointer; }
 .purchase-sheet__label { margin: 0; color: var(--color-ink-label); font-size: 12px; }
 .purchase-sheet__rut { margin: 2px 0 0; color: var(--color-ink-secondary); font-variant-numeric: tabular-nums; }
 /* La tarjeta del dato clave cruza la franja y queda fija al desplazar el cuerpo. */
-.purchase-sheet__summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 106px; margin: -42px 18px 0; padding: 14px 18px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); box-shadow: 0 8px 22px #1a20301a; }
+.purchase-sheet__summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 106px; margin: -42px 18px 0; padding: 16px 20px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); box-shadow: 0 8px 22px #1a20301a; }
 .purchase-sheet__amount { min-width: 0; overflow-wrap: anywhere; }
+/* Rótulo + cifra miden lo mismo que estado + botón (72 px): las dos columnas de la tarjeta parten y terminan parejas. */
+.purchase-sheet__amount .purchase-sheet__label { margin-bottom: 6px; line-height: 20px; }
 .purchase-sheet__amount strong { display: block; font-size: 38px; line-height: 1.2; font-weight: 700; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
 .purchase-sheet__amount[data-long] strong { font-size: 18px; letter-spacing: 0; }
 .purchase-sheet__pay { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 8px; }
-.purchase-sheet__state { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--tone-ink); font-weight: 600; }
+.purchase-sheet__state { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--tone-ink); font-weight: 600; line-height: 20px; }
 .purchase-sheet__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 /* La acción principal de la ficha usa el tono suave de su franja, no un color sólido aparte. */
 .purchase-sheet .cenit-button.cenit-button--primary { border-color: var(--tone-line); background: var(--tone-bg); color: var(--tone-ink); font-weight: 600; box-shadow: none; }
@@ -282,10 +284,10 @@ button.purchase-pill { cursor: pointer; }
 .purchase-sheet .cenit-button { line-height: 18px; }
 .purchase-sheet .cenit-button[aria-disabled="true"] { opacity: .65; cursor: default; }
 .purchase-sheet .cenit-button[aria-disabled="true"]:active { scale: 1; }
-.purchase-sheet__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 18px 18px 22px 26px; display: flex; flex-direction: column; gap: 16px; }
+.purchase-sheet__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 18px 18px 22px; display: flex; flex-direction: column; gap: 16px; }
 .purchase-sheet__body > * { flex: none; }
-.purchase-sheet__card { padding: 16px 18px; border: 1px solid var(--color-line); border-radius: 16px; }
-.purchase-sheet__card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.purchase-sheet__card { padding: 18px 20px; border: 1px solid var(--color-line); border-radius: 16px; }
+.purchase-sheet__card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
 .purchase-sheet__card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .purchase-sheet__card-heading h3 { margin: 0; }
 .purchase-sheet__card-heading > span { color: var(--color-ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -317,7 +319,7 @@ button.purchase-pill { cursor: pointer; }
 .purchase-sheet__folds > details > summary { min-height: 62px; white-space: nowrap; }
 .purchase-sheet__folds > details > summary > span { flex: 1; min-width: 0; line-height: 1.4; white-space: normal; }
 .purchase-sheet__parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; border: 1px solid var(--color-line); border-radius: var(--radius-lg); }
-.purchase-sheet__parties > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 12px; padding: 12px 18px; }
+.purchase-sheet__parties > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 12px; padding: 14px 20px; }
 .purchase-sheet__parties > div + div { border-left: 1px solid var(--color-line); }
 .purchase-sheet__parties .purchase-sheet__avatar { grid-row: span 2; align-self: center; }
 .purchase-sheet__parties dt { color: var(--color-ink-muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
@@ -330,7 +332,7 @@ button.purchase-pill { cursor: pointer; }
   .purchase-records summary > .purchase-chevron { transition: transform 150ms ease-out; }
 }
 .purchase-sheet__folds details[open] > summary > .purchase-chevron, .purchase-oracle[open] > summary > .purchase-chevron { transform: rotate(90deg); }
-.purchase-sheet__footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 20px 12px 26px; border-top: 1px solid var(--color-line); }
+.purchase-sheet__footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--color-line); }
 .purchase-sheet__loading { display: grid; gap: 16px; }
 .purchase-sheet__loading .purchase-sheet__card { display: grid; gap: 10px; }
 
@@ -404,8 +406,10 @@ button.purchase-pill { cursor: pointer; }
 @media (hover: hover) { .purchase-sort-header:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-ink); } }
 /* Fichas de Bienes sobre la misma ficha lateral (SideSheet). */
 .purchase-sheet__card .purchase-sheet__facts--wide { margin: 0; }
+/* Las filas no suman su propio aire al de la tarjeta: queda el mismo margen arriba, abajo y a los lados. */
+.purchase-sheet__card .purchase-sheet__facts--wide > div:first-child { padding-top: 4px; }
+.purchase-sheet__card .purchase-sheet__facts--wide > div:last-child { padding-bottom: 0; }
 .purchase-sheet__hint { margin: 0; color: var(--color-ink-muted); font-size: 12px; line-height: 1.45; }
-.purchase-sheet__hint--card { margin-top: 14px; }
 .purchase-sheet__actions { display: flex; align-items: center; gap: 8px; }
 .purchase-sheet .assets-table :is(th, td) { overflow-wrap: anywhere; }
 .purchase-records .purchase-sheet .assets-table td:not(.assets-num) { white-space: normal; }
