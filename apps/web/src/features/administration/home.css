@@ -279,6 +279,8 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-rail__status .dashboard-review > strong { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
 .home-rail__status .dashboard-review :is(p, a) { margin: 0; font-size: 14px; }
 .home-rail__status .purchase-sync { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; line-height: 20px; }
+/* Con 13 px este aviso crece y corta una fila de Últimas compras en 1440×900. */
+.home-rail__status .purchase-sync, .home-rail__status .purchase-sync > strong { font-size: 12px; }
 .home-rail__status .dashboard-review + .purchase-sync { margin-top: 14px; }
 .home-rail__status .purchase-sync :is(p, a) { margin: 0; }
 

@@ -2,7 +2,7 @@
 .google-access p { margin: 0; font-size: .875rem; line-height: 1.5; }
 .google-access[data-purpose="login"] { margin-top: 0; gap: 8px; }
 .google-access[data-purpose="login"] > p { font-size: .75rem; line-height: 1rem; }
-.google-access__action { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 40px; }
+.google-access__action { display: flex; justify-content: space-between; gap: 12px; height: 40px; }
 .google-access__action > p { align-self: center; color: var(--color-ink-muted); }
 .google-access__action > :is(.google-access__button, .google-access__retry, .google-access__unavailable) { width: 100%; }
 .cenit-access .google-access__unavailable:disabled { border-color: var(--color-line-input); box-shadow: none; cursor: default; }
