@@ -162,6 +162,8 @@ Los tests unitarios se colocan junto al código. Los escenarios con PostgreSQL p
 
 ## Autenticación y sesión
 
+El fondo topográfico de la pantalla de acceso usa encuadres WebP de 16:10, 16:9 y 21:9 según la proporción de la ventana. El encuadre de 16:10 se reserva para áreas visibles cuya proporción de ancho a alto sea de hasta 5:3. El navegador elige la resolución según el ancho y la densidad de píxeles. En ventanas de hasta 1799 px de ancho, la ilustración se amplía un 9 % y se desplaza a la derecha para dejar espacio al formulario.
+
 El acceso local usa correo y contraseña. La pantalla muestra el mismo formulario durante la comprobación inicial de la sesión y habilita sus controles cuando el servidor confirma que se necesita iniciar sesión. Los mensajes de error tienen espacio reservado para mantener los campos y las acciones en su posición. El cierre confirmado se avisa con una notificación verde «Saliste de Cenit» y el vencimiento o una sesión inválida con una notificación amarilla «Tu sesión expiró», ambas en la esquina inferior derecha; la amarilla permanece hasta cerrarla o volver a entrar. Google es una alternativa opcional, desactivada por defecto, para cuentas autorizadas explícitamente. Su interfaz consulta la disponibilidad del servidor y permite el primer ingreso directo para cuentas autorizadas y conserva la vinculación opcional desde el perfil. El acceso Google administrativo y la foto se comprobaron con un cliente real en la demo local. Cada destino requiere su propia configuración y comprobación explícitas. Cada cuenta tiene un rol; el login no acepta asignación de rol desde el navegador. No hay registro público ni recuperación de contraseña.
 
 | Recurso | Acceso |
