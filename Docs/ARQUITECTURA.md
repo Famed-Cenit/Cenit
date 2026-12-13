@@ -284,7 +284,7 @@ Cenit arma la fila con lo que lee de la captura y con reglas sobre esos datos; t
 | UNIDAD | «DEPTO CLINICAS», «DEPTO CIENCIAS BIOMEDICAS» o «DEPTO SALUD PUBLICA» en el DETALLE; si no, FAMED |
 | ITEM | Según el Código Contable, con la tabla de cuentas FAMED |
 
-Cada campo muestra si se leyó de la captura, lo sugirió Cenit o falta. Una sugerencia sólo llena un campo vacío o que seguía siendo sugerencia: nunca pisa lo que la persona escribió. Al reconocer un proveedor ya registrado se ofrece «Usar los mismos códigos» de su última compra.
+Cada campo muestra si se leyó de la captura, lo sugirió Cenit o falta. Una sugerencia sólo llena un campo vacío o que seguía siendo sugerencia: nunca pisa lo que la persona escribió. Después de un intento de guardado, Cenit no agrega el RUT por su cuenta, para que el reintento envíe lo mismo. Al reconocer un proveedor ya registrado se ofrece «Usar los mismos códigos» de su última compra.
 
 ### Búsqueda y resumen
 

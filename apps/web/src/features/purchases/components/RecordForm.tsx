@@ -25,10 +25,12 @@ const dateHints = { filename: 'Del nombre del archivo', modified: 'De la última
 /**
  * La fila del Registro de gastos muestra de dónde salen los datos sugeridos o leídos.
  */
-export function RecordForm({ draft, sources = {}, dateSource, onChange, problems, disabled = false, extraction = null, activePath, onLocate, heading, note, purchaseId }: {
+export function RecordForm({ draft, sources = {}, dateSource, onChange, problems, disabled = false, extraction = null, activePath, onLocate, heading, note, purchaseId, submitted = false }: {
   draft: PurchaseDraft; sources?: RecordSources; onChange: (draft: PurchaseDraft, sources: RecordSources) => void; problems: ContractProblem[];
   dateSource?: CaptureDateSource;
   disabled?: boolean; extraction?: ExtractionResponse | null; activePath?: string; onLocate?: (path: string) => void; heading: ReactNode; note?: ReactNode;
+  /** Ya se intentó guardar: la fila no cambia sola, así el reintento envía lo mismo. */
+  submitted?: boolean;
   /** Al editar, la compra misma no cuenta como repetida. */
   purchaseId?: string;
 }) {
@@ -76,7 +78,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
   }
   // Sólo al reconocer un proveedor: si la fila no trae RUT, se propone el último que se usó con él.
   useEffect(() => {
-    if (known?.rut && !record.rut) update({}, { rut: known.rut }, known.requestNumber);
+    if (!submitted && known?.rut && !record.rut) update({}, { rut: known.rut }, known.requestNumber);
   }, [known?.provider, known?.rut]);
   useEffect(() => {
     if (!problems.length) return;

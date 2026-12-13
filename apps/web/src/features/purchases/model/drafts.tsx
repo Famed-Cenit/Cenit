@@ -11,9 +11,11 @@ export type CaptureItem = {
   dateSource: CaptureDateSource;
   /** Se completa a mano mirando la imagen cuando no se pudo leer; se guarda como ingreso manual. */
   manual: boolean; savedId: string | null;
+  /** Ya se envió a guardar al menos una vez con su operationId. */
+  submitted?: boolean;
 };
 export type PurchaseDraftSnapshot = { accountId: string } & (
-  { kind: 'create'; draft: PurchaseDraft; operationId: string }
+  { kind: 'create'; draft: PurchaseDraft; operationId: string; submitted: boolean }
   | { kind: 'capture'; items: CaptureItem[]; selected: string | null }
 );
 const Context = createContext<RefObject<PurchaseDraftSnapshot | null> | null>(null);
