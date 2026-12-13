@@ -217,8 +217,11 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-map__plot.is-dragging, .home-map__plot.is-dragging .home-map__tile { cursor: grabbing; }
 .home-map__tiles { position: relative; margin: 0; padding: 0; overflow: hidden; list-style: none; }
 .home-map__cell { position: absolute; box-sizing: border-box; padding: 3px; container-type: size; }
-.home-map__tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; box-sizing: border-box; width: 100%; height: 100%; padding: clamp(10px, 1vw, 16px); overflow: hidden; border: 0; border-radius: var(--radius-md);
+.home-map__tile { --tile-space: clamp(10px, 1vw, 16px); display: flex; flex-direction: column; align-items: stretch; gap: 2px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 var(--tile-space); overflow: hidden; border: 0; border-radius: var(--radius-md);
   background: var(--tile, var(--color-chart-bar)); color: var(--tile-ink, var(--color-ink)); font: inherit; text-align: left; cursor: pointer; transition: filter 150ms ease-out, opacity 150ms ease-out; }
+/* El margen de arriba y abajo son dos espaciadores: ceden unos píxeles cuando el contenido no cabe, en vez de desbordar
+   el bloque (en monitores la letra crece y los cortes por alto de más abajo no). Descuentan el `gap` de 2px. */
+.home-map__tile::before, .home-map__tile::after { content: ''; flex: 0 1 calc(var(--tile-space) - 2px); }
 /* Color de cada cuenta según su gasto, de azul oscuro a muy claro (`--tile` llega desde `accountTone`). */
 .home-shade-dark { --tile-ink: var(--color-on-primary); }
 .home-shade-light { --tile-ink: var(--color-board-ink); }
@@ -241,12 +244,12 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 @container (min-height: 190px) { .home-map__name { -webkit-line-clamp: 3; } }
 @container (max-height: 148px) { .home-map__code { display: none; } }
 @container (max-width: 190px) or (max-height: 112px) { .home-map__count { display: none; } }
-@container (max-height: 112px) { .home-map__tile { padding-block: 7px; } .home-map__name { -webkit-line-clamp: 1; font-size: 14px; line-height: 18px; } .home-map__part { font-size: 13px; line-height: 16px; } .home-map__amount { font-size: 15px; } }
+@container (max-height: 112px) { .home-map__tile::before, .home-map__tile::after { flex-basis: 5px; } .home-map__name { -webkit-line-clamp: 1; font-size: 14px; line-height: 18px; } .home-map__part { font-size: 13px; line-height: 16px; } .home-map__amount { font-size: 15px; } }
 @container (max-width: 96px) or (max-height: 72px) { .home-map__amount { display: none; } }
 @container (max-width: 112px) { .home-map__tile { padding-inline: 9px; } .home-map__name { font-size: 13px; line-height: 17px; } }
 @container (max-width: 112px) and (min-height: 100px) { .home-map__name { -webkit-line-clamp: 2; } }
-@container (max-height: 56px) { .home-map__tile { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding-block: 0; } .home-map__figures { margin: 0; } }
-@container (max-width: 72px) or (max-height: 38px) { .home-map__name { display: none; } .home-map__tile { justify-content: center; align-items: center; padding: 4px; } .home-map__figures { margin: 0; } }
+@container (max-height: 56px) { .home-map__tile { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .home-map__tile::before, .home-map__tile::after { content: none; } .home-map__figures { margin: 0; } }
+@container (max-width: 72px) or (max-height: 38px) { .home-map__name { display: none; } .home-map__tile { justify-content: center; align-items: center; padding: 4px; } .home-map__tile::before, .home-map__tile::after { content: none; } .home-map__figures { margin: 0; } }
 @container (max-width: 34px) or (max-height: 24px) { .home-map__figures { display: none; } }
 .home-loading__map { margin: 0; overflow: hidden; }
 
