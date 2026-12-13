@@ -486,3 +486,8 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
   .home-project .home-chart__plot { min-height: 84px; }
   .home-project__row--list { min-height: 218px; }
 }
+/* Monitores grandes: las cifras del gráfico y el detalle de las compras se leen a más distancia. */
+@media (min-width: 1800px) {
+  .home-chart__grid small, .home-chart__value, .home-recent small { font-size: 14px; }
+  .home-project .home-chart__value { font-size: 13px; }
+}

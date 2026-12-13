@@ -1,5 +1,6 @@
 .cenit-access { padding: 16px; min-height: 100svh; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--color-ink); background: var(--color-canvas-access); color-scheme: light; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 .cenit-access button, .cenit-access input { font-family: inherit; }
+.cenit-access input, .cenit-access .cenit-button { font-size: 15px; }
 .cenit-access button { cursor: pointer; }
 .cenit-access button:disabled { cursor: wait; }
 .cenit-access__shell { --access-inset: clamp(64px, 10vw, 240px); --access-content-width: 336px; position: relative; isolation: isolate; min-height: calc(100svh - 32px); border: 1px solid var(--color-shell-line); border-radius: 18px; background: var(--color-surface); overflow: clip; box-shadow: 0 2px 4px #20212403; }
@@ -10,14 +11,14 @@
 .cenit-access__content { width: 100%; max-width: var(--access-content-width); }
 .cenit-access__brand { display: flex; align-items: center; gap: 6px; font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -1.15px; margin: 0 0 50px; }
 .cenit-access__brand::before { content: ''; flex: 0 0 44px; height: 38px; background: url('/cenit-negro.svg') center / 100% auto no-repeat; }
-.cenit-access h1 { font-size: 23px; font-weight: 550; letter-spacing: -.65px; line-height: 1.35; margin: 0 0 9px; }
-.cenit-access__intro { color: var(--color-ink-subtle); font-size: 13px; line-height: 1.6; margin: 0; }
+.cenit-access h1 { font-size: 26px; font-weight: 550; letter-spacing: -.65px; line-height: 1.35; margin: 0 0 9px; }
+.cenit-access__intro { color: var(--color-ink-subtle); font-size: 15px; line-height: 1.6; margin: 0; }
 .cenit-access__feedback { display: grid; align-items: center; min-height: 48px; padding-block: 4px; }
 .cenit-access__feedback .cenit-notice { margin: 0; padding: 0; border: 0; background: none; }
 .cenit-access__feedback .cenit-notice strong { margin-bottom: 2px; }
 .cenit-access__form { display: grid; }
 .cenit-access__field-feedback { min-height: 20px; padding-top: 2px; }
-.cenit-access__field label { display: block; color: var(--color-ink); font-size: 12px; line-height: 1.5; font-weight: 500; margin-bottom: 8px; }
+.cenit-access__field label { display: block; color: var(--color-ink); font-size: 14px; line-height: 1.5; font-weight: 500; margin-bottom: 8px; }
 .cenit-access__password { position: relative; }
 .cenit-access__password input { padding-right: 60px; }
 .cenit-access__reveal { display: grid; place-items: center; position: absolute; right: 1px; top: 1px; min-width: 40px; height: 40px; padding: 0; background: transparent; color: var(--color-ink-muted); border: 0; border-radius: 7px; font-size: 12px; }
@@ -30,7 +31,7 @@
 .cenit-button.cenit-access__primary { width: 100%; margin-top: 4px; font-weight: 500; }
 .cenit-button.cenit-access__primary:disabled { opacity: 1; border-color: var(--color-primary-hover); background: var(--color-primary-hover); }
 .cenit-access button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.cenit-access__error { margin: 0; color: var(--color-danger-icon); font-size: 12px; line-height: 1.5; }
+.cenit-access__error { margin: 0; color: var(--color-danger-icon); font-size: 13px; line-height: 1.5; }
 .cenit-access__feedback .cenit-access__error { font-size: 13px; }
 .cenit-access__institution { display: flex; align-items: center; gap: 24px; margin-top: 44px; }
 .cenit-access__institution img { flex: none; object-fit: contain; }
