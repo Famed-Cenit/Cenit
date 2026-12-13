@@ -165,8 +165,8 @@ test('Inicio cabe en la ventana sin desplazar la página de 1280×720 a 2560×14
       return !cut && list.scrollWidth <= list.clientWidth && (!overflowing || box.bottom - list.getBoundingClientRect().bottom <= 1);
     }))).toBe(true);
     await expect(page.locator('.home-map__tile')).toHaveCount(35);
-    // Up to full HD the 35 accounts continue to the side; a larger window may hold them all at once.
-    if (width <= 1920) await expect.poll(() => page.locator('.home-map__plot').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    // On a laptop screen the 35 accounts continue to the side; a larger window holds more of them, up to all at once.
+    if (width <= 1440) await expect.poll(() => page.locator('.home-map__plot').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
     const months = await page.locator('.home-chart__months').boundingBox(), mapHeading = await page.locator('.home-map .home-heading').boundingBox();
     expect(months!.y + months!.height).toBeLessThanOrEqual(mapHeading!.y);
     // Every account block shows only what fits in it: nothing spills out of its tile at any window size.
@@ -244,6 +244,9 @@ test('Inicio por cuenta: la ficha lista sus compras, muestra la elegida al lado 
     for (const [key, place] of [['ArrowRight', '2 de 3'], ['ArrowRight', '3 de 3'], ['ArrowLeft', '2 de 3'], ['ArrowLeft', '1 de 3']] as const) {
       await page.keyboard.press(key);
       await expect(sheet.locator('.purchase-sheet__nav')).toContainText(place);
+      // La cabecera toma el color del bloque de la cuenta que se está mirando (cambia con una transición corta).
+      const paint = (selector: string) => page.locator(selector).first().evaluate(element => getComputedStyle(element).backgroundColor);
+      await expect.poll(async () => await paint('.home-sheet--account .purchase-sheet__header') === await paint('.home-map__tile[aria-current="true"]')).toBe(true);
     }
     await expect(page).toHaveURL(/cuenta=410103/);
     await rows.filter({ hasText: saved[0]!.record.requestNumber }).click();

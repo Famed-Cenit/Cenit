@@ -7,21 +7,20 @@ const NONE = 'sin-cuenta';
 export const accountTileId = (key: string) => `home-account-${key}`;
 
 /**
- * Cuántas de las mayores se reparten el treemap: hasta seis con al menos 4 % del total (dos como mínimo), o todas si son
- * ocho o menos y ninguna es muy chica.
+ * Puesto en el gasto (0 = la que más) donde cae cada color `--color-board-1…7`; el octavo, el más claro, es de la última
+ * cuenta. Las primeras saltan de un color al siguiente y después el cambio es más suave, pero sigue hasta el final. Las
+ * `WHITE_INK` primeras llevan letra blanca; las demás, oscura.
  */
-export function headCount(amounts: number[]) {
-  const total = amounts.reduce((sum, amount) => sum + amount, 0), count = amounts.length;
-  let big = 0;
-  while (big < Math.min(6, count) && (big < 2 || amounts[big]! / total >= .04)) big++;
-  return count <= 8 && amounts.every(amount => amount / total >= .05) ? count : big;
-}
+const RANKS = [0, 1, 2, 3, 4, 10, 20];
+const WHITE_INK = 4;
 
-/** Tono de una cuenta según su puesto en el gasto: lo comparten su bloque y la cabecera de su ficha. */
-export function accountShade(accounts: PeriodAccount[], index: number) {
-  const account = accounts[index];
-  if (!account?.code) return 'home-shade-muted';
-  return index < headCount(accounts.map(item => Number(item.amount))) ? `home-shade-${Math.min(index, 5)}` : 'home-shade-tail';
+/** Color del bloque de una cuenta según su puesto en el gasto. Dos cuentas con el mismo gasto llevan el mismo. */
+export function accountTone(accounts: PeriodAccount[], index: number) {
+  const rank = accounts.findIndex(account => account.amount === accounts[index]!.amount);
+  const ranks = [...RANKS, Math.max(accounts.length - 1, RANKS[RANKS.length - 1]! + 1)];
+  const next = ranks.findIndex((stop, place) => place > 0 && rank <= stop);
+  const part = Math.round((rank - ranks[next - 1]!) / (ranks[next]! - ranks[next - 1]!) * 100);
+  return { dark: rank < WHITE_INK, color: `color-mix(in srgb, var(--color-board-${next}), var(--color-board-${next + 1}) ${part}%)` };
 }
 
 /** Cuentas del año, o de un mes, de mayor a menor gasto. */

@@ -11,7 +11,7 @@ import { AccountSheet } from './AccountSheet.js';
 import { useWholeRows } from './useWholeRows.js';
 import { homePurchaseLinkId } from './HomePurchaseSheet.js';
 import { monthLabel, purchasesLabel } from './labels.js';
-import { accountTileId, periodAccounts } from '../model/accounts.js';
+import { accountTileId, accountTone, periodAccounts } from '../model/accounts.js';
 import { monthRange, useHomeAccount, useHomeMonth, useHomePurchase, useMonthPurchases } from '../model/selection.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { capitalizeFirst, companyName } from '../../../shared/lib/text-case.js';
@@ -120,7 +120,8 @@ export function GeneralOverview({ data }: { data: Summary }) {
     </div>
     <AccountsBoard accounts={shown} total={total} scope={picked ? 'del mes' : 'del año'} month={name && capitalizeFirst(name)} onClearMonth={() => select(null)}
       selected={account.selected} onOpen={account.open} />
-    {opened && <AccountSheet account={opened} neighbours={shown.map(item => item.key)} total={total} year={year} month={month}
+    {opened && <AccountSheet account={opened} shade={opened.code && shown.some(item => item.key === opened.key) ? accountTone(shown, shown.findIndex(item => item.key === opened.key)) : null}
+      neighbours={shown.map(item => item.key)} total={total} year={year} month={month}
       returnTo={account.path(opened.key)} onNavigate={account.show} onClose={account.close} />}
   </div>;
 }

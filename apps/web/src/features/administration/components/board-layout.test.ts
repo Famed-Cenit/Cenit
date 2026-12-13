@@ -1,38 +1,72 @@
 import { describe, expect, it } from 'vitest';
-import { boardLayout } from './board-layout.js';
+import { boardLayout, boardZoom, type Rect } from './board-layout.js';
 
-const area = (rect: { w: number; h: number }) => rect.w * rect.h;
+const area = (rect: Rect) => rect.w * rect.h;
+/** 35 cuentas, como las de la Facultad: pocas grandes y muchas chicas. */
+const many = [280, 210, 160, 140, 120, 105, ...Array.from({ length: 29 }, (_, index) => 90 * .87 ** index)];
+const overlap = (a: Rect, b: Rect) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > .5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > .5;
+/** Cuántas cuentas se ven enteras sin desplazarse. */
+const visible = (rects: Rect[], width: number) => rects.filter(rect => rect.x + rect.w <= width + .5).length;
 
 describe('reparto de las cuentas de Inicio', () => {
-  it('con pocas cuentas llena el espacio como un treemap, sin desplazamiento', () => {
-    const { rects, big, width } = boardLayout([40, 25, 20, 15], 1200, 400);
-    expect(big).toBe(4); expect(width).toBe(1200);
-    expect(rects.reduce((sum, rect) => sum + area(rect), 0)).toBeCloseTo(1200 * 400);
-    expect(area(rects[0]!) / area(rects[3]!)).toBeCloseTo(40 / 15);
-  });
-  it('con 35 cuentas deja las menores en columnas completas que se recorren hacia el lado', () => {
-    const amounts = [280, 210, 160, 120, 90, 70, ...Array.from({ length: 29 }, (_, index) => 30 * .85 ** index)];
-    const { rects, big, width } = boardLayout(amounts, 1200, 400);
-    expect(big).toBe(6); expect(rects).toHaveLength(35);
-    expect(width).toBeGreaterThan(1200);
-    const tail = rects.slice(big), columns = new Map<number, number>();
-    for (const rect of tail) {
-      expect(rect.w).toBeGreaterThanOrEqual(136); expect(rect.w).toBeLessThanOrEqual(260); expect(rect.h).toBeGreaterThanOrEqual(88);
-      columns.set(rect.x, (columns.get(rect.x) ?? 0) + rect.h);
+  it('en cada pantalla llena el espacio sin pisarse ni dejar bloques ilegibles', () => {
+    for (const [width, height] of [[760, 180], [1180, 220], [1600, 340], [2300, 720]] as const) {
+      const layout = boardLayout(many, width, height);
+      expect(layout.rects).toHaveLength(35);
+      expect(layout.rects.reduce((sum, rect) => sum + area(rect), 0)).toBeCloseTo(layout.width * height, -4);
+      for (const [index, rect] of layout.rects.entries()) {
+        expect(rect.w).toBeGreaterThanOrEqual(100); expect(rect.h).toBeGreaterThanOrEqual(71.5);
+        expect(rect.y + rect.h).toBeLessThanOrEqual(height + .5);
+        for (const other of layout.rects.slice(index + 1)) expect(overlap(rect, other)).toBe(false);
+      }
     }
-    for (const height of columns.values()) expect(height).toBeCloseTo(400);
-    // Se nota la diferencia de gasto: la primera de las menores es bastante más grande que la última, y ninguna supera a las mayores.
-    expect(area(tail[0]!)).toBeGreaterThan(2 * area(tail.at(-1)!));
-    expect(area(tail[0]!)).toBeLessThan(area(rects[big - 1]!));
   });
-  it('una cuenta que quedaría como una astilla pasa a las columnas', () => {
-    const { rects, big } = boardLayout([35, 31, 27, 23, 19, 15, ...Array.from({ length: 29 }, () => 2)], 880, 222);
-    expect(big).toBeLessThan(6);
-    for (const rect of rects) { expect(rect.w).toBeGreaterThanOrEqual(104); expect(rect.h).toBeGreaterThanOrEqual(72); }
+  it('arma un rompecabezas: una vertical, dos filas que no calzan y una echada sobre dos verticales', () => {
+    const height = 230, [first, ...rest] = boardLayout(many, 1180, height).rects;
+    expect(first!.h).toBeCloseTo(height); expect(first!.h).toBeGreaterThan(first!.w);
+    const five = rest.slice(0, 5), upper = five.slice(0, 2), lower = five.slice(2);
+    expect(upper.every(rect => rect.y === 0)).toBe(true); expect(lower.every(rect => rect.y > 0)).toBe(true);
+    for (const a of upper.slice(1)) for (const b of lower.slice(1)) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(24);
+    const [wide, left, right] = rest.slice(5, 8);
+    expect(wide!.w).toBeGreaterThan(wide!.h); expect(wide!.w).toBeCloseTo(left!.w + right!.w);
+    expect(left!.h).toBeGreaterThan(wide!.h);
   });
-  it('si las menores caben, todo entra en el ancho', () => {
-    const { rects, width } = boardLayout([400, 300, 100, 80, 60, 40, 5, 5, 5, 5], 1400, 400);
-    expect(width).toBe(1400);
-    expect(Math.max(...rects.map(rect => rect.x + rect.w))).toBeCloseTo(1400);
+  it('una pantalla más grande muestra más cuentas en vez de agrandar los bloques', () => {
+    const small = boardLayout(many, 900, 220), wide = boardLayout(many, 1500, 220), tall = boardLayout(many, 1500, 460);
+    expect(visible(wide.rects, 1500)).toBeGreaterThan(visible(small.rects, 900));
+    expect(visible(tall.rects, 1500)).toBeGreaterThan(visible(wide.rects, 1500));
+    for (const layout of [small, wide, tall]) expect(Math.max(...layout.rects.map(area))).toBeLessThan(90_000);
+  });
+  it('en un monitor agranda un poco los bloques y en un portátil los deja igual', () => {
+    expect([900, 1200, 1280].map(boardZoom)).toEqual([1, 1, 1]);
+    expect(boardZoom(1600)).toBe(1.25);
+    expect(boardZoom(2300)).toBe(1.25);
+  });
+  it('en pantallas altas mantiene la jerarquía: ninguna cuenta queda a la izquierda de otra que gasta bastante más', () => {
+    for (const [width, height] of [[1900, 480], [1500, 460], [2300, 720]] as const) {
+      const { rects } = boardLayout(many, width, height);
+      expect(rects[0]!.h).toBeCloseTo(height);
+      // Las cinco que siguen a la mayor comparten tramo, a su derecha, y antes que las demás.
+      const start = Math.min(...rects.slice(1, 6).map(rect => rect.x));
+      expect(start).toBeCloseTo(rects[0]!.w);
+      for (const rect of rects.slice(9)) expect(rect.x).toBeGreaterThan(start + 1);
+    }
+  });
+  it('mientras más gasta una cuenta, más grande es su bloque', () => {
+    const { rects } = boardLayout(many, 1200, 230);
+    expect(area(rects[0]!)).toBeGreaterThan(area(rects[5]!));
+    expect(area(rects[0]!)).toBeGreaterThan(2 * area(rects.at(-1)!));
+  });
+  it('con pocas cuentas, o ninguna sobrante, llena el ancho sin desplazamiento', () => {
+    for (const amounts of [[40], [40, 25], [40, 25, 20], [40, 25, 20, 15], [40, 25, 20, 15, 10, 8, 5]]) {
+      const { rects, width } = boardLayout(amounts, 1400, 400);
+      expect(width).toBe(1400);
+      expect(rects).toHaveLength(amounts.length);
+      expect(rects.reduce((sum, rect) => sum + area(rect), 0)).toBeCloseTo(1400 * 400, -3);
+    }
+  });
+  it('con pocas cuentas el tamaño es la parte del gasto', () => {
+    const { rects } = boardLayout([450, 200], 1100, 230);
+    expect(area(rects[0]!) / area(rects[1]!)).toBeCloseTo(450 / 200, 1);
   });
 });

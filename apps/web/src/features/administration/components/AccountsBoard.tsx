@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
@@ -7,8 +7,8 @@ import { amountLabel } from '../../purchases/model/fields.js';
 import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
 import { glide } from '../../../shared/lib/glide.js';
 import { percent, share } from './charts.js';
-import { accountShade, accountTileId, type PeriodAccount } from '../model/accounts.js';
-import { boardLayout } from './board-layout.js';
+import { accountTileId, accountTone, type PeriodAccount } from '../model/accounts.js';
+import { boardLayout, boardZoom } from './board-layout.js';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const purchases = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
@@ -107,14 +107,16 @@ export function AccountsBoard({ accounts, total, scope, month, onClearMonth, sel
       </div>}
     </div>
     {hasTiles ? <div ref={drag.ref} {...drag.handlers} className={`home-map__plot${drag.scrollable ? ' is-scrollable' : ''}${drag.dragging ? ' is-dragging' : ''}`}>
-      {layout && <ul className="home-map__tiles" aria-label="Gasto por cuenta contable" style={{ width: layout.width + behind, height: size!.height }}>{accounts.map((account, index) => {
+      {layout && <ul className="home-map__tiles" aria-label="Gasto por cuenta contable" style={{ width: layout.width + behind, height: size!.height, '--map-text': (1 + boardZoom(size!.width)) / 2 } as CSSProperties}>{accounts.map((account, index) => {
         const box = layout.rects[index]!, part = percent(share(account.amount, total));
         const description = `${account.name}${account.code ? ` (${account.code})` : ''}: ${amountLabel(account.amount)}, ${part} ${scope}, ${purchases(account.count)}`;
-        const tone = accountShade(accounts, index);
+        const shade = account.code ? accountTone(accounts, index) : null;
+        const tone = !shade ? 'home-shade-muted' : shade.dark ? 'home-shade-dark' : 'home-shade-light';
         const match = !needle ? '' : index === target ? ' is-match is-target' : found.includes(index) ? ' is-match' : ' is-dim';
         return <li key={account.key} className="home-map__cell" title={description} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
           <button type="button" id={accountTileId(account.key)} className={`home-map__tile ${tone}${match}`} aria-label={`Abrir ${description}`}
-            aria-current={account.key === selected || undefined} onClick={() => onOpen(account.key)}>
+            aria-current={account.key === selected || undefined} onClick={() => onOpen(account.key)}
+            style={shade ? { '--tile': shade.color } as CSSProperties : undefined}>
             <span className="home-map__name">{account.name}</span>
             {account.code && <small className="home-map__code">{account.code}</small>}
             <span className="home-map__figures"><b className="home-map__amount">{amountLabel(account.amount)}</b>

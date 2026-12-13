@@ -89,7 +89,7 @@
 .home-figure--month { min-width: 11.5rem; }
 .home-figure--month .home-figure__value { font-size: 26px; letter-spacing: -.5px; }
 .home-figure__share { width: clamp(140px, 13vw, 320px); height: 10px; margin: 4px 0; overflow: hidden; border-radius: 5px; background: var(--color-surface-muted); }
-.home-figure__share i { display: block; height: 100%; border-radius: 5px; background: var(--color-focus); }
+.home-figure__share i { display: block; height: 100%; border-radius: 5px; background: var(--color-chart-strong); }
 .home-spend__empty { padding: 32px 0; border-top: 1px solid var(--color-line-soft); }
 
 /* Gráfico mensual: alto fijo, cada barra exactamente proporcional al mayor mes y con su cifra a la vista. */
@@ -101,7 +101,7 @@
 .home-chart__column { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
 .home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 13px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-chart__bar { flex: none; width: 100%; max-width: 64px; height: calc((100% - 24px) * var(--r)); border-radius: 6px 6px 0 0; background: var(--color-chart-bar); }
-.home-chart__column.is-current .home-chart__bar { background: var(--color-focus); }
+.home-chart__column.is-current .home-chart__bar { background: var(--color-chart-strong); }
 .home-chart__column.is-current .home-chart__value { color: var(--color-ink); font-weight: 600; }
 .home-chart__months { display: flex; gap: var(--chart-gap); margin: 10px 0 0 var(--chart-axis); }
 .home-chart__months span { flex: 1 1 0; min-width: 0; color: var(--admin-muted); font-size: 14px; text-align: center; text-transform: capitalize; }
@@ -172,18 +172,18 @@
 .home-recent a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 /* La compra cuya ficha está abierta queda marcada en su lista. */
 .home-sheet { display: contents; }
-/* La ficha de cuenta lleva la cabecera en azul oscuro, sin el filo claro del borde. El fondo repite ese azul arriba para
-   que tampoco asome blanco en las esquinas redondeadas. */
-.home-sheet--account .purchase-sheet { border: 0; background: linear-gradient(var(--color-focus) 80px, var(--color-surface) 80px); }
-.home-sheet--account .purchase-sheet__header { border-bottom-color: var(--color-focus); background: var(--color-focus); color: var(--color-on-primary); }
+/* La cabecera de la ficha de cuenta toma el color de su bloque (`--sheet-tone`), sin el filo claro del borde. El fondo lo
+   repite arriba para que tampoco asome blanco en las esquinas redondeadas. */
+.home-sheet--account .purchase-sheet { border: 0; background: linear-gradient(var(--sheet-tone) 80px, var(--color-surface) 80px); }
+.home-sheet--account .purchase-sheet__header { border-bottom-color: var(--sheet-tone); background: var(--sheet-tone); color: var(--sheet-ink); }
 .home-sheet--account .purchase-sheet__header :is(.purchase-sheet__eyebrow, .purchase-sheet__rut, .purchase-sheet__identity h2, .purchase-sheet__bar .cenit-button--quiet) { color: inherit; }
-.home-recent a[aria-current="true"], .home-table tr.is-open > * { background: color-mix(in srgb, var(--color-focus) 16%, var(--color-surface)); }
+.home-recent a[aria-current="true"], .home-table tr.is-open > * { background: color-mix(in srgb, var(--color-chart-strong) 12%, var(--color-surface)); }
 
 /* Cada mes con compras es un botón: se marca pintando su barra, sin fondo (se salía del gráfico); al elegirlo, las demás se atenúan. */
 button.home-chart__column { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 button.home-chart__column:focus-visible { outline: 0; }
 button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-.home-chart__column.is-selected .home-chart__bar { background: var(--color-focus); }
+.home-chart__column.is-selected .home-chart__bar { background: var(--color-chart-strong); }
 .home-chart__column.is-selected .home-chart__value, .home-chart__months .is-selected { color: var(--color-ink); font-weight: 600; }
 .home-chart--picked .home-chart__column:not(.is-selected) .home-chart__bar { background: color-mix(in srgb, var(--color-chart-bar) 45%, var(--color-surface)); }
 
@@ -219,14 +219,9 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-map__cell { position: absolute; box-sizing: border-box; padding: 3px; container-type: size; }
 .home-map__tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; box-sizing: border-box; width: 100%; height: 100%; padding: clamp(10px, 1vw, 16px); overflow: hidden; border: 0; border-radius: var(--radius-md);
   background: var(--tile, var(--color-chart-bar)); color: var(--tile-ink, var(--color-ink)); font: inherit; text-align: left; cursor: pointer; transition: filter 150ms ease-out, opacity 150ms ease-out; }
-/* Tono de cada cuenta según su gasto, más oscuro cuanto más se gastó. */
-.home-shade-0 { --tile: var(--color-focus); --tile-ink: var(--color-on-primary); }
-.home-shade-1 { --tile: var(--color-chart-bar); }
-.home-shade-2 { --tile: color-mix(in srgb, var(--color-chart-bar) 74%, var(--color-surface)); }
-.home-shade-3 { --tile: color-mix(in srgb, var(--color-chart-bar) 56%, var(--color-surface)); }
-.home-shade-4 { --tile: color-mix(in srgb, var(--color-chart-bar) 40%, var(--color-surface)); }
-.home-shade-5 { --tile: color-mix(in srgb, var(--color-chart-bar) 27%, var(--color-surface)); }
-.home-shade-tail { --tile: color-mix(in srgb, var(--color-chart-bar) 15%, var(--color-surface)); }
+/* Color de cada cuenta según su gasto, de azul oscuro a muy claro (`--tile` llega desde `accountTone`). */
+.home-shade-dark { --tile-ink: var(--color-on-primary); }
+.home-shade-light { --tile-ink: var(--color-board-ink); }
 .home-shade-muted { --tile: var(--color-surface-chip); --tile-ink: var(--color-ink-secondary); }
 .home-map__tile.home-shade-muted { box-shadow: inset 0 0 0 1px var(--color-line); }
 .home-map__tile:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
@@ -234,13 +229,13 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-map__tile.is-dim { opacity: .3; }
 .home-map__tile.is-match { box-shadow: inset 0 0 0 2px var(--color-ink), inset 0 0 0 3px var(--color-surface); }
 .home-map__tile.is-target { box-shadow: inset 0 0 0 4px var(--color-ink), inset 0 0 0 6px var(--color-surface); }
-.home-map__tile[aria-current="true"] { box-shadow: inset 0 0 0 3px var(--color-ink); }
-.home-map__name { display: -webkit-box; flex: none; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; font-weight: 600; line-height: 20px; overflow-wrap: break-word; hyphens: auto; }
-.home-map__code { font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.home-map__tile[aria-current="true"] { box-shadow: inset 0 0 0 3px var(--color-ink), inset 0 0 0 5px var(--color-surface); }
+.home-map__name { display: -webkit-box; flex: none; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: calc(15px * var(--map-text, 1)); font-weight: 600; line-height: calc(20px * var(--map-text, 1)); overflow-wrap: break-word; hyphens: auto; }
+.home-map__code { font-size: calc(13px * var(--map-text, 1)); line-height: calc(18px * var(--map-text, 1)); font-variant-numeric: tabular-nums; }
 .home-map__figures { display: grid; gap: 1px; margin-top: auto; }
 /* El monto escala con el ancho de su bloque (cqi) para leerse completo: «$1.825.000» mide unas seis veces su letra. */
-.home-map__amount { overflow: hidden; font-size: clamp(14px, min(13cqi, 1.3vw), 26px); font-weight: 600; line-height: 1.2; letter-spacing: -.3px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.home-map__part { overflow: hidden; font-size: 14px; line-height: 19px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.home-map__amount { overflow: hidden; font-size: clamp(14px, min(13cqi, 1.3vw), calc(20px + 40px * (var(--map-text, 1) - 1))); font-weight: 600; line-height: 1.2; letter-spacing: -.3px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.home-map__part { overflow: hidden; font-size: calc(14px * var(--map-text, 1)); line-height: calc(19px * var(--map-text, 1)); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 /* Menos espacio, menos detalle: primero el código y la cantidad de compras, luego el monto; al final queda sólo el
    porcentaje y, en un bloque mínimo, nada (el título y el nombre del botón conservan todo). */
 @container (min-height: 190px) { .home-map__name { -webkit-line-clamp: 3; } }
@@ -261,7 +256,7 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-account__months li { display: grid; grid-template-rows: 16px 56px 18px; justify-items: center; align-items: end; min-width: 0; color: var(--color-ink-secondary); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-account__months i { display: block; width: 100%; max-width: 32px; border-radius: 4px 4px 0 0; background: var(--color-chart-bar); }
 .home-account__months small { color: var(--color-ink-muted); font-size: 12px; text-transform: capitalize; }
-.home-account__months .is-selected i { background: var(--color-focus); }
+.home-account__months .is-selected i { background: var(--color-chart-strong); }
 .home-account__months .is-selected :is(span, small) { color: var(--color-ink); font-weight: 600; }
 .home-account__list { margin: 8px -10px 0; padding: 0; list-style: none; }
 .home-account__list li + li { border-top: 1px solid var(--color-line-soft); }
@@ -312,7 +307,7 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-project .home-bars__value { display: flex; align-items: baseline; gap: 6px; }
 .home-project .home-bars__value b { font-size: 14px; }
 .home-project .home-bars__track { height: 8px; }
-.home-project .home-bars__track i { background: var(--color-focus); }
+.home-project .home-bars__track i { background: var(--color-chart-strong); }
 .home-project .home-bars__track i.is-muted { background: var(--color-line-input); }
 .home-card__rest { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--color-line-soft); color: var(--admin-muted); font-size: 14px; line-height: 20px; }
 
@@ -355,7 +350,7 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
   .home-table tr.is-link:hover > * { background: var(--color-surface-hover); }
   .home-recent a:hover { background: var(--color-surface); }
   .home-account__list button:not([aria-expanded="true"]):hover { background: var(--color-surface-hover); }
-  .home-chart button.home-chart__column:hover .home-chart__bar { background: var(--color-focus); }
+  .home-chart button.home-chart__column:hover .home-chart__bar { background: var(--color-chart-strong); }
   .home-chart button.home-chart__column:hover .home-chart__value { color: var(--color-ink); font-weight: 600; }
   .home-heading > a:hover { color: var(--color-ink); }
   .home-project-empty__others a:hover { background: var(--color-surface-hover); }

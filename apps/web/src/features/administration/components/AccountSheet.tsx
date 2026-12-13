@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
@@ -12,7 +12,7 @@ import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { capitalizeFirst, companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { compactAmount, percent, share } from './charts.js';
 import { monthLabel, purchasesLabel } from './labels.js';
-import type { PeriodAccount } from '../model/accounts.js';
+import type { accountTone, PeriodAccount } from '../model/accounts.js';
 import { monthRange } from '../model/selection.js';
 import '../../purchases/records.css';
 
@@ -20,8 +20,10 @@ import '../../purchases/records.css';
  * Ficha de una cuenta contable sobre Inicio: cuánto lleva gastado, cómo se repartió en el año y sus compras, a la vista
  * y con desplazamiento. Elegir una compra la muestra al lado, sin ir al Registro de compras.
  */
-export function AccountSheet({ account, neighbours, total, year, month, returnTo, onNavigate, onClose }: {
+export function AccountSheet({ account, shade, neighbours, total, year, month, returnTo, onNavigate, onClose }: {
   account: PeriodAccount; neighbours: string[];
+  /** Color de su bloque, para la cabecera; sin cuenta contable o sin bloque, gris. */
+  shade: ReturnType<typeof accountTone> | null;
   /** Gasto del período, para la parte que representa la cuenta. */
   total: string; year: string; month: number | null;
   returnTo: string; onNavigate: (key: string) => void; onClose: () => void;
@@ -54,7 +56,9 @@ export function AccountSheet({ account, neighbours, total, year, month, returnTo
   const summaryText = [`${account.name}${account.code ? ` · Cuenta ${account.code}` : ''}`, `Gasto en ${period}: ${amountLabel(account.amount)} (${part} ${scope}, ${purchasesLabel(account.count)})`,
     ...rows.map(row => `${dateLabel(row.recordDate)} · ${row.requestNumber} · ${amountLabel(row.totalAmount)} · ${sentenceCase(row.description)}`)].join('\n');
 
-  return <div className="purchase-records home-sheet home-sheet--account">
+  const colors = { '--sheet-tone': shade?.color ?? 'var(--color-surface-chip)', '--sheet-ink': shade?.dark ? 'var(--color-on-primary)' : 'var(--color-board-ink)' } as CSSProperties;
+
+  return <div className="purchase-records home-sheet home-sheet--account" style={colors}>
     <SideSheet id={account.key} state="ready" titleId="account-sheet-title" loadingLabel="Cargando la cuenta…" tone="info"
       neighbours={neighbours} navigationLabels={{ group: 'Recorrer las cuentas', previous: 'Cuenta anterior', next: 'Cuenta siguiente' }} onNavigate={onNavigate} onClose={onClose} onAsideClose={peek.close}
       aside={peek.id && <PurchasePeek id={peek.id} label="Compra de esta cuenta" returnTo={returnTo} closing={peek.closing} onClose={peek.close} onExited={peek.exited} />}
