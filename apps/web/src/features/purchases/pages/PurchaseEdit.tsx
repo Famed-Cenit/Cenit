@@ -23,6 +23,7 @@ export function PurchaseEdit() {
   const initial = useRef<{ draft: PurchaseDraft; version: number } | null>(null);
   const [draft, setDraft] = useState<PurchaseDraft | null>(null);
   const [problems, setProblems] = useState<ContractProblem[]>([]);
+  const [submitted, setSubmitted] = useState(false);
   const saved = useRef(false), active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
@@ -48,7 +49,8 @@ export function PurchaseEdit() {
     event.preventDefault();
     if (!draft || !initial.current || mutation.isPending || !dirty) return;
     const payload = preparePayload(draft), errors = payloadProblems(payload);
-    setProblems(errors); if (!errors.length) mutation.mutate({ expectedVersion: initial.current.version, ...payload });
+    setProblems(errors); if (errors.length) return;
+    setSubmitted(true); mutation.mutate({ expectedVersion: initial.current.version, ...payload });
   }}>
     <Link className="purchase-back-link" to={detailPath} state={{ purchasesReturnTo: returnToList }} onClick={back}><ArrowLeftIcon size={16} aria-hidden="true" />Volver a la compra</Link>
     {query.isError ? <PurchaseReadError error={query.error} returnTo={returnToList} onRetry={() => { void query.refetch(); }} />
@@ -56,7 +58,7 @@ export function PurchaseEdit() {
         <div className="purchase-page-heading"><div><h1>Editar compra</h1><p>Corrige la copia guardada en Cenit; en Oracle no cambia nada.</p></div>
           <div className="purchase-heading-actions"><button className="cenit-button cenit-button--primary" type="submit" disabled={!dirty || mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando cambios…' : 'Guardar cambios'}</button></div></div>
         {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus cambios siguen aquí.</p>}
-        {draft ? <RecordForm purchaseId={id} heading={`Solicitud ${record?.record.requestNumber ?? ''}`} draft={draft} problems={problems} disabled={mutation.isPending}
+        {draft ? <RecordForm purchaseId={id} heading={`Solicitud ${record?.record.requestNumber ?? ''}`} draft={draft} problems={problems} disabled={mutation.isPending} submitted={submitted}
           onChange={next => { setDraft(next); setProblems([]); mutation.reset(); }} /> : <PurchaseEditSkeleton />}
       </>}
   </form>;
