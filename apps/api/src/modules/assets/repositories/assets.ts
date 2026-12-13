@@ -6,6 +6,7 @@ import type {
 } from '@cenit/contracts/assets';
 import { assetKinds } from '@cenit/contracts/assets';
 import { ApiError } from '../../../infrastructure/errors.js';
+import type { UfLookup } from '../services/uf.js';
 
 type Db = Pick<PoolClient, 'query'>;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -13,12 +14,13 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 const today = `(now() AT TIME ZONE 'America/Santiago')::date`;
 const code = (alias: string) => `('BN-' || lpad(${alias}.number::text, 4, '0'))`;
 const folio = (alias: string) => `(lpad(${alias}.number::text, 3, '0') || '/' || ${alias}.year)`;
-const dataColumns = ['kind', 'quantity', 'description', 'inventory_number', 'brand', 'model', 'serial_number', 'furniture_type', 'material', 'dimensions', 'area', 'system_part', 'wall_mounted', 'assembled', 'notes', 'purchase_id'] as const;
-const dataValues = (input: CreateAsset | UpdateAsset) => [input.kind, input.quantity, input.description, input.inventoryNumber, input.brand, input.model, input.serialNumber,
-  input.furnitureType, input.material, input.dimensions, input.area, input.systemPart, input.wallMounted, input.assembled, input.notes, input.purchaseId];
+const dataColumns = ['kind', 'quantity', 'description', 'inventory_number', 'brand', 'model', 'serial_number', 'furniture_type', 'material', 'dimensions', 'area', 'system_part', 'wall_mounted', 'assembled', 'notes', 'purchase_id', 'unit_value', 'uf_value', 'uf_date'] as const;
+type Uf = AssetDetail['uf'];
+const dataValues = (input: CreateAsset | UpdateAsset, uf: Uf) => [input.kind, input.quantity, input.description, input.inventoryNumber, input.brand, input.model, input.serialNumber,
+  input.furnitureType, input.material, input.dimensions, input.area, input.systemPart, input.wallMounted, input.assembled, input.notes, input.purchaseId, input.unitValue, uf?.value ?? null, uf?.date ?? null];
 
 // Un bien con su responsable y préstamo vigente; el estado se calcula, nunca se guarda.
-const assetRows = `SELECT a.*, ${code('a')} AS code, a.registered_on::text AS registered_text,
+const assetRows = `SELECT a.*, ${code('a')} AS code, a.registered_on::text AS registered_text, a.uf_date::text AS uf_text,
   p.id AS person_id, p.name AS person_name, p.unit AS person_unit, p.active AS person_active,
   l.id AS loan_id, ${folio('l')} AS loan_number, b.name AS borrower_name, l.loaned_on::text AS loaned_text, l.due_on::text AS due_text,
   CASE WHEN l.id IS NOT NULL AND l.due_on < ${today} THEN 'vencido' WHEN l.id IS NOT NULL THEN 'prestamo'
@@ -58,7 +60,17 @@ function words(q?: string) {
 }
 
 export class AssetRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pool, private readonly lookupUf: UfLookup = async () => null) {}
+  /** UF para clasificar: la del día de la compra asociada o, sin compra, la del alta. Se consulta fuera de la transacción. */
+  private async ufFor(unitValue: string | null, purchaseId: string | null, registeredOn: string, stored: Uf = null): Promise<Uf> {
+    if (!unitValue) return null;
+    const purchased = purchaseId ? (await this.pool.query('SELECT record_date::text AS d FROM cenit.purchase_requests WHERE id = $1', [purchaseId])).rows[0]?.d as string | undefined : undefined;
+    const date = purchased ?? registeredOn;
+    if (stored?.date === date) return stored;
+    const value = await this.lookupUf(date);
+    return value ? { value, date } : null;
+  }
+  async uf(date: string) { return { date, value: await this.lookupUf(date) }; }
   private async transaction<T>(run: (db: PoolClient) => Promise<T>, readOnly = false): Promise<T> {
     const db = await this.pool.connect();
     try {
@@ -105,7 +117,7 @@ export class AssetRepository {
   }
 
   private async detail(db: Db, id: string): Promise<AssetDetail | null> {
-    const { rows: [row] } = await db.query(`SELECT s.*, s.created_at AS asset_created_at, ${personColumns('p', 'c_')}, r.request_number, r.description AS purchase_description
+    const { rows: [row] } = await db.query(`SELECT s.*, s.created_at AS asset_created_at, ${personColumns('p', 'c_')}, r.request_number, r.description AS purchase_description, r.record_date::text AS purchase_date
       FROM (${assetRows}) s LEFT JOIN cenit.asset_people p ON p.id = s.custodian_id LEFT JOIN cenit.purchase_requests r ON r.id = s.purchase_id WHERE s.id = $1`, [id]);
     if (!row) return null;
     const { rows: events } = await db.query(`SELECT e.*, e.occurred_on::text AS occurred_text, p.name AS person_name, u.name AS creator_name,
@@ -116,9 +128,10 @@ export class AssetRepository {
     return {
       ...listItem(row), kind: row.kind, quantity: row.quantity, description: row.description, furnitureType: row.furniture_type, area: row.area,
       systemPart: row.system_part, wallMounted: row.wall_mounted, assembled: row.assembled, notes: row.notes, purchaseId: row.purchase_id,
+      unitValue: row.unit_value, uf: row.uf_value ? { value: row.uf_value, date: row.uf_text } : null,
       registeredOn: row.registered_text, version: row.version, createdAt: row.asset_created_at.toISOString(),
       custodian: row.c_id ? person(row, 'c_') : null,
-      purchase: row.purchase_id ? { id: row.purchase_id, requestNumber: row.request_number, description: row.purchase_description } : null,
+      purchase: row.purchase_id ? { id: row.purchase_id, requestNumber: row.request_number, description: row.purchase_description, recordDate: row.purchase_date } : null,
       events: events.map((event): AssetEvent => ({
         id: event.id, kind: event.kind, occurredOn: event.occurred_text, createdAt: event.created_at.toISOString(), createdBy: event.creator_name,
         person: event.person_name, locationFrom: event.location_from, locationTo: event.location_to, note: event.note,
@@ -126,7 +139,12 @@ export class AssetRepository {
       })),
     };
   }
-  async get(id: string) { return this.transaction(db => this.detail(db, id), true); }
+  async get(id: string) {
+    const record = await this.transaction(db => this.detail(db, id), true);
+    // Si la UF no se pudo obtener al guardar, se vuelve a consultar para mostrar la clasificación.
+    if (record?.unitValue && !record.uf) record.uf = await this.ufFor(record.unitValue, record.purchaseId, record.registeredOn);
+    return record;
+  }
 
   private async checkReferences(db: Db, input: { purchaseId: string | null; custodianId?: string | null }) {
     if (input.purchaseId && !(await db.query('SELECT 1 FROM cenit.purchase_requests WHERE id = $1', [input.purchaseId])).rowCount)
@@ -139,30 +157,33 @@ export class AssetRepository {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [randomUUID(), event.assetId, event.kind, event.occurredOn, event.personId ?? null,
       event.locationFrom ?? null, event.locationTo ?? null, event.note ?? null, event.deliveryId ?? null, event.loanId ?? null, actor]);
   }
-  private async insertAsset(db: Db, actor: string, input: CreateAsset): Promise<string> {
+  private async insertAsset(db: Db, actor: string, input: CreateAsset, uf: Uf): Promise<string> {
     const id = randomUUID();
     await db.query(`INSERT INTO cenit.assets (id, operation_id, ${dataColumns.join(', ')}, location, custodian_id, registered_on, created_by)
-      VALUES ($1, $2, ${dataColumns.map((_, i) => `$${i + 3}`).join(', ')}, $19, $20, $21, $22)`,
-    [id, input.operationId, ...dataValues(input), input.location, input.custodianId, input.registeredOn, actor]);
+      VALUES ($1, $2, ${dataColumns.map((_, i) => `$${i + 3}`).join(', ')}, $22, $23, $24, $25)`,
+    [id, input.operationId, ...dataValues(input, uf), input.location, input.custodianId, input.registeredOn, actor]);
     await this.event(db, actor, { assetId: id, kind: 'alta', occurredOn: input.registeredOn, personId: input.custodianId, locationTo: input.location });
     return id;
   }
 
   async create(input: CreateAsset, actor: string): Promise<{ created: boolean; record: AssetDetail }> {
+    const uf = await this.ufFor(input.unitValue, input.purchaseId, input.registeredOn);
     return this.transaction(async db => {
       const existing = await db.query('SELECT id FROM cenit.assets WHERE created_by = $1 AND operation_id = $2', [actor, input.operationId]);
       if (existing.rows[0]) return { created: false, record: (await this.detail(db, existing.rows[0].id))! };
       await this.checkReferences(db, input);
-      const id = await this.insertAsset(db, actor, input);
+      const id = await this.insertAsset(db, actor, input, uf);
       return { created: true, record: (await this.detail(db, id))! };
     });
   }
 
   async update(id: string, input: UpdateAsset, actor: string): Promise<AssetDetail> {
+    const current = (await this.pool.query('SELECT registered_on::text AS registered, uf_value, uf_date::text AS uf_day FROM cenit.assets WHERE id = $1', [id])).rows[0];
+    const uf = current ? await this.ufFor(input.unitValue, input.purchaseId, current.registered, current.uf_value ? { value: current.uf_value, date: current.uf_day } : null) : null;
     return this.transaction(async db => {
       await this.checkReferences(db, input);
       const { rowCount } = await db.query(`UPDATE cenit.assets SET ${dataColumns.map((column, i) => `${column} = $${i + 3}`).join(', ')}, version = version + 1
-        WHERE id = $1 AND version = $2`, [id, input.expectedVersion, ...dataValues(input)]);
+        WHERE id = $1 AND version = $2`, [id, input.expectedVersion, ...dataValues(input, uf)]);
       if (!rowCount) await this.conflict(db, id);
       await this.event(db, actor, { assetId: id, kind: 'edicion', occurredOn: (await db.query(`SELECT ${today}::text AS d`)).rows[0].d, note: 'Datos del bien actualizados.' });
       return (await this.detail(db, id))!;
@@ -235,6 +256,9 @@ export class AssetRepository {
   }
 
   async createDelivery(input: CreateDelivery, actor: string): Promise<{ created: boolean; record: Delivery }> {
+    // Los bienes nuevos de la entrega se clasifican con la UF de ese día.
+    const priced = input.items.find(item => 'newAsset' in item && item.newAsset.unitValue);
+    const uf = priced ? await this.ufFor((priced as { newAsset: { unitValue: string } }).newAsset.unitValue, null, input.deliveredOn) : null;
     return this.transaction(async db => {
       const existing = await db.query('SELECT id FROM cenit.asset_deliveries WHERE created_by = $1 AND operation_id = $2', [actor, input.operationId]);
       if (existing.rows[0]) return { created: false, record: (await this.delivery(db, existing.rows[0].id))! };
@@ -261,7 +285,7 @@ export class AssetRepository {
             locationFrom: destination && destination !== current.location ? current.location : null, locationTo: destination && destination !== current.location ? destination : null, note: input.reason });
         } else {
           const blank = { inventoryNumber: null, model: null, furnitureType: null, material: null, dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null };
-          assetId = await this.insertAsset(db, actor, { ...blank, ...item.newAsset, operationId: randomUUID(), location: destination ?? receiver.unit ?? 'Sin ubicación informada', custodianId: null, registeredOn: input.deliveredOn });
+          assetId = await this.insertAsset(db, actor, { ...blank, ...item.newAsset, operationId: randomUUID(), location: destination ?? receiver.unit ?? 'Sin ubicación informada', custodianId: null, registeredOn: input.deliveredOn }, item.newAsset.unitValue ? uf : null);
           await db.query('UPDATE cenit.assets SET custodian_id = $2 WHERE id = $1', [assetId, input.receiverId]);
           await this.event(db, actor, { assetId, kind: 'entrega', occurredOn: input.deliveredOn, personId: input.receiverId, deliveryId: id, note: input.reason });
         }

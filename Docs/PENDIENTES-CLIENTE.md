@@ -19,3 +19,14 @@ Funcionamiento vigente en [Arquitectura › Compras](ARQUITECTURA.md#compras) y 
 | Varias líneas | La cabecera toma la cuenta de cargo de la primera línea | ¿Hay SI con líneas cargadas a cuentas o proyectos distintos? ¿Cómo las anota en el Excel? |
 | Proyectos por primer dígito | 3 = aporte público (confirmado por el equipo); 1, 2 y 4 sólo como agrupación interna | ¿Qué significan los proyectos que empiezan por 1, 2 y 4? |
 | Inicio | Tablero visual filtrado por unidad; el proyecto se busca arriba y filtra todo, sin gráficos propios | ¿Le basta con buscar un proyecto para ver en qué se gastó, o necesita compararlos entre sí? |
+
+## Bienes (valor e inventariable)
+
+Funcionamiento vigente en [Arquitectura › Bienes](ARQUITECTURA.md#bienes-propuesta-general).
+
+| Tema | Supuesto en uso | Qué preguntar |
+|---|---|---|
+| Umbral | Inventariable si una unidad supera 10 UF; la cantidad no se multiplica | ¿Se mide por unidad o por el total de la compra? ¿Un bien de exactamente 10 UF es inventariable? |
+| Valor | Lo que se escriba en «Valor unitario» | ¿Se anota con o sin IVA? |
+| Fecha de la UF | La de la compra asociada o, sin compra, la del alta | ¿Qué fecha usan para convertir a UF? |
+| Formulario de alta | Se puede descargar para cualquier bien | ¿Se usa también para los no inventariables? |

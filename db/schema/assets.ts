@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, primaryKey, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, numeric, primaryKey, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { cenit } from './academic.js';
 import { accounts } from './auth.js';
 import { purchaseRequests } from './purchases.js';
@@ -27,11 +27,15 @@ export const assets = cenit.table('assets', {
   notes: text('notes'), location: text('location').notNull(), custodianId: uuid('custodian_id').references(() => assetPeople.id),
   purchaseId: uuid('purchase_id').references(() => purchaseRequests.id, { onDelete: 'set null' }), registeredOn: date('registered_on').notNull(),
   searchText: text('search_text').generatedAlwaysAs(sql`cenit.normalize_purchase_search(description || ' ' || coalesce(inventory_number, '') || ' ' || coalesce(brand, '') || ' ' || coalesce(model, '') || ' ' || coalesce(serial_number, '') || ' ' || location || ' ' || coalesce(material, '') || ' ' || coalesce(furniture_type, ''))`),
+  // Valor de una unidad en pesos y la UF del día de adquisición con que se clasifica (inventariable sobre 10 UF).
+  unitValue: numeric('unit_value', { precision: 12, scale: 0 }), ufValue: numeric('uf_value', { precision: 10, scale: 2 }), ufDate: date('uf_date'),
   version: integer('version').notNull().default(1),
   createdBy: uuid('created_by').notNull().references(() => accounts.id), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [unique('asset_operation').on(t.createdBy, t.operationId), index('asset_custodian').on(t.custodianId),
   check('asset_kind', sql`${t.kind} IN ('equipo_computacional','equipo','mueble','maquinaria','construccion','accesorio','otro')`),
   check('asset_quantity', sql`${t.quantity} BETWEEN 1 AND 9999`), check('asset_version', sql`${t.version} > 0`),
+  check('asset_unit_value', sql`${t.unitValue} IS NULL OR ${t.unitValue} > 0`),
+  check('asset_uf', sql`(${t.ufValue} IS NULL AND ${t.ufDate} IS NULL) OR (${t.unitValue} IS NOT NULL AND ${t.ufValue} > 0 AND ${t.ufDate} IS NOT NULL)`),
   requiredText(t.description, 'asset_description', 500), requiredText(t.location, 'asset_location'), optionalText(t.notes, 'asset_notes', 1000),
   optionalText(t.inventoryNumber, 'asset_inventory_number', 60), optionalText(t.serialNumber, 'asset_serial_number', 120), optionalText(t.area, 'asset_area', 60),
   ...[t.brand, t.model, t.furnitureType, t.material, t.dimensions].map((column, i) => optionalText(column, `asset_text_${i}`)),

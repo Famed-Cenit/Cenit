@@ -1,6 +1,6 @@
 import type {
   AssetDetail, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan, Delivery, DeliveryListResponse,
-  DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, UpdateAsset,
+  DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, Uf, UpdateAsset,
 } from '@cenit/contracts/assets';
 import { api, HttpError } from '../../../shared/lib/http.js';
 
@@ -18,6 +18,7 @@ export const assetKeys = { all: ['assets'] as const };
 export const getAssetSummary = async (signal?: AbortSignal) => json<AssetSummary>(await api(`${base}/summary`, { signal }));
 export const listAssets = async (filters: Partial<AssetListQuery>, signal?: AbortSignal) => await (await api(`${base}${query(filters)}`, { signal })).json() as AssetListResponse;
 export const getAsset = async (id: string, signal?: AbortSignal) => json<AssetDetail>(await api(`${base}/${id}`, { signal }));
+export const getUf = async (date: string, signal?: AbortSignal) => json<Uf>(await api(`${base}/uf?date=${date}`, { signal }));
 export const createAsset = async (input: CreateAsset) => json<AssetDetail>(await api(base, send('POST', input)));
 export const updateAsset = async (id: string, input: UpdateAsset) => json<AssetDetail>(await api(`${base}/${id}`, send('PUT', input)));
 export const relocateAsset = async (id: string, input: AssetLocation) => json<AssetDetail>(await api(`${base}/${id}/location`, send('POST', input)));

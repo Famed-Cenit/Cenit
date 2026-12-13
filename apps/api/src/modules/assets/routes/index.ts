@@ -3,7 +3,7 @@ import { ErrorResponseSchema } from '@cenit/contracts';
 import {
   AssetListQuerySchema, AssetListResponseSchema, AssetLocationSchema, AssetParamsSchema, AssetResponseSchema, AssetSummarySchema, CreateAssetSchema, CreateDeliverySchema,
   CreateLoanSchema, DeliveryListResponseSchema, DeliveryResponseSchema, DocumentListQuerySchema, LoanListResponseSchema, LoanResponseSchema, PeopleQuerySchema,
-  PeopleResponseSchema, PersonInputSchema, PersonResponseSchema, PersonStatusSchema, ReturnLoanSchema, UpdateAssetSchema,
+  PeopleResponseSchema, PersonInputSchema, PersonResponseSchema, PersonStatusSchema, ReturnLoanSchema, UfQuerySchema, UfResponseSchema, UpdateAssetSchema,
   type AssetListQuery, type AssetLocation, type CreateAsset, type CreateDelivery, type CreateLoan, type DocumentListQuery, type PeopleQuery, type PersonInput, type ReturnLoan, type UpdateAsset,
 } from '@cenit/contracts/assets';
 import type { Authenticate } from '../../auth/services/principal.js';
@@ -62,6 +62,9 @@ export async function assetRoutes(app: FastifyInstance, options: { repository: A
     const result = await repository.create(request.body, actor(request));
     return reply.code(result.created ? 201 : 200).send({ data: result.record });
   });
+
+  app.get<{ Querystring: { date: string } }>('/uf', { onRequest: access, schema: { querystring: UfQuerySchema, response: { 200: UfResponseSchema, ...errors } } },
+    async request => ({ data: await repository.uf(request.query.date) }));
 
   app.get<{ Querystring: PeopleQuery }>('/people', { onRequest: access, preValidation: async request => { const q = request.query as Record<string, unknown>; if (typeof q.q === 'string') { q.q = q.q.trim(); if (!q.q) delete q.q; } },
     schema: { querystring: PeopleQuerySchema, response: { 200: PeopleResponseSchema, ...errors } } }, async request => ({ data: await repository.people(request.query) }));

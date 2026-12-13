@@ -15,10 +15,11 @@ import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
 import { useAuth } from '../../auth/model/session.js';
+import { ValueField } from '../components/ValueField.js';
 import '../assets.css';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 
-type Line = { key: string; asset?: AssetListItem; fresh?: { kind: AssetKind; quantity: string; description: string; brand: string; serialNumber: string } };
+type Line = { key: string; asset?: AssetListItem; fresh?: { kind: AssetKind; quantity: string; description: string; brand: string; serialNumber: string; unitValue: string } };
 const toItem = (line: Line): DocItem => line.asset
   ? { key: line.key, assetId: line.asset.id, code: line.asset.code, quantity: line.asset.quantity, description: line.asset.description, brand: line.asset.brand, serialNumber: line.asset.serialNumber, kind: line.asset.kind,
     detail: line.asset.custodian ? `hoy con ${line.asset.custodian.name}` : 'sin responsable' }
@@ -74,7 +75,7 @@ export function DeliveryCreate() {
         operationId: operation.current, receiverId: receiver!.id, deliveredOn: date, reason: reason.trim(), destination: nullable(destination),
         giverName: giver.trim(), giverPosition: nullable(giverPosition), giverUnit: nullable(giverUnit), notes: nullable(notes),
         items: lines.map((line): DeliveryItemInput => line.asset ? { assetId: line.asset.id }
-          : { newAsset: { kind: line.fresh!.kind, quantity: Number(line.fresh!.quantity), description: line.fresh!.description.trim(), brand: nullable(line.fresh!.brand), serialNumber: nullable(line.fresh!.serialNumber) } }),
+          : { newAsset: { kind: line.fresh!.kind, quantity: Number(line.fresh!.quantity), description: line.fresh!.description.trim(), brand: nullable(line.fresh!.brand), serialNumber: nullable(line.fresh!.serialNumber), unitValue: line.fresh!.unitValue || null } }),
       });
       await client.invalidateQueries({ queryKey: ['assets'] });
       setReceiver(null); setReason(''); setLines([]);
@@ -110,10 +111,11 @@ export function DeliveryCreate() {
                 <TextField id="fresh-quantity" label="Cantidad" value={fresh.quantity} inputMode="numeric" onChange={quantity => setFresh({ ...fresh, quantity })} />
                 <TextField id="fresh-brand" label="Marca" optional value={fresh.brand} onChange={brand => setFresh({ ...fresh, brand })} />
                 <TextField id="fresh-serial" label="Número de serie" optional value={fresh.serialNumber} onChange={serialNumber => setFresh({ ...fresh, serialNumber })} />
+                <ValueField id="fresh-value" value={fresh.unitValue} date={date} onChange={unitValue => setFresh({ ...fresh, unitValue })} />
               </div>
               {errors.fresh && <p className="assets-error" role="alert">{errors.fresh}</p>}
               <div><button type="button" className="cenit-button" onClick={addFresh}>Agregar a la entrega</button><button type="button" className="cenit-button cenit-button--quiet" onClick={() => setFresh(null)}>Cancelar</button></div>
-            </div> : !full && <button type="button" className="cenit-button cenit-button--quiet assets-add-row" onClick={() => setFresh({ kind: 'accesorio', quantity: '1', description: '', brand: '', serialNumber: '' })}>
+            </div> : !full && <button type="button" className="cenit-button cenit-button--quiet assets-add-row" onClick={() => setFresh({ kind: 'accesorio', quantity: '1', description: '', brand: '', serialNumber: '', unitValue: '' })}>
               <PlusIcon size={15} aria-hidden="true" />Agregar un bien que no está en el inventario</button>}
           </fieldset>
           <fieldset><legend>3. Detalle de la entrega</legend>

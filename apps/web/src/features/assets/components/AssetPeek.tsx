@@ -8,6 +8,8 @@ import { kinds, sheetTones, statuses } from '../model/labels.js';
 import { assetsBase } from '../model/routes.js';
 import { AssetTile, Avatar, StatusChip } from './AssetsUi.js';
 import { assetFacts } from './AssetSheet.js';
+import { ConditionChip, conditionOf } from './ValueCondition.js';
+import { amountLabel } from '../../purchases/model/fields.js';
 import { SheetError } from './SheetParts.js';
 import { SheetFact, type SheetTone } from '../../../shared/components/SideSheet.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
@@ -74,6 +76,7 @@ export function AssetPeek({ id, label, backTo, backLabel, closing, onClose, onEx
             {asset.custodian && <span>{asset.custodian.unit ?? 'Sin unidad'}</span>}</div>
         </div>
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
+          {asset.unitValue && <SheetFact label="Valor unitario" value={amountLabel(asset.unitValue)} detail={<ConditionChip condition={conditionOf(asset.unitValue, asset.uf)} />} />}
           {assetFacts(asset).map(([label, value]) => value !== null && <SheetFact key={label} label={label} value={value} />)}
         </dl>
       </>}

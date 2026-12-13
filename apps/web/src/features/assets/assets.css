@@ -60,6 +60,9 @@
 .assets-chip--late { background: var(--color-danger-soft); color: var(--color-danger); }
 .assets-chip--review { background: var(--color-warning-soft); color: var(--color-warning); }
 .assets-chip--none { color: var(--color-ink-muted); }
+/* En la tarjeta de la ficha, el estado ocupa el mismo alto que los botones de al lado. */
+.purchase-sheet__payment > .assets-chip { min-height: 44px; gap: 8px; padding: 0 16px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
+.purchase-sheet__payment > .assets-chip::before { width: 8px; height: 8px; }
 
 .assets-state { padding: 24px 16px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface-subtle); color: var(--color-ink-muted); font-size: 13px; }
 .assets-state p { margin: 0 0 10px; }
@@ -102,6 +105,15 @@
 .assets-situation .assets-avatar, .assets-situation__icon { width: 40px; height: 40px; }
 .assets-situation__icon { display: grid; place-items: center; border-radius: 10px; background: var(--color-surface-chip); color: var(--color-icon-active); }
 .assets-situation .cenit-button { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+/* Valor e inventariable: verde si supera 10 UF, gris si no, ámbar si falta la UF. */
+.assets-value--yes .assets-situation__icon { background: var(--color-success-soft); color: var(--color-success-icon); }
+.assets-value--unknown .assets-situation__icon { background: var(--color-warning-soft); color: var(--color-warning); }
+.assets-condition { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--color-line-soft); border-radius: 8px; background: var(--color-surface-chip); color: var(--color-ink-secondary); font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.assets-condition--yes { border-color: var(--color-success-line); background: var(--color-success-soft); color: var(--color-success); }
+.assets-condition--unknown { border-color: transparent; background: var(--color-warning-soft); color: var(--color-warning); }
+.assets-money { position: relative; }
+.assets-money > span { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: var(--color-ink-muted); pointer-events: none; }
+.assets-money > .cenit-input { width: 100%; padding-left: 28px; }
 .assets-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .assets-person > div { min-width: 0; }
 .assets-person strong { display: block; font-weight: 500; overflow-wrap: anywhere; }

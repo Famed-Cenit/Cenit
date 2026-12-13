@@ -8,11 +8,14 @@ import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
+import { CurrencyDollarIcon } from '@phosphor-icons/react/dist/csr/CurrencyDollar';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import type { AssetDetail as Detail, AssetEvent } from '@cenit/contracts/assets';
 import { documentPath, getAsset } from '../api/assets.js';
 import { kinds, sheetTones, statuses } from '../model/labels.js';
+import { ConditionChip, conditionOf } from './ValueCondition.js';
+import { amountLabel } from '../../purchases/model/fields.js';
 import { Avatar, PdfButton, StatusChip, useAssetSummary } from './AssetsUi.js';
 import { RelocateButton, ReturnLoanButton } from './Movements.js';
 import { LoanDue, SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
@@ -39,6 +42,19 @@ function eventText(event: AssetEvent) {
     case 'ubicacion': return { title: 'Cambió de ubicación', detail: [`${event.locationFrom} → ${event.locationTo}`, event.note].filter(Boolean).join(' · ') };
     default: return { title: 'Datos actualizados', detail: event.note ?? '' };
   }
+}
+
+/** Valor unitario y condición en una fila; la condición se distingue por color e ícono. */
+function AssetValue({ asset }: { asset: Detail }) {
+  const condition = asset.unitValue ? conditionOf(asset.unitValue, asset.uf) : null;
+  return <ul className="assets-situation">
+    <li className={`assets-value assets-value--${condition ?? 'empty'}`}>
+      <span className="assets-situation__icon" aria-hidden="true"><CurrencyDollarIcon size={20} weight="duotone" /></span>
+      <div><p>Valor unitario</p><strong className={asset.unitValue ? undefined : 'assets-muted'}>{asset.unitValue ? amountLabel(asset.unitValue) : 'Sin valor registrado'}</strong>
+        {asset.unitValue && asset.quantity > 1 && <span>{asset.quantity} unidades: {amountLabel(String(BigInt(asset.unitValue) * BigInt(asset.quantity)))}</span>}</div>
+      {condition && <ConditionChip condition={condition} />}
+    </li>
+  </ul>;
 }
 
 /** Ficha de un bien, sobre el Inventario: situación actual, datos e historial de movimientos. */
@@ -93,6 +109,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
           </li>
         </ul>
       </SheetCard>
+      <SheetCard title="Valor del bien"><AssetValue asset={asset} /></SheetCard>
       <SheetCard title="Datos del bien">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
           {assetFacts(asset).map(([label, value]) => <SheetFact key={label} label={label} value={value} empty="Sin información" />)}

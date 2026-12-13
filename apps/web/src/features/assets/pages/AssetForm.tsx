@@ -15,16 +15,17 @@ import template from '../components/alta-template.png';
 import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
+import { ValueField } from '../components/ValueField.js';
 import '../assets.css';
 import '../../purchases/records.css';
 
-type Draft = Record<'description' | 'quantity' | 'inventoryNumber' | 'brand' | 'model' | 'serialNumber' | 'furnitureType' | 'material' | 'dimensions' | 'area' | 'notes' | 'location' | 'registeredOn' | 'purchase', string>
+type Draft = Record<'description' | 'quantity' | 'inventoryNumber' | 'brand' | 'model' | 'serialNumber' | 'furnitureType' | 'material' | 'dimensions' | 'area' | 'notes' | 'location' | 'registeredOn' | 'purchase' | 'unitValue', string>
   & { kind: AssetKind; systemPart: boolean; wallMounted: boolean; assembled: boolean };
 const blank = (): Draft => ({ kind: 'equipo_computacional', description: '', quantity: '1', inventoryNumber: '', brand: '', model: '', serialNumber: '', furnitureType: '', material: '', dimensions: '', area: '',
-  notes: '', location: '', registeredOn: today(), purchase: '', systemPart: false, wallMounted: false, assembled: false });
+  notes: '', location: '', registeredOn: today(), purchase: '', unitValue: '', systemPart: false, wallMounted: false, assembled: false });
 const fromAsset = (asset: AssetDetail): Draft => ({ ...blank(), kind: asset.kind, description: asset.description, quantity: String(asset.quantity), inventoryNumber: asset.inventoryNumber ?? '',
   brand: asset.brand ?? '', model: asset.model ?? '', serialNumber: asset.serialNumber ?? '', furnitureType: asset.furnitureType ?? '', material: asset.material ?? '', dimensions: asset.dimensions ?? '',
-  area: asset.area ?? '', notes: asset.notes ?? '', location: asset.location, registeredOn: asset.registeredOn, purchase: asset.purchase?.id ?? '',
+  area: asset.area ?? '', notes: asset.notes ?? '', location: asset.location, registeredOn: asset.registeredOn, purchase: asset.purchase?.id ?? '', unitValue: asset.unitValue ?? '',
   systemPart: asset.systemPart, wallMounted: asset.wallMounted, assembled: asset.assembled });
 
 /** Alta y edición de un bien. Los campos se adaptan al tipo, según lo que pide la Sección Registro. */
@@ -76,7 +77,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
       furnitureType: furniture ? nullable(draft.furnitureType) : null, material: furniture || building ? nullable(draft.material) : null, dimensions: furniture ? nullable(draft.dimensions) : null,
       area: building ? nullable(draft.area) : null, systemPart: ['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && draft.systemPart,
       wallMounted: furniture && draft.wallMounted, assembled: draft.kind === 'equipo_computacional' && draft.assembled, notes: nullable(draft.notes),
-      purchaseId: purchase?.id ?? null,
+      purchaseId: purchase?.id ?? null, unitValue: draft.unitValue || null,
     };
     setBusy(true);
     try {
@@ -134,6 +135,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
                 <TextField id="asset-material" label="Materiales" optional value={draft.material} onChange={set('material')} />
               </>}
               <TextField id="asset-quantity" label="Cantidad" value={draft.quantity} onChange={set('quantity')} error={errors.quantity} inputMode="numeric" />
+              <ValueField id="asset-value" value={draft.unitValue} onChange={set('unitValue')} date={purchase?.recordDate ?? draft.registeredOn} />
               <TextField id="asset-inventory" label="Número de inventario" optional value={draft.inventoryNumber} onChange={set('inventoryNumber')} hint="Lo asigna la Sección Registro. Si aún no lo tienes, déjalo en blanco." />
               <div className="assets-wide assets-checks">
               {draft.kind === 'equipo_computacional' && <label className="assets-check"><input type="checkbox" checked={draft.assembled} onChange={event => set('assembled')(event.target.checked)} /><span>Es un equipo armado<small>Computador armado con piezas, no de una marca.</small></span></label>}
