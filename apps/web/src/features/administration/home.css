@@ -164,8 +164,8 @@
 .home-recent small { overflow: hidden; color: var(--admin-muted); text-overflow: ellipsis; white-space: nowrap; }
 
 /* Últimas compras registradas: descripción, número, fecha de envío y proyecto; el monto a la derecha. Filas
-   compactas: en una ventana de 1280×720 se ven unas cuatro antes de desplazar. */
-.home-recent a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
+   holgadas: a lo más cuatro a la vista (tres en ventanas bajas) y el resto se desplaza. */
+.home-recent a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 12px; padding-block: 10px; }
 .home-recent small { grid-column: 1 / -1; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .home-recent strong { -webkit-line-clamp: 1; }
 .home-recent b { font-size: 15px; font-weight: 600; line-height: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -421,8 +421,10 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
   .home-rail .home-fit[hidden] { display: none; }
   .home-rail .home-fit__scroll { position: absolute; top: 0; right: -10px; bottom: 0; left: -10px; max-height: 100%; padding-inline: 10px; }
   .home-rail .home-fit__scroll > .home-recent { display: flex; flex: 1 0 auto; flex-direction: column; }
-  .home-recent li { display: grid; flex: 1 0 auto; align-content: stretch; }
-  .home-recent a { align-content: center; padding-block: 4px; }
+  /* Cada fila ocupa al menos un cuarto del alto de la lista (nunca bajo 58 px): así no se apilan más de cuatro. */
+  .home-rail .home-fit { container-type: size; }
+  .home-recent li { display: grid; flex: 1 0 auto; align-content: stretch; min-height: calc(clamp(58px, 25cqh, 76px) + var(--fit-extra, 0px)); }
+  .home-recent a { align-content: center; padding-block: 6px; }
   /* La lista sobresale 10 px a cada lado: la caja no recorta de lado para que su barra de desplazamiento se vea. */
   .home-rail .home-fit { overflow: visible clip; }
   .home-recent strong { line-height: 20px; -webkit-line-clamp: 1; }
