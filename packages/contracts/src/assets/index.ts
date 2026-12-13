@@ -13,6 +13,17 @@ const optional = (maxLength = 255) => nullable(text(maxLength));
 const version = Type.Integer({ minimum: 1, maximum: 2147483647 });
 const folio = Type.String({ pattern: '^\\d{3,}/\\d{4}$' });
 
+// Un bien es inventariable cuando el valor de una unidad supera 10 UF del día en que se adquirió.
+export const inventoryThresholdUf = 10;
+const hundredths = (uf: string) => { const [whole, part = ''] = uf.split('.'); return BigInt(whole! + part.padEnd(2, '0').slice(0, 2)); };
+export const isInventariable = (unitValue: string, ufValue: string) => BigInt(unitValue) * 100n > BigInt(inventoryThresholdUf) * hundredths(ufValue);
+// Peso chileno entero y positivo; desconocido es null.
+const unitValue = nullable(Type.String({ pattern: '^[1-9]\\d{0,11}$' }));
+const ufValue = Type.String({ pattern: '^[1-9]\\d{0,7}\\.\\d{2}$' });
+export const UfQuerySchema = object({ date: day });
+export const UfResponseSchema = object({ data: object({ date: day, value: nullable(ufValue) }) });
+export type Uf = Static<typeof UfResponseSchema>['data'];
+
 export const assetKinds = ['equipo_computacional', 'equipo', 'mueble', 'maquinaria', 'construccion', 'accesorio', 'otro'] as const;
 export const AssetKindSchema = Type.Union(assetKinds.map(kind => Type.Literal(kind)));
 export type AssetKind = Static<typeof AssetKindSchema>;
@@ -42,7 +53,7 @@ export const AssetDataSchema = object({
   inventoryNumber: optional(60), brand: optional(), model: optional(), serialNumber: optional(120),
   furnitureType: optional(), material: optional(), dimensions: optional(), area: optional(60),
   systemPart: Type.Boolean(), wallMounted: Type.Boolean(), assembled: Type.Boolean(),
-  notes: optional(1000), purchaseId: nullable(uuid),
+  notes: optional(1000), purchaseId: nullable(uuid), unitValue,
 });
 export type AssetData = Static<typeof AssetDataSchema>;
 export const CreateAssetSchema = object({
@@ -66,6 +77,8 @@ export type AssetListItem = Static<typeof AssetListItemSchema>;
 export const AssetListQuerySchema = object({
   q: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })), kind: Type.Optional(AssetKindSchema), status: Type.Optional(AssetStatusSchema),
   custodianId: Type.Optional(uuid), available: Type.Optional(Type.Literal('loan')),
+  // Ubicación exacta, tal como la muestra el resumen (`locations`).
+  location: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
   page: Type.Integer({ minimum: 1, maximum: 100000 }), pageSize: Type.Integer({ minimum: 1, maximum: 100 }),
 });
 export type AssetListQuery = Static<typeof AssetListQuerySchema>;
@@ -84,7 +97,9 @@ export const AssetEventSchema = object({
 export type AssetEvent = Static<typeof AssetEventSchema>;
 export const AssetDetailSchema = object({
   ...AssetListItemSchema.properties, ...AssetDataSchema.properties, registeredOn: day, version, createdAt: stamp,
-  custodian: nullable(PersonSchema), purchase: nullable(object({ id: uuid, requestNumber: Type.String(), description: Type.String() })),
+  custodian: nullable(PersonSchema), purchase: nullable(object({ id: uuid, requestNumber: Type.String(), description: Type.String(), recordDate: day })),
+  // UF usada para clasificar el valor unitario; null si no hay valor o no se pudo obtener la UF.
+  uf: nullable(object({ value: ufValue, date: day })),
   events: Type.Array(AssetEventSchema),
 });
 export type AssetDetail = Static<typeof AssetDetailSchema>;
@@ -96,6 +111,10 @@ export const AssetSummarySchema = object({ data: object({
   // Préstamos abiertos que vencen hoy o en los próximos siete días (Inicio los muestra como aviso).
   dueSoon: Type.Optional(Type.Integer({ minimum: 0 })),
   review: Type.Integer({ minimum: 0 }), unassigned: Type.Integer({ minimum: 0 }),
+  // Con responsable vigente y sin préstamo abierto (estado «Asignado»).
+  assigned: Type.Integer({ minimum: 0 }),
+  // Bienes por tipo, para el filtro lateral del inventario; trae los siete tipos aunque alguno tenga cero.
+  kinds: Type.Array(object({ kind: AssetKindSchema, count: Type.Integer({ minimum: 0 }) }), { maxItems: assetKinds.length }),
   deliveries: Type.Integer({ minimum: 0 }), loans: Type.Integer({ minimum: 0 }), people: Type.Integer({ minimum: 0 }), peopleReview: Type.Integer({ minimum: 0 }),
   locations: Type.Array(Type.String(), { maxItems: 200 }),
 }) });
@@ -105,6 +124,7 @@ export type AssetSummary = Static<typeof AssetSummarySchema>['data'];
 // Un ítem de entrega es un bien del inventario o un bien nuevo que se registra al guardar (p. ej., un gasto controlado).
 export const NewDeliveryAssetSchema = object({
   kind: AssetKindSchema, quantity: Type.Integer({ minimum: 1, maximum: 9999 }), description: text(500), brand: optional(), serialNumber: optional(120),
+  unitValue,
 });
 export const DeliveryItemInputSchema = Type.Union([object({ assetId: uuid }), object({ newAsset: NewDeliveryAssetSchema })]);
 export type DeliveryItemInput = Static<typeof DeliveryItemInputSchema>;

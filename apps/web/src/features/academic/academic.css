@@ -253,3 +253,29 @@
     .academic-detail:is(.academic-detail--left, .academic-detail--right)[open] { translate: var(--detail-slide) 0; filter: none; }
   }
 }
+
+/* El detalle usa los colores de la malla: la franja repite el degradado de la tarjeta según el estado. */
+.academic-detail { --course-tint: var(--color-course-tint); --course-surface: var(--color-course-surface); }
+.academic-detail[data-course-status="passed"] { --course-tint: var(--color-course-passed-tint); --course-surface: var(--color-course-passed-surface); }
+.academic-detail[data-course-status="failed"] { --course-tint: var(--color-course-failed-tint); --course-surface: var(--color-course-failed-surface); }
+.academic-detail[data-course-status="inProgress"] { --course-tint: var(--color-course-progress-tint); --course-surface: var(--color-course-progress-surface); }
+.academic-detail .academic-detail__header { border-bottom: 0; background: linear-gradient(145deg, var(--course-tint), var(--course-surface)); color: var(--color-course-ink); }
+.academic-detail .academic-detail__header--summary { padding-bottom: 48px; }
+.academic-detail .academic-detail__eyebrow { color: var(--color-course-meta); }
+.academic-detail .academic-detail__header > .cenit-button { color: var(--color-course-meta); background: transparent; box-shadow: none; }
+.academic-detail__summary { position: relative; flex: none; margin: -32px 20px 0; padding: 16px 18px; border: 1px solid var(--color-course-line); border-radius: 12px; background: var(--color-surface); box-shadow: 0 6px 18px #24242b14; }
+.academic-detail .academic-detail__summary .academic-detail__state { margin: 0; }
+.academic-detail__summary .academic-detail-status { background: linear-gradient(145deg, var(--course-tint), var(--course-surface)); }
+.academic-detail__student { margin: 4px 0 0; color: var(--color-course-meta); font-size: 13px; }
+.academic-detail .academic-detail__progress .academic-facts { gap: 6px; }
+.academic-detail .academic-detail__progress .academic-facts > div { padding: 8px 10px; border-radius: 7px; background: linear-gradient(145deg, var(--course-tint), var(--course-surface)); }
+.academic-detail .academic-detail__progress .academic-facts dd { color: var(--color-course-ink); font-size: 18px; font-weight: 600; line-height: 1.3; }
+.academic-detail .academic-detail__section h3 { font-size: 14px; font-weight: 600; }
+.academic-detail .academic-detail-callout { border-radius: 7px; }
+/* Cada asignatura relacionada se ve como su tarjeta de la malla. */
+.academic-detail .academic-rule > li, .academic-detail .academic-relations li { border-color: var(--color-course-line); border-radius: 7px; background: linear-gradient(145deg, var(--color-course-tint), var(--color-course-surface)); color: var(--color-course-ink); }
+.academic-detail li:has(> .academic-detail-status--passed) { --course-tint: var(--color-course-passed-tint); --course-surface: var(--color-course-passed-surface); }
+.academic-detail li:has(> .academic-detail-status--failed) { --course-tint: var(--color-course-failed-tint); --course-surface: var(--color-course-failed-surface); }
+.academic-detail li:has(> .academic-detail-status--inProgress) { --course-tint: var(--color-course-progress-tint); --course-surface: var(--color-course-progress-surface); }
+.academic-detail li:has(> [class*="academic-detail-status--passed"], > [class*="academic-detail-status--failed"], > [class*="academic-detail-status--inProgress"]) { background: linear-gradient(145deg, var(--course-tint), var(--course-surface)); }
+.academic-detail li > .academic-detail-status { background: #ffffffb3; }

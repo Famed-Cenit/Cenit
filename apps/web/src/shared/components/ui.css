@@ -28,7 +28,7 @@ textarea.cenit-input { resize: vertical; }
 .cenit-input[aria-invalid="true"] { border-color: var(--color-danger-border); }
 .cenit-input:disabled { background: var(--color-surface-subtle); color: var(--color-ink-subtle); }
 .cenit-popover :is(button, select):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.cenit-dialog-note { margin-top: 12px !important; font-size: 12px; }
+.cenit-dialog-note { margin-top: 12px !important; font-size: 13px; }
 .cenit-popover { z-index: 90; padding: 12px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--color-surface); max-width: calc(100vw - 32px); max-height: var(--radix-popover-content-available-height); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow-popover); transition: opacity 300ms ease-out; }
 .cenit-date-field { position: relative; width: 100%; min-width: 0; }
 .cenit-date-field .cenit-date-input:not(.cenit-date-input--segmented) > input { padding-right: 42px !important; }
@@ -40,13 +40,13 @@ textarea.cenit-input { resize: vertical; }
 .cenit-calendar .rdp-day_button { position: relative; background: transparent; color: var(--color-ink-secondary); border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; font-variant-numeric: tabular-nums; padding: 0; cursor: pointer; transition: background-color 150ms ease-out; }
 .cenit-calendar .rdp-selected .rdp-day_button { color: var(--color-on-primary); background: var(--color-primary); }
 .cenit-calendar .rdp-button_previous, .cenit-calendar .rdp-button_next { color: var(--color-ink-muted); background: transparent; padding: 0; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
-.cenit-calendar .rdp-weekday { color: var(--color-ink-subtle); font-size: 12px; font-weight: 400; }
+.cenit-calendar .rdp-weekday { color: var(--color-ink-subtle); font-size: 13px; font-weight: 400; }
 .cenit-calendar .rdp-outside { opacity: .45; }
 .cenit-notice { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; margin-bottom: 20px; border: 1px solid var(--color-info-line); border-radius: var(--radius-md); background: var(--color-info-soft); }
 .cenit-notice > svg { flex: none; margin-top: 1px; color: var(--color-info-icon); }
 .cenit-notice > div { min-width: 0; }
 .cenit-notice strong { display: block; margin-bottom: 3px; font-size: 13px; font-weight: 550; }
-.cenit-notice p { margin: 0; font-size: 12px; color: var(--color-ink-label); overflow-wrap: anywhere; }
+.cenit-notice p { margin: 0; font-size: 13px; color: var(--color-ink-label); overflow-wrap: anywhere; }
 .cenit-notice .cenit-button { margin-top: 12px; }
 .cenit-notice--success { background: var(--color-success-soft); border-color: var(--color-success-line); }
 .cenit-notice--success > svg { color: var(--color-success-icon); }
@@ -59,7 +59,7 @@ textarea.cenit-input { resize: vertical; }
 .cenit-toast[data-sonner-toast].cenit-toast--signed-out { background: var(--color-success-soft); border-color: var(--color-success-line); color: var(--color-success-icon); }
 .cenit-toast[data-sonner-toast].cenit-toast--expired { background: var(--color-warning-soft); border-color: var(--color-warning-line); color: var(--color-warning-icon); }
 .cenit-toast-title { font-size: 13px; font-weight: 550; }
-.cenit-toast-description { color: var(--color-ink-muted); font-size: 12px; }
+.cenit-toast-description { color: var(--color-ink-muted); font-size: 13px; }
 .cenit-toast-close { color: var(--color-ink-muted) !important; background: var(--color-surface) !important; min-height: 20px; }
 .academic-detail { transition: opacity 300ms ease-out; }
 .academic-detail--closing { opacity: 0; transition-duration: 150ms; }
@@ -183,7 +183,7 @@ textarea.cenit-input { resize: vertical; }
 .cenit-export-options input { margin: 3px 0 0; accent-color: var(--color-focus); }
 .cenit-export-options :is(strong, small), .cenit-export-scope :is(strong, small) { display: block; }
 .cenit-export-options strong, .cenit-export-scope strong { color: var(--color-ink); font-weight: 600; }
-.cenit-export-options small, .cenit-export-scope small { color: var(--color-ink-muted); font-size: 12px; overflow-wrap: anywhere; }
+.cenit-export-options small, .cenit-export-scope small { color: var(--color-ink-muted); font-size: 13px; overflow-wrap: anywhere; }
 .cenit-export-scope { margin-top: 14px !important; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
 .cenit-loading-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cenit-skeleton { display: block; max-width: 100%; height: .8rem; border-radius: var(--radius-sm); background: var(--color-surface-muted); }
@@ -214,3 +214,32 @@ textarea.cenit-input { resize: vertical; }
 }
 @keyframes cenit-skeleton-pulse { to { opacity: .45; } }
 @keyframes cenit-page-enter { from { opacity: .3; } }
+
+/* Campo con sugerencias (Combobox): lista bajo el campo; el foco se queda en el campo. */
+.cenit-popover.cenit-combobox { z-index: 110; }
+.cenit-combobox { width: max(460px, var(--radix-popover-trigger-width)); max-width: min(520px, calc(100vw - 32px)); }
+.cenit-combobox [role="option"] { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--color-ink-secondary); cursor: pointer; }
+.cenit-combobox [role="option"][data-active="true"] { background: var(--color-surface-hover); }
+@media (hover: hover) { .cenit-combobox [role="option"]:hover { background: var(--color-surface-hover); } }
+.cenit-combobox [role="option"][aria-selected="true"] { background: var(--color-surface-chip); color: var(--color-ink); }
+.cenit-combobox__value { flex: none; min-width: 72px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+.cenit-combobox__label { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.cenit-combobox__group { margin: 6px 10px 2px; color: var(--color-ink-subtle); font-size: 13px; }
+.cenit-combobox__empty { margin: 6px 10px; color: var(--color-ink-muted); font-size: 13px; }
+
+/* Chips de filtros activos (Compras y Bienes): cada chip quita su filtro; «Limpiar filtros» los quita todos. */
+.cenit-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cenit-filter-chips > .cenit-button { min-height: 32px; padding: 6px 10px; border-color: var(--color-shell-line); background: var(--color-surface-muted); color: var(--color-ink-secondary); box-shadow: none; font-size: 13px; overflow-wrap: anywhere; }
+.cenit-filter-chips > .cenit-filter-chips__clear { border-color: transparent; background: transparent; color: var(--color-ink-muted); }
+@media (hover: hover) { .cenit-filter-chips > .cenit-button:hover { background: var(--color-surface-hover); color: var(--color-ink); } }
+
+/* Tono de una ficha lateral según su estado, con los mismos colores suaves que usa el resto de la app. */
+[data-sheet-tone] { --tone-bg: var(--color-surface-chip); --tone-ink: var(--color-ink-secondary); --tone-line: var(--color-line-strong); }
+[data-sheet-tone="ok"] { --tone-bg: var(--color-success-soft); --tone-ink: var(--color-success); --tone-line: var(--color-success-line); }
+[data-sheet-tone="warn"] { --tone-bg: var(--color-warning-soft); --tone-ink: var(--color-warning); --tone-line: var(--color-warning-line); }
+[data-sheet-tone="info"] { --tone-bg: var(--color-info-soft); --tone-ink: var(--color-info-icon); --tone-line: var(--color-info-line); }
+[data-sheet-tone="danger"] { --tone-bg: var(--color-danger-soft); --tone-ink: var(--color-danger); --tone-line: var(--color-danger-line); }
+.cenit-button.cenit-button--copy { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+
+/* Safari dibuja un botón de contactos dentro de algunos campos. */
+input::-webkit-contacts-auto-fill-button { display: none !important; visibility: hidden; pointer-events: none; }

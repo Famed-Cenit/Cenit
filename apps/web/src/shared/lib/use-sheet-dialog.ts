@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Conserva la modalidad hasta que termina la salida del panel. */
-export function usePurchaseDialog() {
+/** Abre el <dialog> como modal y conserva la modalidad hasta que termina la salida del panel. */
+export function useSheetDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   useEffect(() => {

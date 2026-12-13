@@ -29,9 +29,9 @@ export const formLineHeight = 1.1;
 
 /** Posición de la hoja en la página carta, en puntos desde arriba a la izquierda. Igual en la vista previa y en el PDF. */
 export function formFrame(layout: Pick<FormLayout, 'sheet' | 'placement'>) {
-  if (layout.placement === 'page') return { x: 0, y: 0, scale: letterPage.width / layout.sheet.width, mark: 24 };
+  if (layout.placement === 'page') return { x: 0, y: 0, scale: letterPage.width / layout.sheet.width };
   const top = 36, scale = Math.min(540 / layout.sheet.width, (letterPage.height - 2 * top - 14) / layout.sheet.height);
-  return { x: (letterPage.width - layout.sheet.width * scale) / 2, y: top, scale, mark: 36 };
+  return { x: (letterPage.width - layout.sheet.width * scale) / 2, y: top, scale };
 }
 
 export function cellStyle<Cell extends string>(layout: FormLayout<Cell>, cell: Cell): Required<FormCell> {

@@ -3,7 +3,7 @@ import { amountLabel } from '../../purchases/model/fields.js';
 import { useWholeRows } from './useWholeRows.js';
 
 // Rankings de Inicio: montos comparados con longitud sobre una base común. El reparto por cuenta del Inicio general usa
-// bloques proporcionales (AccountsMap), que se leen de un vistazo como partes de un todo.
+// bloques proporcionales (AccountsBoard), que se leen de un vistazo como partes de un todo.
 
 /** Proporción exacta entre montos guardados como cadenas; sólo se redondea al mostrar. */
 export function share(part: string | bigint, total: string | bigint) {

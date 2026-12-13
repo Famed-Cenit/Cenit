@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ChangeEvent, type ClipboardEvent, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react';
 import { dateValue, displayDate } from '../lib/dates.js';
+import { noAutofill } from '../lib/no-autofill.js';
 
 type DateInputProps = Omit<ComponentProps<'input'>, 'type' | 'value' | 'onChange'> & {
   value: string;
@@ -169,9 +170,9 @@ function SegmentedDateInput({ value, onValueChange, onOpenCalendar, onValidation
   const { id, 'aria-label': ariaLabel, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...inputProps } = props;
   const segmentProps = {
     ...inputProps,
+    ...noAutofill(id ?? 'fecha'),
     type: 'text' as const,
     inputMode: 'numeric' as const,
-    autoComplete: 'off',
     'aria-describedby': describedBy,
     'aria-invalid': invalid,
     onBlur: onSegmentBlur,
@@ -224,7 +225,7 @@ function PlainDateInput({ value, onValueChange, onOpenCalendar, ...props }: Date
   }
   const text = displayDate(value);
   return <div className="cenit-date-input">
-    <input {...nativeProps} className={`cenit-input ${nativeProps.className ?? ''}`.trim()} type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" autoComplete="off"
+    <input {...nativeProps} {...noAutofill(nativeProps.id ?? 'fecha')} className={`cenit-input ${nativeProps.className ?? ''}`.trim()} type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa"
       value={text} onChange={changeInput} onKeyDown={handleKeyDown} />
     {text && text.length < 10 && <span className="cenit-date-mask" aria-hidden="true"><span>{text}</span>{'dd/mm/aaaa'.slice(text.length)}</span>}
   </div>;

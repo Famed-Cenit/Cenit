@@ -213,7 +213,7 @@ test('cancelar un desafío pendiente mantiene disponible el acceso con contrase�
   await expect(page).toHaveURL(/\/academico$/);
 });
 
-test('un callback Google registrado se ignora al vencer el desafío de acceso', async ({ page }) => {
+test('el desafío de acceso se renueva sin avisos antes de vencer', async ({ page }) => {
   await googleBrowser(page);
   let showProvider!: () => void;
   const providerPending = new Promise<void>(resolve => { showProvider = resolve; });
@@ -226,8 +226,10 @@ test('un callback Google registrado se ignora al vencer el desafío de acceso', 
     showProvider();
     await expect(googleButton).toHaveAttribute('data-nonce', '1'.padStart(64, '0'));
     await page.clock.fastForward(305_000);
-    await expect(page.getByRole('alert')).toContainText('El intento venció');
-    await expectDiscardedGoogleCallback(page, 'login');
+    await expect(googleButton).toHaveAttribute('data-nonce', '2'.padStart(64, '0'));
+    await expect(googleButton).toHaveCount(1);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reintentar Google' })).toHaveCount(0);
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeEnabled();
   } finally {

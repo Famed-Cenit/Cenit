@@ -7,6 +7,7 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGl
 import type { PurchaseProjectOption } from '@cenit/contracts/purchases';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
 import { compactAmount } from './charts.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
 const purchases = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
@@ -52,7 +53,7 @@ export function ProjectPicker({ value, year, projects, loading, error, onChange 
       <Popover.Portal><Popover.Content className={`cenit-popover home-project-menu${closing ? ' cenit-closing' : ''}`} inert={closing} align="end" sideOffset={6} collisionPadding={16}
         onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus(); }} onKeyDown={navigate}>
         <label className="home-project-search"><MagnifyingGlassIcon size={16} aria-hidden="true" /><span className="purchase-sr-only">Buscar proyecto</span>
-          <input ref={search} className="cenit-input" type="search" value={text} placeholder="Código o nombre" autoComplete="off" onChange={event => setText(event.target.value)}
+          <input ref={search} className="cenit-input" type="search" value={text} placeholder="Código o nombre" {...noAutofill('projects')} onChange={event => setText(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter') { const first = groups.flatMap(group => group.items)[0]; if (first) { event.preventDefault(); choose(first.code); } } }} />
         </label>
         <div ref={list} role="listbox" aria-label="Proyectos" className="home-project-options">

@@ -1,3 +1,4 @@
+import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -9,6 +10,8 @@ import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.
 import { DateField } from '../../../shared/components/DateField.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { nullable } from './AssetsUi.js';
+import { Combobox } from '../../../shared/components/Combobox.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const message = (cause: unknown) => cause instanceof HttpError ? cause.message : 'No pudimos registrar el movimiento.';
 
@@ -35,7 +38,7 @@ export function ReturnLoanButton({ loanId, number, loanedOn, small = false, prim
       <div className="assets-field" style={{ marginTop: 14 }}><label htmlFor={`return-${loanId}`}>Fecha de devolución</label>
         <DateField id={`return-${loanId}`} label="Fecha de devolución" value={date} onValueChange={setDate} onValidationError={setError} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor={`return-note-${loanId}`}>Observación <small>(opcional)</small></label>
-        <input id={`return-note-${loanId}`} className="cenit-input" value={note} maxLength={500} placeholder="Estado del bien al volver" onChange={event => setNote(event.target.value)} /></div>
+        <input {...noAutofill('return-note')} id={`return-note-${loanId}`} className="cenit-input" value={note} maxLength={500} placeholder="Estado del bien al volver" onChange={event => setNote(event.target.value)} /></div>
       {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
     </ContextualConfirm>
   </>;
@@ -58,16 +61,16 @@ export function RelocateButton({ asset, locations }: { asset: AssetDetail; locat
     } catch (cause) { setError(message(cause)); } finally { setBusy(false); }
   }
   return <>
-    <button ref={button} type="button" className="cenit-button cenit-button--quiet" style={{ minHeight: 32, padding: '6px 10px', fontSize: 13 }}
-      onClick={() => { setLocation(''); setDate(today()); setNote(''); setError(''); setOpen(true); }}>Cambiar ubicación</button>
+    <button ref={button} type="button" className="cenit-button"
+      onClick={() => { setLocation(''); setDate(today()); setNote(''); setError(''); setOpen(true); }}><ArrowsLeftRightIcon size={14} aria-hidden="true" />Cambiar ubicación</button>
     <ContextualConfirm open={open} origin={button.current} wide title="Cambiar ubicación" description={`Hoy está en ${asset.location}. El cambio queda anotado en el historial del bien.`}
       confirmLabel="Guardar ubicación" cancelLabel="Cancelar" busy={busy} busyLabel="Guardando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
       <div className="assets-field" style={{ marginTop: 14 }}><label htmlFor="relocate-place">Nueva ubicación</label>
-        <input id="relocate-place" className="cenit-input" list="relocate-places" value={location} maxLength={255} autoComplete="off" placeholder="Recinto, pabellón o unidad" onChange={event => setLocation(event.target.value)} />
-        <datalist id="relocate-places">{locations.filter(place => place !== asset.location).map(place => <option key={place} value={place} />)}</datalist></div>
+        <Combobox id="relocate-place" className="cenit-input" value={location} maxLength={255} placeholder="Recinto, pabellón o unidad" onValueChange={setLocation}
+          options={locations.filter(place => place !== asset.location).map(place => ({ value: place }))} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor="relocate-date">Fecha del cambio</label><DateField id="relocate-date" label="Fecha del cambio" value={date} onValueChange={setDate} onValidationError={setError} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor="relocate-note">Motivo <small>(opcional)</small></label>
-        <input id="relocate-note" className="cenit-input" value={note} maxLength={500} onChange={event => setNote(event.target.value)} /></div>
+        <input {...noAutofill('relocate-note')} id="relocate-note" className="cenit-input" value={note} maxLength={500} onChange={event => setNote(event.target.value)} /></div>
       {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
     </ContextualConfirm>
   </>;

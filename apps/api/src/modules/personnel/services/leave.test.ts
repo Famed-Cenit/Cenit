@@ -51,7 +51,8 @@ describe('PDF provisional de la solicitud de permiso', () => {
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
     const content = await instructions(response.rawPayload);
-    for (const text of ['CAMILA EJEMPLO', '15.482.903-2', 'TRÁMITE PERSONAL', '20', '2026', 'X', 'BORRADOR']) expect(content).toContain(shown(text));
+    for (const text of ['CAMILA EJEMPLO', '15.482.903-2', 'TRÁMITE PERSONAL', '20', '2026', 'X']) expect(content).toContain(shown(text));
+    expect(content).not.toContain(shown('BORRADOR'));
   });
   it('imprime el horario sólo en el permiso por hora', async () => {
     const hidden = await instructions((await request({ ...input, startTime: '09:15', endTime: '11:45' })).rawPayload);

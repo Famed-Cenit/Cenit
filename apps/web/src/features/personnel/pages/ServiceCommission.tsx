@@ -19,6 +19,7 @@ import { requestCommissionPdf } from '../api/commission.js';
 import { formatAmount } from '../model/format.js';
 import { categoryLabels, emptyCommission, fileName, plantLabels, stepFields, steps, validateStep, type CommissionDraft, type Errors, type Step } from '../model/commission.js';
 import '../personnel.css';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const { fieldId, Field, Choice } = personnelForm('commission');
 const formSteps = ['funcionario', 'comision', 'financiamiento', 'actividad'] as const;
@@ -201,7 +202,7 @@ export function ServiceCommission() {
               const path = `funding.${rowIndex}.${key}`, id = fieldId(path);
               const label = { institution: 'Institución', organization: 'Organización', unit: 'Unidad', project: 'Proyecto', percent: '% financ.' }[key];
               return <td key={key} data-label={label}>
-                <input id={id} className="cenit-input" inputMode="numeric" autoComplete="off" value={row[key]} aria-label={`Fuente ${rowIndex + 1}, ${{ institution: 'institución', organization: 'organización', unit: 'unidad', project: 'proyecto', percent: 'porcentaje' }[key]}`}
+                <input {...noAutofill(id)} id={id} className="cenit-input" inputMode="numeric" value={row[key]} aria-label={`Fuente ${rowIndex + 1}, ${{ institution: 'institución', organization: 'organización', unit: 'unidad', project: 'proyecto', percent: 'porcentaje' }[key]}`}
                   aria-invalid={!!errors[path]} aria-describedby={errors[path] ? `${id}-error` : undefined} onChange={event => setFunding(rowIndex, key, event.target.value)} />
                 {errors[path] && <p className="personnel-error" id={`${id}-error`}>{errors[path]}</p>}
               </td>;

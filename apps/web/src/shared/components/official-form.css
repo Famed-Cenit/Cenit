@@ -14,4 +14,3 @@
 .cenit-form__value[data-align="left"] { text-align: left; }
 .cenit-form__value > span { display: block; width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--form-size); line-height: 1.1; }
 .cenit-form__value[data-overflow="true"] { overflow: visible; outline: 2px solid var(--color-danger); outline-offset: -1px; }
-.cenit-form__draft { position: absolute; left: 0; right: 0; transform: translateY(50%); font: calc(100cqw * 6 / 612) / 1 "Times New Roman", Times, serif; text-align: center; color: #000; }

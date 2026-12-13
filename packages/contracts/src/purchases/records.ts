@@ -72,7 +72,7 @@ export const PurchaseSummaryResponseSchema = object({ data: object({
     lineTotal: Type.Optional(Type.String({ pattern: '^(0|[1-9][0-9]*)$' })),
     projectCount: Type.Optional(Type.Integer({ minimum: 0 })),
     projects: Type.Optional(Type.Array(PurchaseBreakdownSchema, { maxItems: 40 })),
-    accounts: Type.Optional(Type.Array(PurchaseBreakdownSchema, { maxItems: 8 })),
+    accounts: Type.Optional(Type.Array(PurchaseBreakdownSchema, { maxItems: 500 })),
     recentRecords: Type.Array(object({ id: uuid, requestNumber: headerFields.requestNumber, description: headerFields.description,
       sentDate: date, totalAmount: amount, createdAt: stamp,
       source: Type.Union([Type.Literal('manual'), Type.Literal('image_capture'), Type.Literal('contract_example')]),
@@ -101,6 +101,8 @@ export const PurchaseFiltersSchema = object({
 export type PurchaseFilters = Static<typeof PurchaseFiltersSchema>;
 export const PurchaseListQuerySchema = object({ ...PurchaseFiltersSchema.properties,
   sort: Type.Optional(Type.Union([Type.Literal('dateDesc'), Type.Literal('dateAsc')])),
+  // Compras sin cuenta contable: es el bloque «Sin cuenta contable» de Inicio, que no tiene un código por el que filtrar.
+  withoutAccount: Type.Optional(Type.Literal('true')),
   page: Type.Integer({ minimum: 1, maximum: 1000000 }), pageSize: Type.Integer({ minimum: 1, maximum: 100 }) });
 export type PurchaseListQuery = Static<typeof PurchaseListQuerySchema>;
 const actor = object({ id: uuid, name: Type.String({ minLength: 1, maxLength: 200 }) });

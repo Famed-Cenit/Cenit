@@ -31,7 +31,8 @@ const content = async (bytes: Uint8Array) => {
 describe('PDF de Bienes sobre los formularios oficiales', () => {
   it('llena el acta de entrega: folio, quien recibe, bienes en sus filas y la marca de borrador', async () => {
     const text = await content(await deliveryPdf(delivery([item(1), item(2)])));
-    for (const value of ['008', 'PERSONA FICTICIA', '11.111.111-1', 'BIEN FICTICIO 2', 'SERIE1', 'Para uso docente', '17/11/2026', 'ENTREGA FICTICIO', 'Coordinación', 'BORRADOR']) expect(text).toContain(shown(value));
+    for (const value of ['008', 'PERSONA FICTICIA', '11.111.111-1', 'BIEN FICTICIO 2', 'SERIE1', 'Para uso docente', '17/11/2026', 'ENTREGA FICTICIO', 'Coordinación']) expect(text).toContain(shown(value));
+    expect(text).not.toContain(shown('BORRADOR'));
   });
   it('admite las ocho filas del acta y rechaza con un mensaje claro lo que no cabe', async () => {
     await expect(deliveryPdf(delivery(Array.from({ length: 8 }, (_, index) => item(index + 1))))).resolves.toBeInstanceOf(Uint8Array);

@@ -15,6 +15,7 @@ import { readPurchaseCapabilities } from './modules/purchases/services/config.js
 import { PurchaseSheetsRepository } from './modules/purchases/repositories/sheets.js';
 import { createGoogleSheetsWriter, readSheetsTarget, startSheetsSync } from './modules/purchases/services/sheets.js';
 import { AssetRepository } from './modules/assets/repositories/assets.js';
+import { mindicadorUf } from './modules/assets/services/uf.js';
 import { readCaptureReceipts } from './modules/purchases/services/capture-receipts.js';
 
 export function createRuntimeApp() {
@@ -32,7 +33,7 @@ export function createRuntimeApp() {
   const sheets = target ? { repository: new PurchaseSheetsRepository(pool, purchases), spreadsheetId: target.spreadsheetId } : undefined;
   const readiness = createReadiness(databaseUrl(), fileURLToPath(new URL('../../../db/migrations/', import.meta.url)));
   const trustedProxyAddresses = process.env.CENIT_TRUSTED_PROXY_IP ? [process.env.CENIT_TRUSTED_PROXY_IP] : [];
-  const app = buildAcademicApp({ users: new UsersRepository(pool), extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
+  const app = buildAcademicApp({ users: new UsersRepository(pool), extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool, mindicadorUf()), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
   if (sheets && writer) {
     let stop: (() => Promise<void>) | undefined;
     app.addHook('onReady', async () => { stop = startSheetsSync(sheets.repository, sheets.spreadsheetId, writer); });

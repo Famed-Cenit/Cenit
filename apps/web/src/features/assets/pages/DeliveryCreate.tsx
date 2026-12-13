@@ -15,10 +15,11 @@ import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
 import { useAuth } from '../../auth/model/session.js';
+import { ValueField } from '../components/ValueField.js';
 import '../assets.css';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 
-type Line = { key: string; asset?: AssetListItem; fresh?: { kind: AssetKind; quantity: string; description: string; brand: string; serialNumber: string } };
+type Line = { key: string; asset?: AssetListItem; fresh?: { kind: AssetKind; quantity: string; description: string; brand: string; serialNumber: string; unitValue: string } };
 const toItem = (line: Line): DocItem => line.asset
   ? { key: line.key, assetId: line.asset.id, code: line.asset.code, quantity: line.asset.quantity, description: line.asset.description, brand: line.asset.brand, serialNumber: line.asset.serialNumber, kind: line.asset.kind,
     detail: line.asset.custodian ? `hoy con ${line.asset.custodian.name}` : 'sin responsable' }
@@ -74,7 +75,7 @@ export function DeliveryCreate() {
         operationId: operation.current, receiverId: receiver!.id, deliveredOn: date, reason: reason.trim(), destination: nullable(destination),
         giverName: giver.trim(), giverPosition: nullable(giverPosition), giverUnit: nullable(giverUnit), notes: nullable(notes),
         items: lines.map((line): DeliveryItemInput => line.asset ? { assetId: line.asset.id }
-          : { newAsset: { kind: line.fresh!.kind, quantity: Number(line.fresh!.quantity), description: line.fresh!.description.trim(), brand: nullable(line.fresh!.brand), serialNumber: nullable(line.fresh!.serialNumber) } }),
+          : { newAsset: { kind: line.fresh!.kind, quantity: Number(line.fresh!.quantity), description: line.fresh!.description.trim(), brand: nullable(line.fresh!.brand), serialNumber: nullable(line.fresh!.serialNumber), unitValue: line.fresh!.unitValue || null } }),
       });
       await client.invalidateQueries({ queryKey: ['assets'] });
       setReceiver(null); setReason(''); setLines([]);
@@ -84,56 +85,59 @@ export function DeliveryCreate() {
   }
 
   return <section className="assets-page assets-page--doc">
-    <BackLink to={preset ? `/administracion/bienes/${preset}` : '/administracion/bienes/entregas'}>{preset ? 'Volver a la ficha del bien' : 'Volver a Entregas'}</BackLink>
-    <header className="assets-heading"><div><h1>Nueva entrega</h1><p>Deja constancia de los bienes que entregas. Al guardar, quien recibe queda como responsable y descargas el acta para firmar.</p></div></header>
-    {previous && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title={`Bienes de ${previous.name}`} message={`${previous.active ? '' : 'Ya no pertenece a la institución. '}${lines.length ? 'Cargamos los bienes que tiene a cargo y que no están prestados. Elige a quién se entregan.' : 'No hay bienes para entregar ahora.'}${pending ? ` El acta tiene ${maxDeliveryItems} filas para bienes: cargamos los primeros ${maxDeliveryItems}; al guardar, repite «Entregar sus bienes» con los ${pending} restantes.` : ''}${onLoanCount ? ` ${onLoanCount === 1 ? 'Un bien suyo está en préstamo' : `${onLoanCount} bienes suyos están en préstamo`}: registra la devolución para poder entregarlo${onLoanCount === 1 ? '' : 's'}.` : ''}`} /></div>}
-    {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien está en préstamo" message="Registra su devolución antes de entregarlo a otra persona." /></div>}
+    {/* El título va en la columna del formulario: así el panel lateral queda arriba desde el inicio y fijo al desplazar. */}
     <div className="assets-form-layout">
-      <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
-        <fieldset><legend>1. ¿Quién recibe?</legend>
-          <PersonPicker id="delivery-receiver" label="Persona que recibe" value={receiver} onChange={person => { setReceiver(person); setErrors({ ...errors, receiver: '' }); }} error={errors.receiver} />
-        </fieldset>
-        <fieldset><legend>2. ¿Qué bienes se entregan?</legend>
-          <AssetPicker id="delivery-asset" label="Agregar un bien del inventario" disabled={full} exclude={lines.flatMap(line => line.asset ? [line.asset.id] : [])} error={errors.items}
-            onPick={asset => { setLines([...lines, { key: asset.id, asset }]); setErrors({ ...errors, items: '' }); }} />
-          <div style={{ marginTop: 12 }}><ItemsTable items={items} onRemove={key => setLines(lines.filter(line => line.key !== key))}
-            empty={(preset && presetAsset.isPending) || (from && fromAssets.isPending) ? <div style={{ display: 'grid', gap: 10 }}><LoadingLabel>Cargando los bienes elegidos…</LoadingLabel><Skeleton width="70%" /><Skeleton width="45%" /></div> : <p className="assets-sub" style={{ margin: 0 }}>Todavía no agregas bienes. Búscalos arriba por código, serie o descripción.</p>} /></div>
-          {full && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El acta tiene {maxDeliveryItems} filas para bienes. Guarda esta entrega y registra otra con el resto.</p>}
-          {fresh ? <div className="assets-newperson" role="group" aria-label="Bien que no está en el inventario">
-            <p>Bien que no está en el inventario</p>
-            <div className="assets-grid assets-grid--3">
-              <div className="assets-field"><span style={{ color: 'var(--color-ink-label)', fontSize: 13, fontWeight: 500 }}>Tipo</span>
-                <Select label="Tipo de bien" className="cenit-select-trigger" value={fresh.kind} onValueChange={kind => setFresh({ ...fresh, kind: kind as AssetKind })} options={kindOrder.map(value => ({ value, label: kinds[value].label }))} /></div>
-              <TextField id="fresh-description" label="Descripción" value={fresh.description} onChange={description => setFresh({ ...fresh, description })} />
-              <TextField id="fresh-quantity" label="Cantidad" value={fresh.quantity} inputMode="numeric" onChange={quantity => setFresh({ ...fresh, quantity })} />
-              <TextField id="fresh-brand" label="Marca" optional value={fresh.brand} onChange={brand => setFresh({ ...fresh, brand })} />
-              <TextField id="fresh-serial" label="Número de serie" optional value={fresh.serialNumber} onChange={serialNumber => setFresh({ ...fresh, serialNumber })} />
+      <div className="assets-form-main">
+        <BackLink to={preset ? `/administracion/bienes/${preset}` : '/administracion/bienes/entregas'}>{preset ? 'Volver a la ficha del bien' : 'Volver a Entregas'}</BackLink>
+        <header className="assets-heading"><div><h1>Nueva entrega</h1><p>Deja constancia de los bienes que entregas. Al guardar, quien recibe queda como responsable y descargas el acta para firmar.</p></div></header>
+        {previous && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title={`Bienes de ${previous.name}`} message={`${previous.active ? '' : 'Ya no pertenece a la institución. '}${lines.length ? 'Cargamos los bienes que tiene a cargo y que no están prestados. Elige a quién se entregan.' : 'No hay bienes para entregar ahora.'}${pending ? ` El acta tiene ${maxDeliveryItems} filas para bienes: cargamos los primeros ${maxDeliveryItems}; al guardar, repite «Entregar sus bienes» con los ${pending} restantes.` : ''}${onLoanCount ? ` ${onLoanCount === 1 ? 'Un bien suyo está en préstamo' : `${onLoanCount} bienes suyos están en préstamo`}: registra la devolución para poder entregarlo${onLoanCount === 1 ? '' : 's'}.` : ''}`} /></div>}
+        {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien está en préstamo" message="Registra su devolución antes de entregarlo a otra persona." /></div>}
+        <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
+          <fieldset><legend>1. ¿Quién recibe?</legend>
+            <PersonPicker id="delivery-receiver" label="Persona que recibe" value={receiver} onChange={person => { setReceiver(person); setErrors({ ...errors, receiver: '' }); }} error={errors.receiver} />
+          </fieldset>
+          <fieldset><legend>2. ¿Qué bienes se entregan?</legend>
+            <AssetPicker id="delivery-asset" label="Agregar un bien del inventario" disabled={full} exclude={lines.flatMap(line => line.asset ? [line.asset.id] : [])} error={errors.items}
+              onPick={asset => { setLines([...lines, { key: asset.id, asset }]); setErrors({ ...errors, items: '' }); }} />
+            <div style={{ marginTop: 12 }}><ItemsTable items={items} onRemove={key => setLines(lines.filter(line => line.key !== key))}
+              empty={(preset && presetAsset.isPending) || (from && fromAssets.isPending) ? <div style={{ display: 'grid', gap: 10 }}><LoadingLabel>Cargando los bienes elegidos…</LoadingLabel><Skeleton width="70%" /><Skeleton width="45%" /></div> : <p className="assets-sub" style={{ margin: 0 }}>Todavía no agregas bienes. Búscalos arriba por código, serie o descripción.</p>} /></div>
+            {full && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El acta tiene {maxDeliveryItems} filas para bienes. Guarda esta entrega y registra otra con el resto.</p>}
+            {fresh ? <div className="assets-newperson" role="group" aria-label="Bien que no está en el inventario">
+              <p>Bien que no está en el inventario</p>
+              <div className="assets-grid assets-grid--3">
+                <div className="assets-field"><span style={{ color: 'var(--color-ink-label)', fontSize: 13, fontWeight: 500 }}>Tipo</span>
+                  <Select label="Tipo de bien" className="cenit-select-trigger" value={fresh.kind} onValueChange={kind => setFresh({ ...fresh, kind: kind as AssetKind })} options={kindOrder.map(value => ({ value, label: kinds[value].label }))} /></div>
+                <TextField id="fresh-description" label="Descripción" value={fresh.description} onChange={description => setFresh({ ...fresh, description })} />
+                <TextField id="fresh-quantity" label="Cantidad" value={fresh.quantity} inputMode="numeric" onChange={quantity => setFresh({ ...fresh, quantity })} />
+                <TextField id="fresh-brand" label="Marca" optional value={fresh.brand} onChange={brand => setFresh({ ...fresh, brand })} />
+                <TextField id="fresh-serial" label="Número de serie" optional value={fresh.serialNumber} onChange={serialNumber => setFresh({ ...fresh, serialNumber })} />
+                <ValueField id="fresh-value" value={fresh.unitValue} date={date} onChange={unitValue => setFresh({ ...fresh, unitValue })} />
+              </div>
+              {errors.fresh && <p className="assets-error" role="alert">{errors.fresh}</p>}
+              <div><button type="button" className="cenit-button" onClick={addFresh}>Agregar a la entrega</button><button type="button" className="cenit-button cenit-button--quiet" onClick={() => setFresh(null)}>Cancelar</button></div>
+            </div> : !full && <button type="button" className="cenit-button cenit-button--quiet assets-add-row" onClick={() => setFresh({ kind: 'accesorio', quantity: '1', description: '', brand: '', serialNumber: '', unitValue: '' })}>
+              <PlusIcon size={15} aria-hidden="true" />Agregar un bien que no está en el inventario</button>}
+          </fieldset>
+          <fieldset><legend>3. Detalle de la entrega</legend>
+            <div className="assets-grid">
+              <TextField id="delivery-reason" label="Motivo" wide value={reason} onChange={value => { setReason(value); setErrors({ ...errors, reason: '' }); }} error={errors.reason} placeholder="Por ejemplo: Para uso asistencial docente." />
+              <DateBlock id="delivery-date" label="Fecha de entrega" value={date} onChange={value => { setDate(value); setErrors({ ...errors, date: '' }); }} error={errors.date} />
+              <TextField id="delivery-destination" label="Nueva ubicación" optional value={destination} onChange={setDestination} suggestions={[...new Set([...(receiver?.unit ? [receiver.unit] : []), ...locations])]}
+                hint={receiver?.unit ? `Si la dejas en blanco, los bienes conservan su ubicación actual. Unidad de quien recibe: ${receiver.unit}.` : 'Si la dejas en blanco, los bienes conservan su ubicación actual.'} />
+              <TextField id="delivery-giver" label="Entrega (nombre)" value={giver} onChange={setGiver} error={errors.giver} />
+              <TextField id="delivery-giver-position" label="Cargo de quien entrega" optional value={giverPosition} onChange={setGiverPosition} />
+              <TextField id="delivery-giver-unit" label="Unidad de quien entrega" optional value={giverUnit} onChange={setGiverUnit} />
+              <TextField id="delivery-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} />
             </div>
-            {errors.fresh && <p className="assets-error" role="alert">{errors.fresh}</p>}
-            <div><button type="button" className="cenit-button" onClick={addFresh}>Agregar a la entrega</button><button type="button" className="cenit-button cenit-button--quiet" onClick={() => setFresh(null)}>Cancelar</button></div>
-          </div> : !full && <button type="button" className="cenit-button cenit-button--quiet assets-add-row" onClick={() => setFresh({ kind: 'accesorio', quantity: '1', description: '', brand: '', serialNumber: '' })}>
-            <PlusIcon size={15} aria-hidden="true" />Agregar un bien que no está en el inventario</button>}
-        </fieldset>
-        <fieldset><legend>3. Detalle de la entrega</legend>
-          <div className="assets-grid">
-            <TextField id="delivery-reason" label="Motivo" wide value={reason} onChange={value => { setReason(value); setErrors({ ...errors, reason: '' }); }} error={errors.reason} placeholder="Por ejemplo: Para uso asistencial docente." />
-            <DateBlock id="delivery-date" label="Fecha de entrega" value={date} onChange={value => { setDate(value); setErrors({ ...errors, date: '' }); }} error={errors.date} />
-            <TextField id="delivery-destination" label="Nueva ubicación" optional value={destination} onChange={setDestination} list="delivery-locations"
-              hint={receiver?.unit ? `Si la dejas en blanco, los bienes conservan su ubicación actual. Unidad de quien recibe: ${receiver.unit}.` : 'Si la dejas en blanco, los bienes conservan su ubicación actual.'} />
-            <datalist id="delivery-locations">{[...new Set([...(receiver?.unit ? [receiver.unit] : []), ...locations])].map(place => <option key={place} value={place} />)}</datalist>
-            <TextField id="delivery-giver" label="Entrega (nombre)" value={giver} onChange={setGiver} error={errors.giver} />
-            <TextField id="delivery-giver-position" label="Cargo de quien entrega" optional value={giverPosition} onChange={setGiverPosition} />
-            <TextField id="delivery-giver-unit" label="Unidad de quien entrega" optional value={giverUnit} onChange={setGiverUnit} />
-            <TextField id="delivery-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} />
+          </fieldset>
+          <div className="assets-footer">
+            {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
+            <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar entrega'}</button>
+            <Link className="cenit-button cenit-button--quiet" to="/administracion/bienes/entregas">Cancelar</Link>
+            <p>El número del acta se asigna al guardar.</p>
           </div>
-        </fieldset>
-        <div className="assets-footer">
-          {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
-          <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar entrega'}</button>
-          <Link className="cenit-button cenit-button--quiet" to="/administracion/bienes/entregas">Cancelar</Link>
-          <p>El número del acta se asigna al guardar.</p>
-        </div>
-      </form>
+        </form>
+      </div>
       <aside className="assets-aside">
         <FormPreview caption="Así queda el acta, en el formato oficial. El número se asigna al guardar." overflow={overflow} onOverflow={setOverflow}
           label="Vista previa del acta de entrega" template={template} alt="Acta de entrega de equipos e insumos de la Facultad de Medicina, con los datos del formulario."

@@ -35,19 +35,23 @@ export async function yearBreakdowns(db: Db, year: number | null) {
       count(*)::int AS count, coalesce(sum(p.total_amount), 0)::text AS amount ${scope}
       GROUP BY ${code} ORDER BY coalesce(sum(p.total_amount), 0) DESC, count(*) DESC, ${code} NULLS LAST LIMIT ${limit}`, [year]);
   const projects = await group('p.project_code', projectName, 40);
-  const accounts = await group('p.accounting_code', accountName, 8);
-  // Gasto mensual de cada proyecto, para que Inicio muestre cuándo gasta sin salir de la página.
-  const monthly = await db.query<{ code: string | null; month: number; amount: string }>(`SELECT p.project_code AS code, extract(month FROM p.record_date)::int AS month,
-      coalesce(sum(p.total_amount), 0)::text AS amount ${scope} GROUP BY 1, 2`, [year]);
-  const months = new Map<string | null, string[]>();
-  for (const row of monthly.rows) {
-    const list = months.get(row.code) ?? Array.from({ length: 12 }, () => '0');
-    list[row.month - 1] = row.amount; months.set(row.code, list);
-  }
+  // Todas las cuentas: Inicio dibuja un bloque por cada una.
+  const accounts = await group('p.accounting_code', accountName, 500);
+  // Gasto de cada mes por proyecto y por cuenta, para que Inicio muestre cuándo se gasta sin salir de la página.
+  const monthly = async (column: string) => {
+    const { rows } = await db.query<{ code: string | null; month: number; count: number; amount: string }>(`SELECT ${column} AS code, extract(month FROM p.record_date)::int AS month,
+        count(*)::int AS count, coalesce(sum(p.total_amount), 0)::text AS amount ${scope} GROUP BY 1, 2`, [year]);
+    const found = new Map<string | null, { months: string[]; monthCounts: number[] }>();
+    for (const row of rows) {
+      const entry = found.get(row.code) ?? { months: Array.from({ length: 12 }, () => '0'), monthCounts: Array.from({ length: 12 }, () => 0) };
+      entry.months[row.month - 1] = row.amount; entry.monthCounts[row.month - 1] = row.count; found.set(row.code, entry);
+    }
+    return (items: PurchaseBreakdown[]) => items.map(item => ({ ...item, ...found.get(item.code)! }));
+  };
+  const byProject = await monthly('p.project_code'), byAccount = await monthly('p.accounting_code');
   const { rows: [totals] } = await db.query<{ amount: string; projects: number }>(`SELECT coalesce(sum(p.total_amount), 0)::text AS amount,
       count(DISTINCT p.project_code)::int AS projects ${scope}`, [year]);
-  return { lineTotal: totals!.amount, projectCount: totals!.projects, accounts: breakdown(accounts.rows, 2),
-    projects: breakdown(projects.rows, 1).map(project => ({ ...project, months: months.get(project.code) ?? Array.from({ length: 12 }, () => '0') })) };
+  return { lineTotal: totals!.amount, projectCount: totals!.projects, accounts: byAccount(breakdown(accounts.rows, 2)), projects: byProject(breakdown(projects.rows, 1)) };
 }
 
 /** Proyectos que se pueden elegir: los del catálogo oficial y los que aparecen en alguna compra, con su gasto del año. */

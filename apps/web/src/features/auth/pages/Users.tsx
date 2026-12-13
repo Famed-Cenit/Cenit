@@ -15,6 +15,7 @@ import '../users.css';
 import { personName } from '../../../shared/lib/text-case.js';
 import { LoadingLabel, TableSkeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const roles = Object.entries(accountRoleLabels).map(([value,label])=>({value,label}));
 const manualRoles = roles.filter(role=>role.value !== 'estudiante');
@@ -57,9 +58,9 @@ function UserEditor({ user, onClose, onSaved, onReload }: { user: ManagedUser | 
     <p>{user ? 'Los cambios de acceso cerrarán las sesiones de esta cuenta.' : 'Autoriza un correo exacto. La persona ingresará con Google, sin contraseña de Cenit.'}</p>
     <form onSubmit={send}>
       <fieldset disabled={busy}>
-        <label>Nombre completo<input className="cenit-input" required maxLength={200} value={name} onChange={event=>setName(event.target.value)} /></label>
+        <label>Nombre completo<input {...noAutofill('user-name')} className="cenit-input" required maxLength={200} value={name} onChange={event=>setName(event.target.value)} /></label>
         {user ? <div className="users-email"><span>Correo Google autorizado</span><strong>{user.googleEmail}</strong><small>El correo no se modifica desde este panel.</small>{user.email !== user.googleEmail && <small>Correo local: {user.email}</small>}</div>
-          : <div><label htmlFor="user-google-email">Correo Google</label><input id="user-google-email" aria-describedby="user-email-domains" className="cenit-input" required type="email" maxLength={254} value={email} onChange={event=>setEmail(event.target.value)} /><small id="user-email-domains">ucn.cl · ce.ucn.cl · alumnos.ucn.cl</small></div>}
+          : <div><label htmlFor="user-google-email">Correo Google</label><input {...noAutofill('user-email')} id="user-google-email" aria-describedby="user-email-domains" className="cenit-input" required type="email" maxLength={254} value={email} onChange={event=>setEmail(event.target.value)} /><small id="user-email-domains">ucn.cl · ce.ucn.cl · alumnos.ucn.cl</small></div>}
         <div><span className="users-field-label">Rol</span><Select label="Rol del usuario" value={role} options={user?.role === 'estudiante' ? roles : manualRoles} disabled={self || user?.role === 'estudiante'} onValueChange={value=>setRole(value as AccountRole)} /></div>
         {user?.role === 'estudiante' && <p className="users-hint">La asociación con su historial académico se conserva. Las altas desde el dump se incorporarán por separado.</p>}
         {user && <div className="users-checks"><label><input type="checkbox" checked={active} disabled={self} onChange={event=>setActive(event.target.checked)} />Cuenta activa</label><label><input type="checkbox" checked={googleEnabled} onChange={event=>setGoogleEnabled(event.target.checked)} />Permitir ingreso con Google</label></div>}
@@ -105,7 +106,7 @@ export function Users() {
   }
   return <div className="users-page">
     <header className="users-heading"><div><h1>Usuarios</h1><p>Administra las cuentas y los correos autorizados para ingresar a Cenit.</p></div><button className="cenit-button cenit-button--primary" onClick={event=>guard.request(()=>setEditing(null),event.currentTarget)}><UserPlusIcon size={18} aria-hidden="true" />Nuevo usuario</button></header>
-    <div className="users-toolbar"><label className="users-search"><MagnifyingGlassIcon size={18} aria-hidden="true" /><input className="cenit-input" type="search" aria-label="Buscar usuarios" placeholder="Buscar por nombre o correo" maxLength={200} value={search} onChange={event=>setSearch(event.target.value)} /></label><Select label="Filtrar rol" value={role ?? ''} options={[{value:'',label:'Todos los roles'},...roles]} onValueChange={value=>filter('role',value)} /><Select label="Filtrar estado" value={status ?? ''} options={[{value:'',label:'Todos los estados'},{value:'active',label:'Activos'},{value:'inactive',label:'Inactivos'}]} onValueChange={value=>filter('status',value)} /></div>
+    <div className="users-toolbar"><label className="users-search"><MagnifyingGlassIcon size={18} aria-hidden="true" /><input {...noAutofill('users')} className="cenit-input" type="search" aria-label="Buscar usuarios" placeholder="Buscar por nombre o correo" maxLength={200} value={search} onChange={event=>setSearch(event.target.value)} /></label><Select label="Filtrar rol" value={role ?? ''} options={[{value:'',label:'Todos los roles'},...roles]} onValueChange={value=>filter('role',value)} /><Select label="Filtrar estado" value={status ?? ''} options={[{value:'',label:'Todos los estados'},{value:'active',label:'Activos'},{value:'inactive',label:'Inactivos'}]} onValueChange={value=>filter('status',value)} /></div>
     <div className={`users-body${editing !== undefined ? ' users-body--editing' : ''}`}>
       <section className="users-results" aria-label="Listado de usuarios" aria-busy={users.isFetching}>
         {users.isPending && <><LoadingLabel>Consultando usuarios…</LoadingLabel><TableSkeleton className="users-table-frame" columns={[3, 1.5, 1, 1.5, .8]} /></>}

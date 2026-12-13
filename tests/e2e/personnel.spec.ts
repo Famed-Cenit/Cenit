@@ -117,7 +117,7 @@ test('comisión: valida con teclado y descarga el PDF real', async ({ page }) =>
   expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
   const content = pdfInstructions(pdf);
   expect(content).toContain('<4D4152CD4120454A454D504C4F> Tj');
-  expect(content).toContain('<424F525241444F52> Tj');
+  expect(content).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
   await expect(page.getByText('María Ejemplo', { exact: true }).first()).toBeVisible();
 });
 
@@ -205,7 +205,7 @@ test('comisión: financiamiento muestra todos los campos en cada ancho', async (
 test('comisión: cancelar una respuesta tardía y revisar la vista previa', async ({ page }) => {
   await fillCommission(page);
   await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
-  await expect(page.getByText('Vista previa aproximada; el documento final se genera al descargar o imprimir.')).toBeVisible();
+  await expect(page.getByText('Vista previa; el documento se genera al descargar o imprimir.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Volver al formulario' }).click();
   let release!: () => void;
@@ -352,7 +352,7 @@ test('permiso: valida con teclado, pide horario sólo por hora y descarga el PDF
   const content = pdfInstructions(pdf);
   expect(content).toContain('<43414D494C4120534F544F204152415941> Tj');
   expect(content).toContain('<30393A3135> Tj');
-  expect(content).toContain('<424F525241444F52> Tj');
+  expect(content).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
 });
 
 test('permiso: errores del servidor vuelven al campo y conservan los datos', async ({ page }) => {

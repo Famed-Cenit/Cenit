@@ -364,7 +364,7 @@ for (const role of ['docente', 'estudiante']) {
     await detail.locator('summary').filter({ hasText: 'Información del plan' }).click();
     const sources = detail.getByLabel('Fuentes del catálogo');
     for (const source of data.sources) await expect(sources).toContainText(source.title);
-    await expect(sources.getByText('Revisada por el equipo. Validación institucional pendiente.', { exact: true })).toHaveCount(2);
+    await expect(sources.getByText('Revisada por el equipo.', { exact: true })).toHaveCount(2);
     await expect(sources.locator('time')).toHaveText(['20/10/2026', '20/10/2026']);
     await expect(detail).not.toContainText('Validada institucionalmente.');
     await expect(page.getByLabel('Relaciones resaltadas')).toContainText('Relaciones de referencia');

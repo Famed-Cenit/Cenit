@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 // Campos comunes de los formularios de Personal. El prefijo distingue los identificados de cada documento.
 export function personnelForm(prefix: string) {
@@ -8,11 +9,11 @@ export function personnelForm(prefix: string) {
     name: string; label: string; value: string; onChange: (value: string) => void; error?: string; optional?: boolean; textarea?: boolean;
     inputMode?: 'numeric' | 'decimal'; placeholder?: string; list?: string; type?: 'text' | 'time';
   }) {
-    const id = fieldId(name), common = { id, value, className: 'cenit-input', 'aria-invalid': !!error, 'aria-describedby': error ? `${id}-error` : undefined };
+    const id = fieldId(name), common = { ...noAutofill(id), id, value, className: 'cenit-input', 'aria-invalid': !!error, 'aria-describedby': error ? `${id}-error` : undefined };
     return <div className="personnel-field">
       <label htmlFor={id}>{label}{optional && <span className="personnel-optional"> (opcional)</span>}</label>
       {textarea ? <textarea {...common} rows={4} onChange={event => onChange(event.target.value)} />
-        : <input {...common} {...props} autoComplete="off" onChange={event => onChange(event.target.value)} />}
+        : <input {...common} {...props} onChange={event => onChange(event.target.value)} />}
       {error && <p className="personnel-error" id={`${id}-error`}>{error}</p>}
     </div>;
   }

@@ -69,7 +69,5 @@ export async function fillForm<Cell extends string>(template: URL, layout: FormL
     });
   }
   if (Object.keys(fields).length) return { fields };
-  const marker = await font('serif');
-  page.drawText('BORRADOR', { x: letterPage.width / 2 - marker.widthOfTextAtSize('BORRADOR', 6) / 2, y: frame.mark, size: 6, font: marker });
   return { bytes: await pdf.save(), fields };
 }

@@ -11,8 +11,8 @@ import { courseRelations } from '../model/course-relations.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 
 const sourceStatusLabels = {
-  example: 'Fuente de demostración.',
-  teamReviewed: 'Revisada por el equipo. Validación institucional pendiente.',
+  example: 'Fuente del catálogo.',
+  teamReviewed: 'Revisada por el equipo.',
   clientValidated: 'Validada institucionalmente.',
 };
 const sct = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
@@ -73,17 +73,20 @@ export function CatalogDetails({ course, plan, progress, student, statuses = new
   const referenceCodes = [...new Set(incoming.map(edge => edge.fromCode))].filter(code => !requiredCodes.has(code));
   const range = semesterLabel(course.semester, course.semesterEnd);
   const lastGrade = progress?.attempts.at(-1)?.grade ?? null;
-  return <dialog ref={ref} className={`academic-detail academic-detail--${side}${closing ? ' academic-detail--closing' : ''}`} aria-labelledby="academic-detail-title" onClose={onClose}
+  return <dialog ref={ref} data-course-status={progress?.status} className={`academic-detail academic-detail--${side}${closing ? ' academic-detail--closing' : ''}`} aria-labelledby="academic-detail-title" onClose={onClose}
     onCancel={event => { event.preventDefault(); setClosing(true); }} onClick={event => {
     if (event.target === event.currentTarget) setClosing(true);
   }}>
     <div className="academic-detail__surface">
-      <header className="academic-detail__header">
+      <header className={`academic-detail__header${progress ? ' academic-detail__header--summary' : ''}`}>
         <div><p className="academic-detail__eyebrow">{range} · {course.credits === null ? 'Créditos no informados' : `${sct.format(course.credits)} ${plan.version.startsWith('argos-') ? 'créditos de origen' : 'SCT'}`}</p>
-          <h2 id="academic-detail-title">{course.name}</h2>
-          {progress && <p className="academic-detail__state"><Status record={progress} />{lastGrade && <span>Nota {lastGrade}</span>}</p>}</div>
+          <h2 id="academic-detail-title">{course.name}</h2></div>
         <button type="button" className="cenit-button cenit-button--icon" aria-label="Cerrar detalle" autoFocus onClick={() => setClosing(true)}><XIcon size={18} aria-hidden="true" /></button>
       </header>
+      {progress && <div className="academic-detail__summary">
+        <p className="academic-detail__state"><Status record={progress} />{lastGrade && <span>Nota {lastGrade}</span>}</p>
+        {student && <p className="academic-detail__student">{student.name}</p>}
+      </div>}
       <div className="academic-detail__body">
           {course.semester !== course.semesterEnd && <p className="academic-note">Rotaciones del intervalo {range.replace('Semestres ', '')}, sin un orden asignado entre ellas.</p>}
           {progress && student && <section className="academic-detail__section academic-detail__progress" aria-labelledby="academic-history-title">

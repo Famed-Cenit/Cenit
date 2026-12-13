@@ -80,8 +80,8 @@ test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter
   await expect(field(page, 'rut')).toHaveValue('76.918.240-3');
   await expect(page.locator('#purchase-record-rut-hint')).toHaveText('Del texto de la solicitud');
   await expect(field(page, 'bi')).toHaveValue('31');
-  await expect(field(page, 'documentType')).toHaveValue('HONORARIOS');
-  await expect(field(page, 'area')).toHaveValue('SALUD PUBLICA');
+  await expect(field(page, 'documentType')).toHaveValue('Honorarios');
+  await expect(field(page, 'area')).toHaveValue('Salud Pública');
   await expect(page.getByRole('img', { name: /^Recorte de la captura: / })).toBeVisible();
   await expect(queue.getByText('RUT sin dato · opcional', { exact: true })).toBeVisible();
   expect(saves).toHaveLength(0);
@@ -209,10 +209,10 @@ test('capturas: la lupa sigue al campo y la captura completa lleva de un recuadr
   const lens = page.getByRole('region', { name: 'Así aparece en la captura', exact: true });
   const expand = lens.getByRole('button', { name: 'Ver captura completa', exact: true });
   const sheet = page.getByRole('dialog', { name: 'Captura completa · CAP-030', exact: true });
-  const region = sheet.getByRole('button', { name: 'Ver campo: DETALLE', exact: true });
+  const region = sheet.getByRole('button', { name: 'Ver campo: Detalle', exact: true });
   await description.focus();
-  await expect(lens).toContainText('En la captura: DETALLE');
-  await expect(lens.getByRole('img', { name: 'Recorte de la captura: DETALLE', exact: true })).toBeVisible();
+  await expect(lens).toContainText('En la captura: Detalle');
+  await expect(lens.getByRole('img', { name: 'Recorte de la captura: Detalle', exact: true })).toBeVisible();
   await expect(lens.getByRole('img')).toHaveCSS('transition-duration', '0s');
   await field(page, 'recordDate').focus();
   await expect(page.locator('#purchase-record-recordDate-hint')).toHaveText('De la última modificación del archivo');

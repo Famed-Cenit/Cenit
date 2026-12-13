@@ -1,85 +1,127 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
-import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
-import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import type { PurchaseSummaryResponse } from '@cenit/contracts/purchases';
 import { PurchaseCapabilitiesProvider } from '../../purchases/model/capabilities.js';
 import { SheetsSyncStatus } from '../../purchases/components/SheetsSyncStatus.js';
 import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
 import { MonthlyChart } from './MonthlyChart.js';
-import { AccountsMap } from './AccountsMap.js';
-import { AssetsSection } from './AssetsOverview.js';
+import { AccountsBoard } from './AccountsBoard.js';
+import { AccountSheet } from './AccountSheet.js';
 import { useWholeRows } from './useWholeRows.js';
-import { homePurchaseLinkId, useHomePurchase } from './HomePurchaseSheet.js';
-import { capitalizeFirst } from '../../../shared/lib/text-case.js';
+import { homePurchaseLinkId } from './HomePurchaseSheet.js';
+import { monthLabel, purchasesLabel } from './labels.js';
+import { accountTileId, accountTone, periodAccounts } from '../model/accounts.js';
+import { monthRange, useHomeAccount, useHomeMonth, useHomePurchase, useMonthPurchases } from '../model/selection.js';
+import { Skeleton } from '../../../shared/components/Skeleton.js';
+import { capitalizeFirst, companyName } from '../../../shared/lib/text-case.js';
 
 type Summary = PurchaseSummaryResponse['data'];
 type Overview = NonNullable<Summary['overview']>;
-const monthName = new Intl.DateTimeFormat('es-CL', { month: 'long', timeZone: 'UTC' });
-export const monthLabel = (month: string) => monthName.format(new Date(`${month}-01T12:00:00Z`));
-export const purchasesLabel = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
+type Month = NonNullable<Overview['monthlyTotals']>[number];
 
 function Integrations() {
   return <SheetsSyncStatus />;
 }
 
-/** Cifras del año junto a su gráfico mensual: el número y su evolución se leen como una sola pieza. */
-function YearSpending({ overview, year, current }: { overview: Overview; year: string; current: boolean }) {
-  const months = overview.monthlyTotals ?? [], index = Number(overview.registrationMonth.slice(5, 7)) - 1;
-  const previous = current && index > 0 ? months[index - 1] : undefined;
-  const trend = previous && BigInt(previous.amount) > 0n ? Number((BigInt(overview.documentTotalThisMonth) - BigInt(previous.amount)) * 1000n / BigInt(previous.amount)) / 10 : null;
-  const peak = months.reduce<(typeof months)[number] | undefined>((top, month) => !top || BigInt(month.amount) > BigInt(top.amount) ? month : top, undefined);
+/** Cifras del año junto a su gráfico mensual: el número y su evolución se leen como una sola pieza. El total del año no
+ *  se mueve; el bloque de la derecha muestra el mes en curso o el que se elija en el gráfico. */
+function YearSpending({ overview, year, current, picked, onSelect }: { overview: Overview; year: string; current: boolean; picked: Month | null; onSelect?: (month: string | null) => void }) {
+  const months = overview.monthlyTotals ?? [];
+  const peak = months.reduce<Month | undefined>((top, month) => !top || BigInt(month.amount) > BigInt(top.amount) ? month : top, undefined);
   const empty = !months.some(month => BigInt(month.amount) > 0n);
+  const total = overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : '—';
+  const month = picked ?? (current ? { month: overview.registrationMonth, amount: overview.documentTotalThisMonth, count: overview.registeredThisMonth } : null);
+  const yearDetail = `${purchasesLabel(overview.registeredThisYear)}${overview.projectCount ? ` · ${overview.projectCount} ${overview.projectCount === 1 ? 'proyecto' : 'proyectos'}` : ''}`;
   return <section className="home-spend" aria-labelledby="spend-title">
     <h2 id="spend-title" className="purchase-sr-only">Gasto de {year}</h2>
     <dl className="home-figures">
       <div className="home-figure home-figure--main"><dt>Gasto en {year}</dt>
-        <dd className="home-figure__value" title={overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : undefined}>{overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : '—'}</dd>
-        <dd className="home-figure__detail">{purchasesLabel(overview.registeredThisYear)}{overview.projectCount ? ` · ${overview.projectCount} ${overview.projectCount === 1 ? 'proyecto' : 'proyectos'}` : ''}</dd></div>
-      {current ? <div className="home-figure home-figure--month"><dt>{capitalizeFirst(monthLabel(overview.registrationMonth))}</dt>
-        <dd className="home-figure__value" title={amountLabel(overview.documentTotalThisMonth)}>{amountLabel(overview.documentTotalThisMonth)}</dd>
-        <dd className="home-figure__detail">{purchasesLabel(overview.registeredThisMonth)}</dd>
-        {trend !== null && previous && <dd className="home-figure__trend">{trend > 0 ? <ArrowUpIcon size={15} aria-hidden="true" /> : trend < 0 ? <ArrowDownIcon size={15} aria-hidden="true" /> : null}
-          <span className="purchase-sr-only">{trend > 0 ? 'Sube' : trend < 0 ? 'Baja' : 'Igual'} </span>{Math.abs(Math.round(trend))}% frente a {monthLabel(previous.month)}</dd>}</div>
-        : <div className="home-figure"><dt>Mes de mayor gasto</dt><dd className="home-figure__value">{peak && BigInt(peak.amount) ? amountLabel(peak.amount) : '—'}</dd>
+        <dd className="home-figure__value" title={overview.documentTotalThisYear ? total : undefined}>{total}</dd>
+        <dd className="home-figure__detail">{yearDetail}</dd></div>
+      {month ? <div className="home-figure home-figure--month"><dt>{capitalizeFirst(monthLabel(month.month))}</dt>
+        <dd className="home-figure__value" title={amountLabel(month.amount)}>{amountLabel(month.amount)}</dd>
+        <dd className="home-figure__detail">{purchasesLabel(month.count)}</dd></div>
+        : <div className="home-figure home-figure--month"><dt>Mes de mayor gasto</dt><dd className="home-figure__value">{peak && BigInt(peak.amount) ? amountLabel(peak.amount) : '—'}</dd>
           <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalizeFirst(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
     </dl>
     {empty ? <p className="home-muted home-spend__empty">Aún no hay compras registradas en {year}.</p>
-      : <MonthlyChart months={months} current={current ? overview.registrationMonth : null} />}
+      : <MonthlyChart months={months} current={current ? overview.registrationMonth : null} selected={picked?.month ?? null} onSelect={onSelect} />}
   </section>;
 }
 
-/** Las últimas compras registradas en Cenit (por fecha de alta), cada una abre su ficha aquí mismo; el encabezado lleva a Compras.
- *  Llena el resto de la columna lateral (toda, si no hay préstamos vencidos) y muestra sólo filas completas. */
-function RecentPurchases({ records }: { records: Overview['recentRecords'] }) {
-  const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(records.length);
+type Row = { id: string; description: string; amount: string; meta: string };
+
+/** Las últimas compras registradas en Cenit (por fecha de alta) o, con un mes elegido, las de ese mes. Cada una abre su
+ *  ficha aquí mismo y el encabezado lleva a Compras. Muestra sólo filas completas. */
+function RecentPurchases({ title, link, to, rows, loading, error, empty }: { title: string; link: string; to: string; rows: Row[]; loading: boolean; error: string | null; empty: string }) {
+  const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(rows.length);
   const { selected, path } = useHomePurchase();
   return <section className="home-rail__section" aria-labelledby="recent-title">
-    <div className="home-heading"><h2 id="recent-title" tabIndex={-1}>Últimas compras</h2><Link to="/administracion/compras">Ir a Compras<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
-    {records.length ? <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll"><ul className="home-recent">{records.map(record => <li key={record.id} data-row>
-      <Link id={homePurchaseLinkId(record.id)} to={path(record.id)} state={{ homeSheet: true }} aria-current={record.id === selected || undefined} title={record.description}>
-        <strong>{record.description}</strong><b>{amountLabel(record.totalAmount)}</b>
-        <small>{dateLabel(record.sentDate)} · {record.requestNumber}{record.projectCode && ` · Proyecto ${record.projectCode}`}</small>
-      </Link>
-    </li>)}</ul></div></div> : <p className="home-muted">Aún no hay compras registradas.</p>}
+    <div className="home-heading"><h2 id="recent-title" tabIndex={-1}>{title}</h2><Link to={to}>{link}<ArrowRightIcon size={16} aria-hidden="true" /></Link></div>
+    {loading ? <div className="home-loading-lines" role="status"><span className="purchase-sr-only">Cargando las compras…</span>{[84, 66, 72].map(width => <Skeleton key={width} width={`${width}%`} height="16px" />)}</div>
+      : error ? <p className="home-muted" role="alert">{error}</p>
+      : <div ref={box} className="home-fit" hidden={!rows.length}><div ref={list} className="home-fit__scroll"><ul className="home-recent">{rows.map(row => <li key={row.id} data-row>
+        <Link id={homePurchaseLinkId(row.id)} to={path(row.id)} state={{ homeSheet: true }} aria-current={row.id === selected || undefined} title={row.description}>
+          <strong>{row.description}</strong><b>{amountLabel(row.amount)}</b><small>{row.meta}</small>
+        </Link>
+      </li>)}</ul></div></div>}
+    {!loading && !error && !rows.length && <p className="home-muted">{empty}</p>}
   </section>;
 }
 
-/** Vista general: en la columna principal el gasto del año y en qué se gasta; al costado, Bienes y las últimas compras.
- *  El detalle de cada proyecto se abre desde el selector de proyectos del encabezado. */
+/** Vista general: arriba el gasto del año y las últimas compras; debajo, a todo el ancho, en qué se gasta por cuenta
+ *  contable. El detalle de cada proyecto se abre desde el selector de proyectos del encabezado. */
 export function GeneralOverview({ data }: { data: Summary }) {
   const overview = data.overview;
+  const { month: requested, select } = useHomeMonth();
+  const account = useHomeAccount();
+  const year = overview ? overview.year ?? overview.registrationMonth.slice(0, 4) : '';
+  // Un mes sólo se puede elegir si tiene compras y la respuesta trae el gasto mensual de cada cuenta.
+  const monthly = !!overview?.accounts?.every(item => item.months);
+  const candidate = requested && monthly ? overview?.monthlyTotals?.[requested - 1] : undefined;
+  const picked = candidate?.count ? candidate : null, month = picked ? requested : null;
+  const monthPurchases = useMonthPurchases(year, month);
+  const accounts = periodAccounts(overview?.accounts ?? [], month);
+  const shown = accounts.filter(item => BigInt(item.amount) > 0n);
+  const opened = account.selected === undefined ? undefined : accounts.find(item => item.key === account.selected);
+
+  // Al cerrar la ficha, el foco queda en el bloque de la última cuenta vista, aunque se haya recorrido con las flechas.
+  const lastAccount = useRef<string>(undefined);
+  useEffect(() => {
+    if (account.selected) { lastAccount.current = account.selected; return; }
+    if (!lastAccount.current) return;
+    const target = document.getElementById(accountTileId(lastAccount.current)) ?? document.getElementById('map-title');
+    lastAccount.current = undefined;
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    target?.focus({ preventScroll: true });
+  }, [account.selected]);
+
   if (!overview) return <PurchaseCapabilitiesProvider fallback={null}><Integrations /></PurchaseCapabilitiesProvider>;
-  const year = overview.year ?? overview.registrationMonth.slice(0, 4), current = year === overview.registrationMonth.slice(0, 4);
+  const current = year === overview.registrationMonth.slice(0, 4);
+  const name = picked ? monthLabel(picked.month) : null;
+  const total = picked ? picked.amount : overview.lineTotal ?? '0';
+  const range = monthRange(year, month);
+  const rows: Row[] = month
+    ? (monthPurchases.data?.data ?? []).map(item => ({ id: item.id, description: item.description, amount: item.totalAmount,
+      meta: [dateLabel(item.recordDate), item.requestNumber, item.provider && companyName(item.provider)].filter(Boolean).join(' · ') }))
+    : overview.recentRecords.map(item => ({ id: item.id, description: item.description, amount: item.totalAmount,
+      meta: [dateLabel(item.sentDate), item.requestNumber, item.projectCode && `Proyecto ${item.projectCode}`].filter(Boolean).join(' · ') }));
+
   return <div className="home-layout">
-    <div className="home-main">
-      <YearSpending overview={overview} year={year} current={current} />
-      <AccountsMap accounts={overview.accounts ?? []} total={overview.lineTotal ?? '0'} year={year} />
+    <div className="home-top">
+      <YearSpending overview={overview} year={year} current={current} picked={picked} onSelect={monthly ? value => select(value ? Number(value.slice(5, 7)) : null) : undefined} />
+      <aside className="home-rail" aria-label="Compras"><div className="home-rail__card">
+        <RecentPurchases title={name ? `Compras de ${name}` : 'Últimas compras'} rows={rows}
+          link={picked ? `Ver las ${picked.count}` : 'Ir a Compras'} to={picked ? `/administracion/compras?${new URLSearchParams(range)}` : '/administracion/compras'}
+          loading={!!month && monthPurchases.isPending} error={month && monthPurchases.isError ? monthPurchases.error.message : null} empty="Aún no hay compras registradas." />
+        <PurchaseCapabilitiesProvider fallback={null}><div className="home-rail__section home-rail__status"><Integrations /></div></PurchaseCapabilitiesProvider>
+      </div></aside>
     </div>
-    <aside className="home-rail" aria-label="Bienes y últimas compras"><div className="home-rail__card">
-      <AssetsSection />
-      <RecentPurchases records={overview.recentRecords} />
-      <PurchaseCapabilitiesProvider fallback={null}><div className="home-rail__section home-rail__status"><Integrations /></div></PurchaseCapabilitiesProvider>
-    </div></aside>
+    <AccountsBoard accounts={shown} total={total} scope={picked ? 'del mes' : 'del año'} month={name && capitalizeFirst(name)} onClearMonth={() => select(null)}
+      selected={account.selected} onOpen={account.open} />
+    {opened && <AccountSheet account={opened} shade={opened.code && shown.some(item => item.key === opened.key) ? accountTone(shown, shown.findIndex(item => item.key === opened.key)) : null}
+      neighbours={shown.map(item => item.key)} total={total} year={year} month={month}
+      returnTo={account.path(opened.key)} onNavigate={account.show} onClose={account.close} />}
   </div>;
 }
