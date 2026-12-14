@@ -316,7 +316,10 @@ export class AssetRepository {
         ARRAY(SELECT a.description FROM cenit.asset_delivery_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.delivery_id = d.id ORDER BY i.position LIMIT 3) AS items
         FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where}
         ORDER BY d.delivered_on DESC, d.year DESC, d.number DESC LIMIT ${parameter(query.pageSize)} OFFSET ${parameter((query.page - 1) * query.pageSize)}`, values);
-      return { data: rows.map(row => ({ id: row.id, number: row.folio, deliveredOn: row.delivered_text, receiverName: row.name, receiverUnit: row.unit, reason: row.reason, itemCount: row.item_count, items: row.items })),
+      // Con los mismos filtros, sin los dos parámetros de la página.
+      const { rows: months } = await db.query<{ month: string; count: number }>(`SELECT to_char(d.delivered_on, 'YYYY-MM') AS month, count(*)::int AS count
+        FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where} GROUP BY 1 ORDER BY 1 DESC LIMIT 1200`, values.slice(0, -2));
+      return { months, data: rows.map(row => ({ id: row.id, number: row.folio, deliveredOn: row.delivered_text, receiverName: row.name, receiverUnit: row.unit, reason: row.reason, itemCount: row.item_count, items: row.items })),
         pagination: { page: query.page, pageSize: query.pageSize, total } };
     }, true);
   }

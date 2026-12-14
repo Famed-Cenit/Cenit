@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FunnelSimpleIcon } from '@phosphor-icons/react/dist/csr/FunnelSimple';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
@@ -8,7 +8,7 @@ import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PAYMENT_SITUATIONS, validatePurchaseListQuery, type PurchaseFilters, type PurchaseListItem, type PurchaseListQuery } from '@cenit/contracts/purchases';
+import { PAYMENT_SITUATIONS, validatePurchaseListQuery, type PurchaseFilters, type PurchaseListItem, type PurchaseListQuery, type PurchaseListResponse } from '@cenit/contracts/purchases';
 import { listPurchases } from '../api/purchases.js';
 import { PurchaseCapabilitiesProvider } from '../model/capabilities.js';
 import { SheetsSyncStatus } from '../components/SheetsSyncStatus.js';
@@ -27,6 +27,8 @@ import { ExportExcel } from '../components/ExportExcel.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
 import { FilterChips } from '../../../shared/components/FilterChips.js';
 import { useCatalogOptions } from '../model/catalog.js';
+import { DataList, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
+import { dayLabel, groupName, groupRows, monthTitle } from '../../../shared/lib/list-groups.js';
 import '../records.css';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
@@ -51,21 +53,8 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
   useEffect(() => { onRows(ids ? ids.split(',') : []); }, [ids, onRows]);
   const data = query.data, updating = searching || query.isFetching || query.isPlaceholderData;
   const heading = useRef<HTMLHeadingElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const paymentTrigger = useRef<HTMLButtonElement>(null);
-  const [overflowing, setOverflowing] = useState(false);
-  const hasRows = valid && !query.isError && !!data?.data.length;
   const emptyRegister = data?.availableYears?.length === 0 || Object.keys(filters).length === 0;
-  useLayoutEffect(() => {
-    const container = scroller.current, table = container?.querySelector('table');
-    if (!container || !table) return;
-    const measure = () => setOverflowing(container.scrollWidth > container.clientWidth);
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    observer.observe(table);
-    measure();
-    return () => observer.disconnect();
-  }, [hasRows]);
   useEffect(() => {
     if (toggle.isPending || !paymentTrigger.current) return;
     if (!paymentTrigger.current.isConnected && document.activeElement === document.body) heading.current?.focus();
@@ -87,7 +76,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
   const navigate = useNavigate(), location = useLocation();
   const detail = (id: string) => `/administracion/compras/${id}${location.search}`;
   // The whole row opens the detail for pointer users; keyboard and screen readers use the request-number link.
-  function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
+  function openRow(event: MouseEvent<HTMLElement>, id: string) {
     if (updating || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const target = event.target as HTMLElement;
     if (!event.currentTarget.contains(target) || target.closest('a, button, input') || window.getSelection()?.toString()) return;
@@ -98,41 +87,55 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
     const action = paid ? 'Volver a pendiente' : 'Marcar como pagado';
     if (record.source === 'contract_example') {
       const label = sentenceCase(record.paymentSituation);
-      return <span className="purchase-pill purchase-pill--muted"><span className="purchase-pill__label" title={label}>{label}</span></span>;
+      return <span className="data-pill data-pill--muted purchase-pill purchase-pill--muted"><span className="purchase-pill__label" title={label}>{label}</span></span>;
     }
     const label = busy ? 'Guardando…' : paid ? 'Pagado' : unpaidLabel(record.paymentSituation);
-    return <div className="purchase-pay-action"><button type="button" className={`purchase-pill purchase-pill--${paid ? 'paid' : 'pending'}`} aria-disabled={updating || busy} aria-busy={busy}
+    return <div className="purchase-pay-action"><button type="button" className={`data-pill data-pill--${paid ? 'ok' : 'warn'} purchase-pill purchase-pill--${paid ? 'paid' : 'pending'}`} title={paid && !busy ? label : undefined} aria-disabled={updating || busy} aria-busy={busy}
       aria-label={`Situación de pago de ${record.requestNumber}: ${busy ? label : `${label.toLocaleLowerCase('es-CL')}. ${action}`}`}
       onClick={event => {
         if (updating || busy) return;
         if (event.currentTarget === document.activeElement) paymentTrigger.current = event.currentTarget;
         toggle.mutate({ id: record.id, version: record.version, paymentSituation: record.paymentSituation, requestNumber: record.requestNumber });
       }}>
-      {!busy && (paid ? <CheckIcon size={13} weight="bold" aria-hidden="true" /> : <span className="purchase-pill__dot" aria-hidden="true" />)}
-      <span className="purchase-pill__label" title={paid || busy || record.paymentSituation === 'PENDIENTE' ? undefined : label}>{label}</span>
+      {paid && !busy ? <><CheckIcon size={15} weight="bold" aria-hidden="true" /><span className="data-list__sr">{label}</span></>
+        : <span className="purchase-pill__label" title={busy || record.paymentSituation === 'PENDIENTE' ? undefined : label}>{label}</span>}
     </button>{!busy && <span className="purchase-pay-action__hint" aria-hidden="true">{action}</span>}</div>;
   };
+  const columns: DataColumn<PurchaseListItem>[] = [
+    { key: 'date', inRail: true, sort: view.sort === 'dateAsc' ? 'ascending' : 'descending', cell: record => dateLabel(record.recordDate),
+      header: <button type="button" className="purchase-sort-header" disabled={updating} aria-label={`Fecha: ${view.sort === 'dateAsc' ? 'más antiguas primero' : 'más recientes primero'}. Cambiar el orden`} onClick={() => setSort(view.sort === 'dateAsc' ? 'dateDesc' : 'dateAsc')}>
+        Fecha{view.sort === 'dateAsc' ? <ArrowUpIcon size={13} weight="bold" aria-hidden="true" /> : <ArrowDownIcon size={13} weight="bold" aria-hidden="true" />}</button> },
+    { key: 'provider', header: 'Proveedor y detalle', cell: record => <TwoLines main={record.provider ? companyName(record.provider) : 'Sin proveedor'} sub={sentenceCase(record.description)} title={sentenceCase(record.description)} /> },
+    { key: 'type', header: 'Tipo', track: 'var(--data-pill)', align: 'center', optional: true, cell: record => {
+      const type = record.documentType ? sentenceCase(record.documentType) : 'Sin dato';
+      return <span className="data-pill data-pill--muted data-pill--plain" title={type}><span className="data-pill__label">{type}</span></span>;
+    } },
+    { key: 'number', header: 'Nº Documento', track: '112px', rowHeader: true, className: 'purchase-request-number', cell: record => <Link id={`purchase-row-${record.id}`} to={detail(record.id)} aria-disabled={updating} onClick={event => { if (updating) event.preventDefault(); }} state={{ purchasesReturnTo: returnTo }} aria-label={`Abrir la ficha de la compra ${record.requestNumber}`}>{record.requestNumber}</Link> },
+    { key: 'amount', header: 'Monto', track: '128px', align: 'end', cell: record => <span className="data-strong">{amountLabel(record.totalAmount)}</span> },
+    { key: 'payment', header: 'Situación de pago', track: 'var(--data-pill)', align: 'center', cell: record => pill(record) },
+  ];
+  // Un título por mes, con el total de los filtros aplicados, y un bloque por día.
+  const sections = (list: PurchaseListResponse) => groupRows(list.data, record => record.recordDate.slice(0, 7), record => record.recordDate).map(section => {
+    const month = groupName(section.key), total = list.totals.months?.find(row => row.month === month);
+    return { ...section, title: monthTitle(month, currentSantiagoYear()), aside: total && amountLabel(total.amount),
+      groups: section.groups.map(group => ({ ...group, label: dayLabel(groupName(group.key)), tone: group.rows.some(record => !isPaid(record.paymentSituation)) ? 'due' as const : undefined })) };
+  });
   return <section className="purchase-list" aria-label={title} aria-busy={updating}>
-    <div className="purchase-list-heading"><h2 id="purchase-list-title" ref={heading} tabIndex={-1}>{title}</h2>{data && !query.isError && <><span className="purchase-count">{data.pagination.total} {data.pagination.total === 1 ? 'registro' : 'registros'}</span>{updating && <span className="purchase-updating" role="status">Actualizando resultados…</span>}<span className="purchase-total">Monto · CLP <strong>{amountLabel(data.totals.documentTotal)}</strong></span></>}
+    <div className="purchase-list-heading">
+      {/* El título y la cantidad ya se ven en la página y en el filtro: quedan para lectores de pantalla. */}
+      <h2 id="purchase-list-title" className="data-list__sr" ref={heading} tabIndex={-1}>{title}</h2>
       <div className="purchase-segmented purchase-payment-filter" role="group" aria-label="Situación de pago">{payments.map(option => <button key={option.value} type="button" aria-pressed={payment === option.value}
-        onClick={() => setPayment(option.value)}>{option.label}{data?.paymentCounts && <span className="purchase-count">{data.paymentCounts[option.count]}</span>}</button>)}</div></div>
+        onClick={() => setPayment(option.value)}>{option.label}{data?.paymentCounts && <span className="purchase-count">{data.paymentCounts[option.count]}</span>}</button>)}</div>
+      {data && !query.isError && <><span className="data-list__sr">{data.pagination.total} {data.pagination.total === 1 ? 'registro' : 'registros'}</span>{updating && <span className="purchase-updating" role="status">Actualizando resultados…</span>}</>}
+      <div className="purchase-list-heading__end">
+        {data && !query.isError && <span className="purchase-total">Total <strong>{amountLabel(data.totals.documentTotal)}</strong></span>}
+      </div>
+    </div>
     {!valid ? <p className="purchase-state">Corrige los filtros para consultar las compras.</p> : query.isPending ? <><LoadingLabel>Cargando compras…</LoadingLabel><TableSkeleton className="purchase-table-scroll" columns={[1, 1, 2, 3, 1, 1, 1, 1]} /></> : query.isError ? <div className="purchase-state" role="alert"><p>{query.error.message}</p><button className="cenit-button" onClick={() => { void query.refetch(); }}>Reintentar</button></div> : data && <>
       {!data.data.length ? <div className="cenit-empty cenit-empty--bordered"><span className="cenit-empty__icon"><MagnifyingGlassIcon size={26} aria-hidden="true" /></span><h3>{page > 1 ? 'Esta página ya no tiene compras' : emptyRegister ? 'Aún no hay compras registradas' : 'No encontramos compras con estos filtros'}</h3><p>{page > 1 ? 'Vuelve al inicio del listado para ver los resultados disponibles.' : emptyRegister ? 'Registra tus capturas de Oracle o la primera compra a mano.' : searchAllYears ? `Sólo se buscó en ${searchAllYears.year}. Prueba en todos los años o con otro número o código.` : 'Prueba con otro período, número o código.'}</p>{page > 1 ? <button className="cenit-button" type="button" disabled={updating} onClick={() => setPage(1)}>Ir a la primera página</button> : !emptyRegister && <div className="cenit-empty__actions">{searchAllYears && <button className="cenit-button cenit-button--primary" type="button" disabled={updating} onClick={() => { heading.current?.focus({ preventScroll: true }); searchAllYears.run(); }}>Buscar en todos los años</button>}{onClearFilters && <button className="cenit-button" type="button" disabled={updating} onClick={onClearFilters}>Quitar filtros</button>}</div>}</div> : <>
-      {overflowing && <p id="purchase-table-overflow" className="purchase-table-overflow">Desplaza la tabla para ver las demás columnas.</p>}
-      <div ref={scroller} className={`purchase-table-scroll${arrived}`} data-overflow={overflowing || undefined} tabIndex={0} role="region" aria-label={`Tabla: ${title}`} aria-describedby={overflowing ? 'purchase-table-overflow' : undefined}><table className="purchase-table--register"><caption className="purchase-sr-only">{title}</caption><thead><tr><th scope="col" aria-sort={view.sort === 'dateAsc' ? 'ascending' : 'descending'}><button type="button" className="purchase-sort-header" disabled={updating}
-        aria-label={`Fecha: ${view.sort === 'dateAsc' ? 'más antiguas primero' : 'más recientes primero'}. Cambiar el orden`} onClick={() => setSort(view.sort === 'dateAsc' ? 'dateDesc' : 'dateAsc')}>
-        Fecha{view.sort === 'dateAsc' ? <ArrowUpIcon size={13} weight="bold" aria-hidden="true" /> : <ArrowDownIcon size={13} weight="bold" aria-hidden="true" />}</button></th><th scope="col">Nº Documento</th><th scope="col">Proveedor</th><th scope="col">Detalle</th><th scope="col">Tipo</th><th scope="col">Unidad</th><th scope="col" className="purchase-money">Monto</th><th scope="col">Situación de pago</th></tr></thead>
-        <tbody>{data.data.map(record => <tr key={record.id} className="purchase-row" aria-selected={record.id === selectedId} onClick={event => openRow(event, record.id)}>
-          <td className="purchase-sent-date">{dateLabel(record.recordDate)}</td>
-          <th scope="row" className="purchase-request-number"><Link id={`purchase-row-${record.id}`} to={detail(record.id)} aria-disabled={updating} onClick={event => { if (updating) event.preventDefault(); }} state={{ purchasesReturnTo: returnTo }} aria-label={`Abrir la ficha de la compra ${record.requestNumber}`}>{record.requestNumber}</Link></th>
-          <td className="purchase-provider"><span>{record.provider ? companyName(record.provider) : 'Sin dato'}</span></td>
-          <td className="purchase-description"><span>{sentenceCase(record.description)}</span></td>
-          <td className="purchase-document-type">{record.documentType ? sentenceCase(record.documentType) : 'Sin dato'}</td>
-          <td className="purchase-unit">{record.unitCode ?? '—'}</td>
-          <td className="purchase-money">{amountLabel(record.totalAmount)}</td>
-          <td className="purchase-row-actions">{pill(record)}</td>
-        </tr>)}</tbody>
-      </table></div>
+      <div className={`purchase-table-scroll${arrived}`} role="region" aria-label={`Tabla: ${title}`}>
+        <DataList label={title} rail className="purchase-register" columns={columns} sections={sections(data)} rowKey={record => record.id} selectedKey={selectedId ?? null} onRowClick={(event, record) => openRow(event, record.id)} />
+      </div>
       </>}
       {data.pagination.total > 0 && <PurchasePagination title={title} page={page} pageSize={data.pagination.pageSize} total={data.pagination.total} updating={updating} setPage={setPage} setPageSize={setPageSize} />}
     </>}

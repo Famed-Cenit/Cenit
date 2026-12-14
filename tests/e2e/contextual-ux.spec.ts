@@ -371,7 +371,8 @@ test('marco y navegación permanecen visibles al desplazar listas y formularios'
     expect(await page.locator('.purchase-table-scroll').first().evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
   }
   await page.getByRole('link', { name: 'Registrar a mano', exact: true }).click();
-  expect(await page.locator('#admin-content').evaluate(e => e.scrollTop)).toBe(0); await expect(page.locator('#admin-content')).toBeFocused();
+  // El foco llega con la página nueva; recién ahí se puede medir que abre arriba.
+  await expect(page.locator('#admin-content')).toBeFocused(); expect(await page.locator('#admin-content').evaluate(e => e.scrollTop)).toBe(0);
   for (const [width, height] of [[1280, 720]] as const) {
     await page.setViewportSize({ width, height });
     const field = recordField(page, 'document'); await field.focus(); await field.fill('SISTEMA DE COMPRAS DEMO');

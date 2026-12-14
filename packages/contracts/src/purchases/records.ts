@@ -124,7 +124,9 @@ export const PurchaseListResponseSchema = object({ data: Type.Array(PurchaseList
   availableYears: Type.Optional(Type.Array(Type.Integer({ minimum: 1, maximum: 9999 }), { uniqueItems: true })),
   // Conteo por situación de pago con los demás filtros aplicados, para los botones Todas/Pendientes/Pagadas.
   paymentCounts: Type.Optional(object({ all: Type.Integer({ minimum: 0 }), pending: Type.Integer({ minimum: 0 }), paid: Type.Integer({ minimum: 0 }) })),
-  totals: object({ currency: Type.Literal('CLP'), documentTotal: Type.String({ pattern: '^(0|[1-9][0-9]*)$' }) }) });
+  // `months`: importe y compras de cada mes con los filtros aplicados, para los títulos del listado.
+  totals: object({ currency: Type.Literal('CLP'), documentTotal: Type.String({ pattern: '^(0|[1-9][0-9]*)$' }),
+    months: Type.Optional(Type.Array(object({ month: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }), count: Type.Integer({ minimum: 0 }), amount: Type.String({ pattern: '^(0|[1-9][0-9]*)$' }) }), { maxItems: 1200 })) }) });
 export type PurchaseListResponse = Static<typeof PurchaseListResponseSchema>;
 
 // Catálogos para elegir unidad, proyecto y cuenta. `famed` marca lo que se ofrece primero; el resto sólo da nombre a un código.

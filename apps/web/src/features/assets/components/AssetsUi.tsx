@@ -6,9 +6,9 @@ import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimpl
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
-import type { AssetKind, AssetStatus, LoanStatus } from '@cenit/contracts/assets';
+import type { AssetKind, AssetStatus } from '@cenit/contracts/assets';
 import { downloadPdf, getAssetSummary } from '../api/assets.js';
-import { initials, loanStatuses, statuses } from '../model/labels.js';
+import { initials, statuses } from '../model/labels.js';
 import { assetIcon } from '../model/icons.js';
 import { assetsListPath } from '../model/routes.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
@@ -65,9 +65,6 @@ export function AssetTile({ description, kind, size = 'md', late = false }: { de
 
 export function StatusChip({ status }: { status: AssetStatus }) {
   return <span className={`assets-chip assets-chip--${statuses[status].tone}`} title={statuses[status].help}>{statuses[status].label}</span>;
-}
-export function LoanChip({ status }: { status: LoanStatus }) {
-  return <span className={`assets-chip assets-chip--${loanStatuses[status].tone}`}>{loanStatuses[status].label}</span>;
 }
 export function Avatar({ name, inactive = false }: { name: string; inactive?: boolean }) {
   return <span className={`assets-avatar${inactive ? ' assets-avatar--inactive' : ''}`} aria-hidden="true">{initials(name)}</span>;

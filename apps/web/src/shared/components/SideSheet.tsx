@@ -23,7 +23,7 @@ const usesArrows = (target: Element, sheet: Element) => {
  * contenedor que haga falta en cada sentido.
  */
 function revealBehind(sheet: HTMLDialogElement) {
-  const open = [...document.querySelectorAll<HTMLElement>('tr[aria-selected="true"], tr.is-open, [aria-current="true"]')].find(element => !sheet.contains(element));
+  const open = [...document.querySelectorAll<HTMLElement>('[data-row][aria-selected="true"], [aria-current="true"]')].find(element => !sheet.contains(element));
   if (!open) return false;
   const margin = parseFloat(getComputedStyle(open).scrollMarginTop) || 0, page = document.scrollingElement;
   const moves = new Map<Element, { left?: number; top?: number }>();

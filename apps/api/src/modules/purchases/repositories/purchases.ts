@@ -272,8 +272,10 @@ export class PurchaseRepository {
       const { rows } = await db.query(`SELECT p.id,p.record_date::text AS "recordDate",p.request_number AS "requestNumber",p.provider,p.description,p.total_amount AS "totalAmount",
         p.document_type AS "documentType",p.unit_code AS "unitCode",p.payment_situation AS "paymentSituation",p.version,p.source,p.example_id AS "exampleId"
         FROM cenit.purchase_requests p WHERE ${where} ORDER BY ${order(query)} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, query.pageSize, (query.page - 1) * query.pageSize]);
+      const months = await db.query<{ month: string; count: number; amount: string }>(`SELECT to_char(p.record_date,'YYYY-MM') AS month,count(*)::int AS count,coalesce(sum(p.total_amount),0)::text AS amount
+        FROM cenit.purchase_requests p WHERE ${where} GROUP BY 1 ORDER BY 1 DESC LIMIT 1200`, values);
       return { data: rows, pagination: { page: query.page, pageSize: query.pageSize, total: count.rows[0].total }, availableYears: count.rows[0].years,
-        paymentCounts: counts.rows[0]!, totals: { currency: 'CLP', documentTotal: count.rows[0].amount } };
+        paymentCounts: counts.rows[0]!, totals: { currency: 'CLP', documentTotal: count.rows[0].amount, months: months.rows } };
     }, true);
   }
   async export(query: PurchaseListQuery, consume: (batch: PurchaseExportBatch) => Promise<void>, signal: AbortSignal) {

@@ -11,16 +11,6 @@
 .users-body--editing { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 20px; align-items: start; }
 .users-results { min-width: 0; }
 .users-table-frame { overflow-x: auto; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
-.users-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.users-table caption { text-align: left; padding: 14px 16px; color: var(--color-ink-muted); }
-.users-table th { color: var(--color-ink-label); font-weight: 500; background: var(--color-surface-muted); }
-.users-table td, .users-table th { padding: 12px 14px; text-align: left; border-top: 1px solid var(--color-line); vertical-align: middle; }
-.users-table td:first-child { min-width: 180px; max-width: 290px; overflow-wrap: anywhere; }
-.users-table td:first-child strong, .users-table td:first-child > span { display: block; }
-.users-table td:first-child > span { color: var(--color-ink-muted); font-size: 13px; }
-.users-table tr[aria-selected=true] { background: var(--color-focus-glow); }
-.users-status { white-space: nowrap; color: var(--color-ink-muted); }
-.users-status--active { color: var(--color-ink); }
 .users-editor { padding: 22px; background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-control); }
 .users-editor h2 { font-size: 20px; margin: 0 0 8px; }
 .users-editor form { margin-top: 20px; }

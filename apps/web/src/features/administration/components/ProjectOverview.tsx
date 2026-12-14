@@ -4,7 +4,7 @@ import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import type { PurchaseProjectOption, PurchaseProjectSummary } from '@cenit/contracts/purchases';
-import { amountLabel, dateLabel } from '../../purchases/model/fields.js';
+import { amountLabel } from '../../purchases/model/fields.js';
 import { catalogName, companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
@@ -16,6 +16,7 @@ import { MonthlyChart } from './MonthlyChart.js';
 import { BarList, compactAmount, largestOf, percent, relativeLength, share } from './charts.js';
 import { monthLabel, purchasesLabel } from './labels.js';
 import { useWholeRows } from './useWholeRows.js';
+import { DataList, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
 import { homePurchaseLinkId } from './HomePurchaseSheet.js';
 import { useHomePurchase } from '../model/selection.js';
 
@@ -136,27 +137,28 @@ function EmptyProject({ data, current, suggestions, projectHref, onYear }: {
     footer={!!suggestions.length && <OtherProjects year={data.year} projects={suggestions} projectHref={projectHref} />} />;
 }
 
+
 /** Compras recientes del proyecto, una por línea: muestra las filas que caben completas y desplaza el resto dentro de
  *  la tabla. Toda la fila abre la compra; el número es el enlace para teclado y lectores de pantalla. */
 function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(data.purchases.length);
   const { selected, path, open } = useHomePurchase();
-  const openRow = (event: MouseEvent<HTMLTableRowElement>, id: string) => {
+  const openRow = (event: MouseEvent<HTMLElement>, id: string) => {
     if ((event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
     if (event.metaKey || event.ctrlKey) window.open(path(id), '_blank', 'noopener'); else open(id);
   };
-  return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll home-fit__scroll--table"><table className="home-table home-table--purchases">
-    <thead><tr><th scope="col">Documento</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col" className="home-table__detail">Detalle</th><th scope="col" className="home-table__account">Cuenta</th><th scope="col" className="home-table__num">Monto</th></tr></thead>
-    <tbody>{data.purchases.map(purchase => {
-      const provider = purchase.provider && companyName(purchase.provider);
-      const detail = `${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${sentenceCase(purchase.description)}`;
-      return <tr key={purchase.id} data-row className={`is-link${purchase.id === selected ? ' is-open' : ''}`} onClick={event => openRow(event, purchase.id)}>
-        <th scope="row" className="home-num" title={purchase.requestNumber}><Link id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${provider ? ` de ${provider}` : ''}`}>{purchase.requestNumber}</Link></th>
-        <td className="home-num home-table__muted">{dateLabel(purchase.sentDate)}</td>
-        <td title={provider ?? undefined}>{provider ?? 'Sin proveedor'}</td>
-        <td className="home-table__muted home-table__detail" title={detail}>{sentenceCase(purchase.description)}</td>
-        <td className="home-num home-table__account" title={purchase.accountName ?? undefined}>{purchase.accountingCode ?? '—'}</td>
-        <td className="home-table__num"><b>{amountLabel(purchase.amount)}</b></td>
-      </tr>; })}</tbody>
-  </table></div></div>;
+  type Purchase = PurchaseProjectSummary['purchases'][number];
+  const providerName = (purchase: Purchase) => purchase.provider ? companyName(purchase.provider) : null;
+  const columns: DataColumn<Purchase>[] = [
+    { key: 'provider', header: 'Proveedor', cell: purchase => <TwoLines main={providerName(purchase) ?? 'Sin proveedor'} sub={sentenceCase(purchase.description)}
+      title={`${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${sentenceCase(purchase.description)}`} /> },
+    { key: 'account', header: 'Cuenta', track: '64px', optional: true, cell: purchase => <span className="data-muted" title={purchase.accountName ?? undefined}>{purchase.accountingCode ?? '—'}</span> },
+    { key: 'number', header: 'Documento', track: '96px', rowHeader: true, cell: purchase => <span className="data-reason" title={purchase.requestNumber}><Link className="data-muted" id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${providerName(purchase) ? ` de ${providerName(purchase)}` : ''}`}>{purchase.requestNumber}</Link></span> },
+    { key: 'amount', header: 'Monto', track: '112px', align: 'end', cell: purchase => <span className="data-strong">{amountLabel(purchase.amount)}</span> },
+  ];
+  // En la tarjeta no hay espacio para mes ni fecha: van sólo las compras, ya ordenadas de la más reciente.
+  const sections = data.purchases.length ? [{ key: 'purchases', groups: [{ key: 'purchases', rows: data.purchases }] }] : [];
+  return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll home-fit__scroll--table">
+    <DataList label="Compras del proyecto" compact columns={columns} sections={sections} rowKey={purchase => purchase.id} selectedKey={selected ?? null} onRowClick={(event, purchase) => openRow(event, purchase.id)} />
+  </div></div>;
 }

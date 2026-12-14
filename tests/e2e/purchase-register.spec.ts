@@ -25,7 +25,8 @@ test('registro: una sola lista con situación de pago, paginación y ficha later
   await expect(page.getByRole('heading', { name: 'Registro de compras', exact: true })).toBeVisible();
   await page.getByLabel('Buscar compras', { exact: true }).fill(prefix);
   const list = page.getByRole('region', { name: 'Compras registradas', exact: true });
-  await expect(list.getByRole('row')).toHaveCount(21);
+  // `data-row` marca las filas de compra; la cabecera y los títulos de mes no cuentan.
+  await expect(list.locator('[data-row]')).toHaveCount(20);
   await expect(list.getByText('22 registros', { exact: true })).toBeVisible();
   const pills = list.getByRole('button', { name: /^Situación de pago de HIST-/ });
   for (const label of ['Pendiente de pago', 'Pagado', 'En revisión']) {
@@ -33,11 +34,12 @@ test('registro: una sola lista con situación de pago, paginación y ficha later
   }
   const pillSizes = await pills.evaluateAll(elements => elements.map(element => {
     const { width, height } = element.getBoundingClientRect();
-    const label = element.querySelector('.purchase-pill__label')!;
-    return { width, height, text: label.textContent, textWidth: label.scrollWidth, availableWidth: label.clientWidth };
+    const label = element.querySelector('.purchase-pill__label');
+    return { width, height, clipped: !!label && label.scrollWidth > label.clientWidth };
   }));
-  expect(new Set(pillSizes.map(pill => pill.width)).size).toBe(1);
-  expect(pillSizes.filter(pill => pill.height !== 28 || pill.textWidth > pill.availableWidth)).toEqual([]);
+  // Pagado muestra sólo el visto y mide lo mismo que las demás situaciones.
+  expect(new Set(pillSizes.map(pill => `${pill.width}×${pill.height}`))).toEqual(new Set(['128×32']));
+  expect(pillSizes.filter(pill => pill.clipped)).toEqual([]);
   const payment = list.getByRole('group', { name: 'Situación de pago', exact: true });
   await expect(payment.getByRole('button')).toHaveText(['Todas22', 'Pendientes11', 'Pagadas11']);
   await payment.getByRole('button', { name: /^Pagadas/ }).click();
@@ -47,7 +49,7 @@ test('registro: una sola lista con situación de pago, paginación y ficha later
   await payment.getByRole('button', { name: /^Todas/ }).click();
   await expect(list.getByText('22 registros', { exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect(list.getByRole('row')).toHaveCount(3);
+  await expect(list.locator('[data-row]')).toHaveCount(2);
   await expect(page).toHaveURL(/page=2/);
   await page.getByRole('button', { name: /^Fecha: más recientes primero/ }).click();
   await expect(list.getByText('Página 1 de 2', { exact: true })).toBeVisible();
@@ -64,19 +66,25 @@ test('registro: una sola lista con situación de pago, paginación y ficha later
   for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // La lista no desplaza hacia el lado: en ventanas angostas oculta el tipo y mantiene las columnas alineadas.
     const table = list.getByRole('region', { name: 'Tabla: Compras registradas', exact: true });
-    const didOverflow = width === 1000;
-    await expect.poll(() => table.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(didOverflow);
+    await expect.poll(() => table.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     await expect.poll(() => table.evaluate(element => {
-      const frame = element.getBoundingClientRect();
-      return [...element.querySelectorAll('thead th:nth-last-child(-n + 2)')].every(cell => {
-        const bounds = cell.getBoundingClientRect();
-        return bounds.left >= frame.left && bounds.right <= frame.right + 1;
-      });
+      const edges = (cells: Element[]) => cells.filter(cell => cell.getClientRects().length && getComputedStyle(cell).position !== 'absolute')
+        .map(cell => Math.round(cell.getBoundingClientRect().right)).join();
+      const heading = edges([...element.querySelectorAll('[role="columnheader"]')]);
+      return [...element.querySelectorAll('[data-row]')].every(row => edges([...row.children]) === heading);
     })).toBe(true);
-    if (didOverflow) await expect(table).toHaveAccessibleDescription('Desplaza la tabla para ver las demás columnas.');
     await page.screenshot({ path: `tmp/purchase-register-${width}.png`, fullPage: true, animations: 'disabled' });
   }
+  // Recorrer con la ficha lleva consigo el listado de detrás: la compra abierta no se pierde de vista.
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await list.getByRole('button', { name: 'Página 1', exact: true }).click();
+  await expect(list.locator('[data-row]')).toHaveCount(20);
+  await rowLink.click();
+  await expect(sheet).toContainText(/Solicitud HIST-/);
+  for (let step = 0; step < 14; step++) await sheet.getByRole('button', { name: 'Compra siguiente', exact: true }).click();
+  await expect(page.locator('.purchase-register [data-row][aria-selected="true"]')).toBeInViewport({ ratio: 1 });
 });
 
 test('historial: conserva año, mes y orden al recargar', async ({ page }) => {

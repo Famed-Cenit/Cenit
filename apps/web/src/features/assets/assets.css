@@ -42,16 +42,11 @@
 .assets-table tbody tr + tr { border-top: 1px solid var(--color-line-soft); }
 .assets-table tbody th { font-weight: 500; white-space: nowrap; }
 .assets-table tbody th a { color: inherit; text-decoration: none; }
-.assets-table tr[data-href] { cursor: pointer; }
-.assets-table .assets-caret { width: 1%; padding-inline: 4px 14px; color: var(--color-icon); }
 .assets-table .assets-actions-cell { width: 1%; text-align: right; white-space: nowrap; }
 .assets-sub { display: block; margin-top: 1px; color: var(--color-ink-muted); font-size: 14px; font-weight: 400; }
 .assets-num { font-variant-numeric: tabular-nums; }
 .assets-table td.assets-num { white-space: nowrap; }
 .assets-muted { color: var(--color-ink-placeholder); }
-.assets-holder { display: inline-flex; align-items: center; gap: 6px; }
-.assets-holder svg { flex: none; color: var(--color-warning-icon); }
-.assets-due--late { color: var(--color-danger); }
 
 .assets-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 5px; background: var(--color-surface-chip); color: var(--color-ink-secondary); font-size: 14px; line-height: 18px; white-space: nowrap; }
 .assets-chip::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -201,8 +196,6 @@
 
 @media (hover: hover) {
   .assets-tabs a:hover { color: var(--color-ink); }
-  .assets-table tbody tr[data-href]:hover { background: var(--color-surface-subtle); }
-  .assets-table tbody tr[data-href]:hover th a { text-decoration: underline; }
   .assets-segmented button:hover:not([aria-pressed="true"]) { background: #ffffff8c; }
   .assets-options li:hover:not([aria-disabled="true"]):not(.assets-options__note) { background: var(--color-surface-hover); }
   .assets-back:hover { text-decoration: underline; }
@@ -214,112 +207,15 @@
 /* El pie fijo llega al borde inferior del panel: sin relleno debajo que deje ver el contenido. */
 .admin-content:has(.assets-footer) { padding-bottom: 0; }
 .assets-items .assets-table td:nth-child(3) { white-space: nowrap; }
-.assets-serial-inline { display: none; }
-@media (max-width: 1180px) {
-  .assets-table :is(th, td) { padding-inline: 10px; }
-}
-.assets-narrow-only { display: none; }
-.assets-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-/* Préstamos y responsables en ventanas medianas: «Desde» pasa bajo el nombre y el estado se lee en la devolución. */
-@media (max-width: 1360px) {
-  .assets-loans :is(th, td):nth-child(4), .assets-loans :is(th, td):nth-child(6) { display: none; }
-  .assets-loans .assets-narrow-only { display: block; }
-  .assets-people .assets-actions-cell { width: 200px; white-space: normal; }
-  .assets-people :is(th, td) { padding-inline: 10px; }
-}
-@media (max-width: 1180px) {
-  .assets-loans .assets-actions-cell { width: 140px; white-space: normal; }
-  .assets-loans .assets-actions-cell .cenit-button { text-align: left; }
-}
-@media (max-width: 1360px) {
-  .assets-loans td:nth-child(2) { max-width: 240px; }
-  .assets-loans td:nth-child(3) { min-width: 170px; }
-}
 .assets-table .assets-actions-cell { overflow-wrap: normal; }
-@media (max-width: 1180px) {
-  .assets-loans .assets-actions-cell { min-width: 150px; }
-  .assets-loans td:nth-child(2) { max-width: 190px; }
-  .assets-loans td:nth-child(3) { min-width: 150px; }
-}
-@media (max-width: 1180px) {
-  .assets-loans .assets-actions-cell { min-width: 132px; padding-inline: 8px; }
-  .assets-loans .assets-actions-cell .cenit-button { padding-inline: 10px !important; }
-}
-@media (max-width: 1180px) {
-  .assets-people .assets-avatar { display: none; }
-  .assets-people .assets-actions-cell { width: 160px; }
-  .assets-people .assets-row-actions .cenit-button { padding-inline: 10px; }
-}
-@media (max-width: 1060px) {
-  .assets-loans td:nth-child(2) { max-width: 170px; }
-  .assets-loans td:nth-child(3) { min-width: 130px; }
-  .assets-table :is(th, td) { padding-inline: 8px; }
-}
 /* Las palabras se cortan sólo entre espacios; columnas de texto con ancho mínimo legible. */
 .assets-table :is(th, td) { overflow-wrap: break-word; }
-.assets-people td:nth-child(2) { min-width: 150px; }
-.assets-people tbody th { white-space: normal; }
 .assets-checks { display: flex; flex-wrap: wrap; gap: 10px; }
 .assets-checks:empty { display: none; }
 .assets-checks .assets-check { flex: 1 1 280px; max-width: 520px; }
-/* Filas parejas: las acciones van en una sola línea y toda fila tiene la misma altura mínima. */
 .assets-table tbody :is(th, td) { height: 64px; }
-.assets-row-actions { flex-wrap: nowrap; align-items: center; }
-.assets-row-actions .cenit-button { min-height: 36px; padding-block: 6px; white-space: nowrap; }
-.assets-people .assets-actions-cell, .assets-people td:nth-child(4) { white-space: nowrap; }
 @media (max-width: 1360px) { .assets-people .assets-actions-cell { width: 1%; } }
-/* Responsables: columnas fijas y texto de una línea (completo al pasar el cursor), para que todas las filas midan lo mismo. */
-.assets-people { table-layout: fixed; }
-.assets-people .assets-col-person { width: 28%; }
-.assets-people .assets-col-count { width: 120px; }
-.assets-people .assets-col-status { width: 170px; }
-.assets-people .assets-col-actions { width: 300px; }
-.assets-people tbody :is(th, td) { height: 68px; white-space: nowrap; }
-.assets-people .assets-actions-cell { width: auto; }
 .assets-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assets-short { display: none; }
-@media (max-width: 1280px) {
-  .assets-people .assets-col-actions { width: 190px; }
-  .assets-people .assets-col-status { width: 150px; }
-  .assets-people .assets-col-count { width: 96px; }
-  .assets-people .assets-long { display: none; }
-  .assets-people .assets-short { display: inline; }
-}
-/* Listados con filas parejas: dos líneas por celda como máximo, texto largo con «…» y anchos de columna fijos. */
-.assets-uniform { table-layout: fixed; }
-.assets-uniform tbody :is(th, td) { height: 66px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.assets-uniform .assets-actions-cell { overflow: visible; }
-.assets-uniform .assets-clip { display: block; }
-.assets-uniform .assets-narrow-only { display: none; }
-.assets-uniform .assets-caret { width: 40px; }
-.assets-deliveries thead th:nth-child(1) { width: 88px; }
-.assets-deliveries thead th:nth-child(2) { width: 120px; }
-.assets-deliveries thead th:nth-child(3) { width: 26%; }
-.assets-deliveries thead th:nth-child(4) { width: 30%; }
-.assets-deliveries thead th:nth-child(6) { width: 40px; }
-.assets-loans.assets-uniform :is(th, td) { min-width: 0 !important; max-width: none !important; }
-.assets-loans thead th:nth-child(1) { width: 88px; }
-.assets-loans thead th:nth-child(4) { width: 108px; }
-.assets-loans thead th:nth-child(5) { width: 156px; }
-.assets-loans thead th:nth-child(6) { width: 120px; }
-.assets-loans thead th:nth-child(7) { width: 210px; }
-@media (max-width: 1360px) {
-  .assets-loans .assets-narrow-only { display: inline; }
-  .assets-loans .assets-narrow-hide { display: none; }
-}
-@media (max-width: 1180px) {
-  .assets-deliveries thead th:nth-child(1) { width: 84px; }
-  .assets-deliveries thead th:nth-child(2) { width: 96px; }
-  .assets-deliveries :is(th, td):last-child { display: none; }
-  .assets-loans thead th:nth-child(1) { width: 84px; }
-  .assets-loans thead th:nth-child(5) { width: 140px; }
-  .assets-loans thead th:nth-child(7) { width: 150px; }
-  .assets-uniform tbody :is(th, td) { height: 72px; }
-}
-.assets-uniform .assets-chip + .assets-sub { margin-top: 2px; line-height: 1.3; }
-.assets-uniform td:has(.assets-chip) .assets-chip { padding-block: 2px; }
-.assets-uniform .assets-holder.assets-clip { display: flex; align-items: center; gap: 6px; }
-.assets-uniform tbody :is(th, td) { height: 68px; }
 @media (max-width: 1180px) { .assets-uniform tbody :is(th, td), .assets-people tbody :is(th, td) { height: 76px; } }
 
 /* Inventario (B3): ocupa el alto de la ventana. Estados arriba; debajo, panel lateral (vencidos y tipos) y cuadrícula o lista que se desplaza sola. */
@@ -348,10 +244,11 @@
 .assets-view button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-icon-active); box-shadow: 0 1px 2px #0000001a; }
 
 .assets-body { flex: 1; display: flex; gap: 24px; min-height: 0; margin-top: 16px; }
-.assets-rail { flex: 0 0 268px; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.assets-rail { flex: 0 0 216px; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .assets-results { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .assets-results > .assets-chips { flex: none; margin: 0 0 10px; }
-.assets-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 2px; scrollbar-gutter: stable; }
+/* La barra va en el margen de la página: no tapa la lista y ésta sigue alineada con los filtros. */
+.assets-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-right: -16px; padding: 2px 8px 2px 2px; scrollbar-gutter: stable; }
 .assets-results .purchase-pagination { flex: none; margin-top: 12px; }
 
 /* Cuadro del ícono del bien. */
@@ -387,19 +284,6 @@
 .assets-chip--overdue { background: var(--color-danger); color: #fff; }
 .assets-chip--overdue::before { display: none; }
 
-/* Lista: la misma información en filas parejas; el encabezado queda fijo al desplazar. */
-.assets-inventory thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface-header); }
-.assets-inventory thead th:nth-child(2) { width: 19%; }
-.assets-inventory thead th:nth-child(3) { width: 18%; }
-.assets-inventory thead th:nth-child(4) { width: 172px; }
-.assets-inventory thead th:nth-child(5) { width: 40px; }
-.assets-inventory tbody th { font-weight: 400; }
-.assets-inventory tr[data-late] > * { background: #fdf8f7; }
-.assets-thing { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.assets-thing > span:last-child { min-width: 0; }
-.assets-thing .assets-sub a { color: var(--color-ink-secondary); }
-.assets-scroll > .assets-table-wrap { overflow: visible; }
-
 @media (hover: hover) {
   .assets-pills button:hover:not([aria-pressed="true"]) { border-color: var(--color-line-strong); background: var(--color-surface-hover); }
   .assets-view button:hover:not([aria-pressed="true"]) { color: var(--color-icon-active); }
@@ -407,15 +291,12 @@
   .assets-card-item:hover { box-shadow: 0 0 0 1px #0000001a, 0 4px 10px #0000000f; }
   .assets-card-item--late:hover { box-shadow: 0 0 0 1px var(--color-danger-border), 0 4px 10px #0000000f; }
 }
-/* Ventanas de escritorio reducidas: el panel lateral se angosta y los estados pueden ocupar dos líneas. */
+/* Ventanas de escritorio reducidas: se juntan las columnas y los estados pueden ocupar dos líneas. */
 @media (max-width: 1360px) {
-  .assets-rail { flex-basis: 236px; }
   .assets-body { gap: 18px; }
 }
 @media (max-width: 1180px) {
-  .assets-rail { flex-basis: 216px; }
   .assets-tabs { gap: 20px; }
-  .assets-inventory thead th:nth-child(4) { width: 160px; }
 }
 /* En ventanas medianas el título y las acciones siguen en una fila (el texto se reparte en dos líneas) y los rótulos cortos no se parten. */
 .assets-page--fill .assets-heading { flex-wrap: nowrap; }
@@ -457,8 +338,6 @@
 .assets-picked .assets-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assets-options li > .assets-icon + div > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* El elemento abierto en la ficha lateral queda marcado en su listado, como la fila abierta en Compras. */
-.assets-table tbody tr[data-href][aria-selected="true"], .assets-table tbody tr[data-href][aria-selected="true"]:hover { background: var(--color-info-soft); }
-.assets-table tbody tr[aria-selected="true"] > :first-child { box-shadow: inset 3px 0 0 var(--color-focus); }
 .assets-card-item[aria-current="true"], .assets-card-item--late[aria-current="true"], .assets-card-item[aria-current="true"]:hover { background: var(--color-info-soft); box-shadow: 0 0 0 2px var(--color-focus); }
 
 /* Ficha lateral: plazo del préstamo en la tarjeta y situación actual en filas. */

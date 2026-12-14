@@ -160,7 +160,9 @@ export const DocumentListQuerySchema = object({
 });
 export type DocumentListQuery = Static<typeof DocumentListQuerySchema>;
 const pagination = object({ page: Type.Integer({ minimum: 1 }), pageSize: Type.Integer({ minimum: 1 }), total: Type.Integer({ minimum: 0 }) });
-export const DeliveryListResponseSchema = object({ data: Type.Array(DeliveryListItemSchema), pagination });
+// `months`: cuántas actas hay en cada mes con la búsqueda aplicada, para los títulos del listado.
+export const DeliveryListResponseSchema = object({ data: Type.Array(DeliveryListItemSchema), pagination,
+  months: Type.Optional(Type.Array(object({ month: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }), count: Type.Integer({ minimum: 0 }) }), { maxItems: 1200 })) });
 export type DeliveryListResponse = Static<typeof DeliveryListResponseSchema>;
 
 export const loanStatuses = ['activo', 'vencido', 'devuelto'] as const;

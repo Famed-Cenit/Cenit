@@ -560,7 +560,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     const list = (await request('GET', `${prefix}&unitCode=00A&projectCode=00X&pageSize=1&page=1`)).json();
     const secondPage = (await request('GET', `${prefix}&unitCode=00A&projectCode=00X&pageSize=1&page=2`)).json();
     expect([list.data[0].id, secondPage.data[0].id]).toEqual(expectedIds);
-    for (const page of [list, secondPage]) { expect(page.pagination.total).toBe(2); expect(page.totals).toEqual({ currency: 'CLP', documentTotal: '400000' }); }
+    for (const page of [list, secondPage]) { expect(page.pagination.total).toBe(2); expect(page.totals).toEqual({ currency: 'CLP', documentTotal: '400000', months: [{ month: '2026-10', count: 2, amount: '400000' }] }); }
     input.operationId = randomUUID(); input.record.totalAmount = '50000';
     const third = (await request('POST', '/api/v1/purchases', input)).json().data;
     expect((await pay(third)).statusCode).toBe(200);
