@@ -30,7 +30,7 @@ export function PurchasePeek({ id, label, returnTo, closing, onClose, onExited }
   const editable = !!record && record.source !== 'contract_example';
   const firstId = useRef(id), switched = useRef(false);
   if (id !== firstId.current) switched.current = true;
-  const fade = switched.current ? 'side-peek__fade' : undefined, waiting = 'purchase-sheet__placeholder';
+  const fade = switched.current ? 'cenit-swap' : undefined, waiting = 'purchase-sheet__placeholder';
   const tone = useRef<SheetTone>('neutral');
   const values = record?.record;
   const paid = values ? isPaid(values.paymentSituation) : false;

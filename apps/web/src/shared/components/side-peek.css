@@ -32,7 +32,3 @@
 .side-peek__body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px 8px; }
 .side-peek__footer { flex: none; display: flex; align-items: center; padding: 12px; border-top: 1px solid var(--color-line); }
 .side-peek__footer .cenit-button { width: 100%; }
-/* Al pasar de un bien a otro, el contenido entra con un fundido corto desde el costado. */
-.side-peek__fade { transition: opacity 200ms ease-out, translate 200ms ease-out; }
-@starting-style { .side-peek__fade { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) { @starting-style { .side-peek__fade { translate: 10px 0; } } }

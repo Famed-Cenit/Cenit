@@ -215,6 +215,11 @@ textarea.cenit-input { resize: vertical; }
 @keyframes cenit-skeleton-pulse { to { opacity: .45; } }
 @keyframes cenit-page-enter { from { opacity: .3; } }
 
+/* Al cambiar de registro sin cerrar (un bien, una compra, un ramo), el contenido entra con un fundido corto desde el costado. */
+.cenit-swap { transition: opacity 200ms ease-out, translate 200ms ease-out; }
+@starting-style { .cenit-swap { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { @starting-style { .cenit-swap { translate: 10px 0; } } }
+
 /* Campo con sugerencias (Combobox): lista bajo el campo; el foco se queda en el campo. */
 .cenit-popover.cenit-combobox { z-index: 110; }
 .cenit-combobox { width: max(460px, var(--radix-popover-trigger-width)); max-width: min(520px, calc(100vw - 32px)); }

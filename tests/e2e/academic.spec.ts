@@ -5,16 +5,18 @@ import { relationPlan, relationProgress } from './support/academic-relations.js'
 
 const courses = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Ver asignatura:/ });
 
-test('prerrequisitos reúne antecedentes y estados sin duplicar Viene de', async ({page}) => {
+test('conexiones muestra lo anterior, este ramo y lo siguiente sin duplicar ni marcar indirectas', async ({page}) => {
   await login(page,'estudiante');
   await page.getByRole('button',{name:'Ver asignatura: Inocuidad alimentaria',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Inocuidad alimentaria'});
-  const requirements=dialog.locator('section[aria-labelledby="academic-rule-title"]');
-  await expect(requirements.getByText('Ciencia de los alimentos',{exact:true})).toHaveCount(1);
-  await expect(requirements.getByText('Aprobada',{exact:true})).toBeVisible();
+  const connections=dialog.getByRole('region',{name:'Conexiones'});
+  const before=connections.getByRole('list',{name:'Requiere'});
+  await expect(before.getByRole('button')).toHaveCount(1);
+  await expect(before.getByRole('button',{name:'Ver ficha de Ciencia de los alimentos, Aprobada',exact:true})).toBeVisible();
+  await expect(connections.getByRole('group',{name:/^Inocuidad alimentaria/})).toBeVisible();
+  await expect(connections.getByRole('list',{name:'Después'}).getByRole('button')).not.toHaveCount(0);
+  await expect(connections.getByText(/Indirecta|Origen|respaldo|malla de referencia/)).toHaveCount(0);
   await expect(dialog.getByRole('heading',{name:'Viene de',exact:true})).toHaveCount(0);
-  await expect(dialog.getByText('Ciencia de los alimentos',{exact:true})).toHaveCount(1);
-  await expect(dialog.getByRole('heading',{name:'Abre camino a',exact:true})).toBeVisible();
 });
 
 test('resaltar relaciones al final de la malla no cambia su altura ni desplaza las asignaturas', async ({ page }) => {
@@ -54,11 +56,7 @@ test('piloto importado usa su catálogo y distingue historial ausente', async ({
   await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:importedProgress}}));
   await login(page,'estudiante');
   await expect(page.getByText('Historial parcial · Catálogo 202610',{exact:true})).toBeVisible();
-  await expect(page.getByText('«Sin información» no significa no cursada.')).toBeVisible();
-  await page.getByRole('button', { name: 'Ver detalle', exact: true }).click();
-  await expect(page.getByText(/1 registros excluidos en la fuente, 1 sin correspondencia/)).toBeVisible();
-  await page.getByRole('button', { name: 'Ocultar detalle', exact: true }).click();
-  await expect(page.getByText(/registros excluidos/)).toHaveCount(0);
+  await expect(page.getByText(/registros excluidos|no significa no cursada/)).toHaveCount(0);
   await expect(page.locator('.academic-progress-dot--unknown')).not.toHaveCount(0);
   await expect(page.getByText('Créditos SCT aprobados',{exact:true})).toHaveCount(0);
   await expect(page.locator('.academic-course--unknown .academic-progress-badge')).toHaveCount(0);
@@ -78,13 +76,14 @@ test('piloto importado usa su catálogo y distingue historial ausente', async ({
   }
   await page.screenshot({path:'tmp/academic-compact-imported-1920.png',animations:'disabled'});
   await courses(page).first().click();
-  await expect(page.getByRole('dialog').getByRole('heading',{name:'NUT. CLÍN. ADUL. Y PERS. MAY.',exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading',{name:'Nutrición clínica del adulto y personas mayores',exact:true})).toBeVisible();
   await expect(page.getByRole('dialog').locator('.academic-detail__state').getByText('Sin información',{exact:true})).toBeVisible();
-  await expect(page.getByRole('dialog').getByText('Sin prerrequisitos registrados en el respaldo.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Sin prerrequisitos',{exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('6 SCT');
   await page.keyboard.press('Escape');
   await courses(page).nth(1).click();
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'INOCUIDAD ALIMENTARIA', exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog').getByText('Pendientes de confirmación.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Inocuidad alimentaria', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Por confirmar',{exact:true})).toBeVisible();
 });
 async function chooseStudent(page: import('@playwright/test').Page, name: string) {
   await expect(page.locator('.academic-students')).toBeVisible();
@@ -94,7 +93,7 @@ async function chooseStudent(page: import('@playwright/test').Page, name: string
 
 async function expectLatestGrade(page: import('@playwright/test').Page, grade: string) {
   await page.getByRole('button', { name: 'Ver asignatura: Cs. alimentos (Ciencia de los alimentos)', exact: true }).click();
-  const latest = page.getByRole('dialog').locator('.academic-facts').first().locator('div').filter({ has: page.getByText('Última nota', { exact: true }) }).locator('dd');
+  const latest = page.getByRole('dialog').getByRole('row').last().getByRole('cell').last();
   await expect(latest).toHaveText(grade);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -298,9 +297,16 @@ test('relaciones ficticias: respuesta inmediata, cadena visual, salida, teclado 
   const dialog = page.getByRole('dialog', { name: 'Bases de nutrición' });
   await expect(dialog).not.toContainText('Ejemplo ficticio');
   await expect(dialog).not.toContainText('Conexiones ficticias');
-  await expect(dialog).toContainText('Más adelante en la cadena');
-  await expect(dialog).toContainText('Práctica integrada');
-  await expect(dialog).toContainText('A través de Evaluación nutricional');
+  const after = dialog.getByRole('list', { name: 'Después' });
+  await expect(after.getByRole('button')).toHaveCount(2);
+  await expect(dialog).not.toContainText('Práctica integrada');
+  await after.getByRole('button', { name: /^Ver ficha de Nutrición aplicada/ }).click();
+  const next = page.getByRole('dialog', { name: 'Nutrición aplicada' });
+  await expect(next.getByRole('group', { name: /^Nutrición aplicada/ })).toBeFocused();
+  await expect(next.getByRole('list', { name: 'Antes' }).getByRole('button', { name: /^Ver ficha de Bases de nutrición/ })).toBeVisible();
+  await expect(next.getByRole('list', { name: 'Después' }).getByRole('button', { name: /^Ver ficha de Evaluación nutricional/ })).toBeVisible();
+  await expect(next.getByRole('button', { name: 'Volver a este ramo' })).toHaveCount(0);
+  await expect(b).toHaveAttribute('data-relation', 'origin');
   await page.keyboard.press('Escape'); await expect(a).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(catalogReads).toBe(1);
@@ -320,18 +326,17 @@ for (const role of ['docente', 'estudiante']) {
         await card.focus(); await card.press('Enter');
         const dialog = page.getByRole('dialog', { name: example.name, exact: true });
         await expect(dialog).not.toContainText('Ejemplo ficticio para revisar la presentación.');
-        await expect(dialog.getByRole('heading', { name: 'Prerrequisitos', exact: true })).toBeVisible();
+        await expect(dialog.getByRole('heading', { name: 'Conexiones', exact: true })).toBeVisible();
         for (const text of example.text) await expect(dialog).toContainText(text);
+        for (const code of example.before) await expect(dialog.getByRole('list', { name: /^(Antes|Requiere)/ }).getByRole('button', { name: new RegExp(`^Ver ficha de Bases ficticias ${code}`) })).toBeVisible();
         if (example.kind === 'pending' || example.kind === 'unsupported') await expect(dialog).not.toContainText('Sin prerrequisitos.');
-        if (example.kind === 'allOf' || example.kind === 'anyOf') await expect(dialog.locator('.academic-rule > li')).toHaveCount(2);
         const close = dialog.getByRole('button', { name: 'Cerrar detalle', exact: true });
         await expect(close).toBeFocused();
-        await page.keyboard.press('Tab');
-        await expect(dialog.locator('summary').last()).toBeFocused();
+        await dialog.locator('summary').last().focus();
         await page.keyboard.press('Enter');
         await expect(dialog.getByText(prerequisitePlan.version, { exact: true })).toHaveCount(0);
         await page.keyboard.press('Enter');
-        await page.keyboard.press('Shift+Tab'); await expect(close).toBeFocused();
+        await close.focus();
         await expect(dialog).toHaveCSS('translate', '0px');
         expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         const bounds = (await dialog.boundingBox())!;
@@ -359,15 +364,14 @@ for (const role of ['docente', 'estudiante']) {
     expect(data.sources.map((source: { validationStatus: string }) => source.validationStatus)).toEqual(['teamReviewed', 'teamReviewed']);
     await page.getByRole('button', { name: 'Ver asignatura: Inocuidad alimentaria', exact: true }).click();
     const detail = page.getByRole('dialog', { name: 'Inocuidad alimentaria', exact: true });
-    const prerequisite = detail.getByRole('region', { name: 'Prerrequisitos' }).getByRole('listitem');
-    await expect(prerequisite.getByText('Ciencia de los alimentos', { exact: true })).toBeVisible();
+    await expect(detail.getByRole('list', { name: /^(Antes|Requiere)/ }).getByRole('button', { name: /^Ver ficha de Ciencia de los alimentos/ })).toBeVisible();
     await detail.locator('summary').filter({ hasText: 'Información del plan' }).click();
     const sources = detail.getByLabel('Fuentes del catálogo');
     for (const source of data.sources) await expect(sources).toContainText(source.title);
     await expect(sources.getByText('Revisada por el equipo.', { exact: true })).toHaveCount(2);
     await expect(sources.locator('time')).toHaveText(['20/10/2026', '20/10/2026']);
     await expect(detail).not.toContainText('Validada institucionalmente.');
-    await expect(page.getByLabel('Relaciones resaltadas')).toContainText('Relaciones de referencia');
+    await expect(page.getByLabel('Relaciones resaltadas')).toContainText('Directa');
     await expect(page.getByLabel('Relaciones resaltadas')).not.toContainText('Relaciones por confirmar');
     for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -386,12 +390,10 @@ test('detalle con teclado, relaciones pendientes y ausencia desconocida', async 
   const card = page.getByRole('button', { name: 'Ver asignatura: Inocuidad alimentaria', exact: true });
   await card.focus(); await card.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Inocuidad alimentaria' });
-  await expect(dialog.getByRole('heading', { name: 'En la malla', exact: true })).toBeVisible();
-  await expect(dialog).toContainText('no son requisitos de inscripción');
+  await expect(dialog.getByRole('heading', { name: 'Conexiones', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Requiere', exact: true })).toBeVisible();
   await expect(dialog).not.toContainText('En revisión');
-  await expect(dialog).toContainText('Ciencia de los alimentos');
-  const requirements=dialog.locator('section[aria-labelledby="academic-rule-title"]');
-  await expect(requirements.getByText('Ciencia de los alimentos',{exact:true})).toHaveCount(1);
+  await expect(dialog.getByRole('button', { name: /^Ver ficha de Ciencia de los alimentos/ })).toHaveCount(1);
   await expect(dialog.getByRole('heading',{name:'Viene de',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Cerrar detalle' })).toBeFocused();
   await page.keyboard.press('Escape'); await expect(card).toBeFocused();
@@ -403,7 +405,7 @@ test('detalle con teclado, relaciones pendientes y ausencia desconocida', async 
   await expect(card).toBeFocused();
   await expect(card).toHaveCSS('outline-style', 'none');
   await page.getByRole('button', { name: 'Ver asignatura: Form. general I (Formación general electiva I)', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Todavía no hay información de prerrequisitos para esta asignatura.');
+  await expect(page.getByRole('dialog')).toContainText('Por confirmar');
   await expect(page.getByRole('dialog').getByText('Sin prerrequisitos.', { exact: true })).toHaveCount(0);
 });
 
@@ -415,10 +417,10 @@ test('diagrama-r2 presenta los conjuntos aclarados sin sustituirlos por relacion
     ['NUT2027-051', ['Proyecto de intervención comunitaria']],
   ] as const) {
     await page.locator(`[data-course-code="${code}"]`).click();
-    const rule = page.getByRole('dialog').locator('section').filter({ has: page.getByRole('heading', { name: 'Prerrequisitos', exact: true }) });
-    if (required.length > 1) await expect(rule).toContainText('Todos los siguientes:');
-    for (const course of required) await expect(rule).toContainText(course);
-    await expect(rule).not.toContainText('Pendientes de confirmación.');
+    const rule = page.getByRole('dialog').getByRole('region', { name: 'Conexiones' });
+    await expect(rule.getByRole('heading', { name: required.length === 1 ? 'Requiere' : required.length === 2 ? 'Requiere ambos' : 'Requiere todos', exact: true })).toBeVisible();
+    for (const course of required) await expect(rule.getByRole('list', { name: /^(Antes|Requiere)/ }).getByRole('button', { name: new RegExp(`^Ver ficha de ${course}`) })).toBeVisible();
+    await expect(rule).not.toContainText('por confirmar');
     await page.getByRole('button', { name: 'Cerrar detalle' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
@@ -524,8 +526,7 @@ test('estudiante consulta RUT, estados e intentos propios y el docente ve el mis
   await first.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Ciencia de los alimentos', exact: true })).toBeVisible();
-  // The attempt history is shown directly, without a disclosure.
-  await expect(dialog.getByRole('heading', { name: /^Historial de intentos/ })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /^Historial de intentos/ })).toBeVisible();
   await expect(dialog.getByRole('row')).toHaveCount(3);
   await expect(dialog.getByRole('row').nth(1)).toContainText('Reprobada');
   await expect(dialog.getByRole('row').nth(1)).toContainText('3,2');
@@ -588,11 +589,11 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   await expect(first.locator('.academic-course__name')).toHaveText('Cs. alimentos');
   await expectLatestGrade(page, '5,2');
   await page.getByRole('button', { name: 'Ver asignatura: Fund. biológicos (Fundamentos biológicos para la nutrición)', exact: true }).click();
-  await expect(page.getByRole('dialog').locator('.academic-facts').first()).toContainText('2,5');
+  await expect(page.getByRole('dialog').getByRole('table')).toContainText('2,5');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Ver asignatura: Inglés 1', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: /^Historial de intentos/ })).toBeVisible();
-  await expect(page.getByRole('dialog')).toContainText('Sin intentos registrados');
+  await expect(page.getByRole('dialog').getByText('Sin intentos registrados para esta asignatura.')).toBeVisible();
   await page.keyboard.press('Escape');
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(viewport);

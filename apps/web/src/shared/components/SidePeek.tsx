@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import type { SheetTone } from './SideSheet.js';
+import { useSmoothHeight } from '../lib/use-smooth-height.js';
 import './side-peek.css';
 
 /** Qué se está mirando al lado de una ficha; se olvida al pasar a otra ficha y el foco vuelve a donde se abrió. */
@@ -35,20 +36,6 @@ function useSheetBand(card: RefObject<HTMLElement | null>) {
     return () => observer.disconnect();
   }, [card]);
   return band;
-}
-
-/** La tarjeta mide lo que ocupa su texto; al cambiar de registro, el alto se desliza en vez de saltar. */
-function useSmoothHeight(card: RefObject<HTMLElement | null>, contentKey: string, enabled: boolean) {
-  const height = useRef(0), shownKey = useRef(contentKey);
-  useLayoutEffect(() => {
-    const element = card.current!, previous = height.current;
-    height.current = element.offsetHeight;
-    if (shownKey.current === contentKey) return;
-    shownKey.current = contentKey;
-    if (enabled && previous && previous !== height.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      element.animate([{ height: `${previous}px` }, { height: `${height.current}px` }], { duration: 220, easing: 'ease-out' });
-    }
-  });
 }
 
 /**

@@ -15,7 +15,7 @@ import { AccountProfileLink } from '../../auth/components/AccountProfileLink.js'
 import { HttpError } from '../../../shared/lib/http.js';
 import { getPlans, getPlan, getProgress, retryAcademicRead } from '../api/academic.js';
 import { groupBySemester, semesterLabel } from '../model/group-by-semester.js';
-import { courseLabel } from '../model/course-label.js';
+import { courseLabel, courseTitle } from '../model/course-label.js';
 import { useDragScroll } from '../../../shared/lib/use-drag-scroll.js';
 import { CatalogDetails } from '../components/CatalogDetails.js';
 import { StudentLookup, type StudentLookupHandle, type Student } from '../components/StudentLookup.js';
@@ -170,7 +170,7 @@ export function Academic() {
                       const label = courseLabel(course.name);
                       const linked = relations.get(course.code);
                       const relation = course.code === relationOrigin ? 'origin' : linked ? (linked.depth === 1 ? 'direct' : 'indirect') : undefined;
-                      return <li key={course.code}><button data-course-code={course.code} data-relation={relation} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== course.name ? ` (${course.name})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
+                      return <li key={course.code}><button data-course-code={course.code} data-relation={relation} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== courseTitle(course.name) ? ` (${courseTitle(course.name)})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
                         onPointerEnter={event => { if (event.pointerType === 'mouse' && !wasDragged()) showRelations(course.code); }}
                         onPointerLeave={event => {
                           if (event.pointerType !== 'mouse') return;
@@ -184,11 +184,11 @@ export function Academic() {
                         setDetail(course);
                       }}>
                         <span className="academic-course__origin-ring" aria-hidden="true" />
-                        <span className="academic-course__name" title={course.name}>{label}</span>
+                        <span className="academic-course__name" title={courseTitle(course.name)}>{label}</span>
                         <span id={`academic-course-meta-${course.code}`} className="academic-course__footer">
                           {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : relation === 'direct' ? 'Relación directa' : 'Relación indirecta'}. Relación de referencia.</span>}
                           {record && <span className={record.status==='unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`} title={progressLabels[record.status]}>{progressLabels[record.status]}</span>}
-                          <span title={course.credits===null?'Créditos no informados':plan.version.startsWith('argos-')?'Créditos del respaldo':'Créditos SCT'}>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
+                          <span title={course.credits===null?'Créditos no informados':'Créditos SCT'}>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
                         </span>
                       </button></li>;
                     })}</ul>
@@ -197,10 +197,10 @@ export function Academic() {
               </div>
             </div>
             <div className="academic-relation-legend-space">
-              {relationOrigin && <div className="academic-relation-legend" aria-label="Relaciones resaltadas"><span className="academic-relation-key academic-relation-key--origin">Origen</span><span className="academic-relation-key academic-relation-key--direct">Directa</span><span className="academic-relation-key academic-relation-key--indirect">Indirecta</span>{!plan.isExample && <span>Relaciones de referencia</span>}</div>}
+              {relationOrigin && <div className="academic-relation-legend" aria-label="Relaciones resaltadas"><span className="academic-relation-key academic-relation-key--origin">Origen</span><span className="academic-relation-key academic-relation-key--direct">Directa</span><span className="academic-relation-key academic-relation-key--indirect">Indirecta</span></div>}
             </div>
           </>}
         </main>
-    {detail !== null && plan && !error && <CatalogDetails key={detail.code} course={detail} plan={plan} progress={!progress.error ? courseProgress.get(detail.code) : undefined} student={matchingProgress?.student} statuses={!progress.error ? courseProgress : undefined} onClose={() => setDetail(null)} />}
+    {detail !== null && plan && !error && <CatalogDetails course={detail} plan={plan} progress={!progress.error ? courseProgress.get(detail.code) : undefined} student={matchingProgress?.student} statuses={!progress.error ? courseProgress : undefined} onSelect={setDetail} onClose={() => setDetail(null)} />}
   </WorkspaceShell>;
 }
