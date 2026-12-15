@@ -11,7 +11,7 @@ import './shared/components/ui.css';
 
 trackPointerFocus();
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-const router = createBrowserRouter([{ path: '*', element: <AuthProvider><PurchaseDraftProvider><App /></PurchaseDraftProvider><Notifications /></AuthProvider> }]);
+const router = createBrowserRouter([{ path: '*', element: <AuthProvider><PurchaseDraftProvider><App /></PurchaseDraftProvider><Notifications /></AuthProvider> }], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>,
 );

@@ -304,6 +304,22 @@ describe('login real, permisos y sesión', () => {
       expect(response.statusCode).toBe(200); expect(response.headers['set-cookie']).toContain('Secure');
     } finally { await secureApp.close(); }
   });
+  it('login y logout usan el mismo Path del montaje sin extenderlo al dominio', async () => {
+    const mounted = buildAcademicApp({ repository: new AcademicRepository(runtimes[0]!), auth: {
+      service: service(), config: { allowedOrigins: [origin], cookieSecure: true, basePath: '/fasol/cenit' },
+    } });
+    try {
+      const credential = credentials[0]!;
+      const login = await mounted.inject({ method: 'POST', url: '/api/v1/auth/login', headers: { origin }, payload: { email: credential.email, password: credential.password } });
+      expect(login.statusCode).toBe(200);
+      expect(login.headers['set-cookie']).toContain('Path=/fasol/cenit;');
+      const cookie = cookieFrom(login);
+      const logout = await mounted.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: { origin, cookie }, payload: {} });
+      expect(logout.statusCode).toBe(204);
+      expect(logout.headers['set-cookie']).toContain('Path=/fasol/cenit;');
+      expect((await mounted.inject({ url: '/api/v1/auth/session', headers: { cookie } })).statusCode).toBe(401);
+    } finally { await mounted.close(); }
+  });
   it('fallo de BD se sanea sin SQL, rutas ni trazas', async () => {
     await migrations[0]!.query('ALTER TABLE cenit.sessions RENAME TO sessions_temporarily_unavailable');
     try {

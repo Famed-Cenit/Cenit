@@ -1,5 +1,6 @@
 import { Value } from '@sinclair/typebox/value';
 import { ErrorResponseSchema } from '@cenit/contracts';
+import { publicPath } from './public-path.js';
 
 export class HttpError extends Error {
   constructor(public readonly status: number, message: string, public readonly body?: unknown) { super(message); }
@@ -7,7 +8,7 @@ export class HttpError extends Error {
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api/v1${path}`, { ...init, credentials: 'same-origin', cache: 'no-store' });
+    response = await fetch(publicPath(`/api/v1${path}`), { ...init, credentials: 'same-origin', cache: 'no-store' });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new HttpError(0, 'No se pudo conectar con el servidor. Intenta nuevamente.');

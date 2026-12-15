@@ -58,13 +58,23 @@ class ImageCheck:
         raise RuntimeError('Temporary PostgreSQL did not initialize its limited roles.')
 
     def check_http(self):
-        self.run('exec', self.application, 'node', '-e', """
+        self.run('exec', self.application, 'node', '-e', r"""
 (async () => {
  const r = await fetch('http://127.0.0.1:3000/health/ready', {signal:AbortSignal.timeout(4000)});
  if (r.status !== 200 || JSON.stringify(await r.json()) !== '{"status":"ready"}') process.exit(1);
  for (const path of ['/', '/login', '/compras', '/academico', '/administracion/compras/nueva']) {
   const page = await fetch('http://127.0.0.1:3000' + path, {signal:AbortSignal.timeout(4000)});
   if (page.status !== 200 || !page.headers.get('content-type')?.includes('text/html')) process.exit(1);
+  const html = await page.text();
+  const base = (process.env.CENIT_BASE_PATH ?? '/').replace(/\/$/, '');
+  const scripts = [...html.matchAll(/src="([^"]+\.js)"/g)].map(match => match[1]);
+  if (!scripts.length || scripts.some(src => !src.startsWith(base + '/assets/'))) process.exit(1);
+  // Traefik strips the external prefix; assets must exist at their internal path.
+  for (const src of scripts) {
+   const asset = await fetch('http://127.0.0.1:3000' + src.slice(base.length), {signal:AbortSignal.timeout(4000)});
+   if (asset.status !== 200 || !asset.headers.get('content-type')?.includes('javascript')) process.exit(1);
+   await asset.arrayBuffer();
+  }
  }
 })().catch(() => process.exit(1));
 """, timeout=25)

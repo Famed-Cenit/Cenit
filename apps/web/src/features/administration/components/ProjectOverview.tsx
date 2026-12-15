@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
+import { publicPath } from '../../../shared/lib/public-path.js';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
@@ -143,7 +144,7 @@ function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
   const { selected, path, open } = useHomePurchase();
   const openRow = (event: MouseEvent<HTMLTableRowElement>, id: string) => {
     if ((event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
-    if (event.metaKey || event.ctrlKey) window.open(path(id), '_blank', 'noopener'); else open(id);
+    if (event.metaKey || event.ctrlKey) window.open(publicPath(path(id)), '_blank', 'noopener'); else open(id);
   };
   return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll home-fit__scroll--table"><table className="home-table home-table--purchases">
     <thead><tr><th scope="col">Documento</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col" className="home-table__detail">Detalle</th><th scope="col" className="home-table__account">Cuenta</th><th scope="col" className="home-table__num">Monto</th></tr></thead>

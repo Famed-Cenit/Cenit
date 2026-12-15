@@ -41,8 +41,8 @@ let now = new Date('2026-11-07T12:00:00.000Z');
 let pool: ReturnType<typeof createTestPool>, auth: AuthService, googleRepo: GoogleRepository;
 let app: ReturnType<typeof buildAcademicApp>, oldToken: string;
 let counter = 1;
-function build(enabled = true) {
-  return buildAcademicApp({ users: new UsersRepository(pool), repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
+function build(enabled = true, basePath = '') {
+  return buildAcademicApp({ users: new UsersRepository(pool), repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true, basePath },
     google: new GoogleService(enabled ? { enabled: true, clientId } : { enabled: false }, googleRepo, auth, async (credential, hash) => {
       const parsed = JSON.parse(credential);
       if (googleHash(parsed.nonce) !== hash) throw invalidGoogle();
@@ -116,6 +116,19 @@ it('migración vacía y existente repetible, sin semillas ni pérdida de sesión
   expect((await pool.query('SELECT authentication_method FROM cenit.sessions WHERE account_id=$1', [account.id])).rows[0].authentication_method).toBe('local');
   expect((await pool.query("SELECT has_schema_privilege(current_user,'cenit','CREATE') AS allowed")).rows[0].allowed).toBe(false);
 });
+it('desafío Google se emite y se limpia dentro del montaje público', async () => {
+  const mounted = build(true, '/fasol/cenit');
+  try {
+    const challenge = await mounted.inject({ method: 'POST', url: '/api/v1/auth/google/challenge', headers: { origin }, payload: { purpose: 'login' } });
+    expect(challenge.statusCode).toBe(200);
+    expect(challenge.headers['set-cookie']).toContain('Path=/fasol/cenit/api/v1/auth/google;');
+    const logout = await mounted.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: { origin }, payload: {} });
+    expect(logout.statusCode).toBe(204);
+    expect(String(logout.headers['set-cookie'])).toContain('Path=/fasol/cenit/api/v1/auth/google;');
+    expect(String(logout.headers['set-cookie'])).toContain('Path=/fasol/cenit;');
+  } finally { await mounted.close(); }
+});
+
 it('disponibilidad, Origin exacto, esquema estricto y límite de intentos', async () => {
   expect((await request('/google')).json()).toEqual({ data: { enabled: true, clientId } });
   expect((await request('/google/challenge', { purpose: 'login' }, undefined, 'https://foreign.invalid')).statusCode).toBe(403);

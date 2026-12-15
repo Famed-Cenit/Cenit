@@ -1,0 +1,90 @@
+name: Cenit Dokploy
+on:
+  push:
+    branches: [feat/dokploy-cenit]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cenit-dokploy
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  candidate:
+    needs: ci
+    if: github.ref == 'refs/heads/feat/dokploy-cenit'
+    runs-on: ubuntu-24.04
+    environment: dokploy-staging
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    services:
+      postgres:
+        image: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+        env:
+          POSTGRES_USER: cenit_test
+          POSTGRES_PASSWORD: ci-only-not-a-deployment-secret
+          POSTGRES_DB: cenit_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U cenit_test -d cenit_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      CI: 'true'
+      DATABASE_URL: postgres://cenit_test:ci-only-not-a-deployment-secret@127.0.0.1:5432/cenit_test
+      CENIT_BASE_PATH: /fasol/cenit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+      - name: Install pinned tools
+        run: |
+          npm_version=$(node -p "require('./package.json').packageManager.slice(4)")
+          npm install --global "npm@$npm_version"
+          npm ci
+          npm exec --no -- playwright install --with-deps chromium
+      - run: npm run build
+      - name: Test compiled application behind StripPrefix
+        run: npm exec --no -- playwright test --config playwright.dokploy.config.ts
+      - name: Build and verify prefixed image
+        run: |
+          docker build --platform linux/amd64 --file Containerfile --build-arg "VCS_REF=$GITHUB_SHA" --build-arg CENIT_BASE_PATH=/fasol/cenit --tag cenit-dokploy:verified .
+          python3 deploy/scripts/verify-image.py --image cenit-dokploy:verified --revision "$GITHUB_SHA"
+      - name: Publish candidate and portable Compose
+        if: vars.CENIT_DOKPLOY_PUBLISH_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OCR_IMAGE: ${{ vars.CENIT_DOKPLOY_OCR_IMAGE }}
+          DOCKER_CONFIG: ${{ runner.temp }}/cenit-dokploy-registry
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == Famed-Cenit/Cenit ]]
+          [[ "$OCR_IMAGE" =~ ^ghcr.io/famed-cenit/cenit-ocr@sha256:[0-9a-f]{64}$ ]]
+          mkdir -p "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          tag="ghcr.io/famed-cenit/cenit-dokploy:sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker tag cenit-dokploy:verified "$tag"
+          docker push "$tag"
+          image=$(docker image inspect --format '{{index .RepoDigests 0}}' "$tag")
+          python3 deploy/dokploy/prepare.py --app-image "$image" --ocr-image "$OCR_IMAGE" --output tmp/dokploy/compose.yaml
+          printf 'Imagen Dokploy: `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: vars.CENIT_DOKPLOY_PUBLISH_ENABLED == 'true'
+        with:
+          name: cenit-dokploy-${{ github.sha }}
+          path: tmp/dokploy/compose.yaml
+          retention-days: 14
+      - name: Request deployment in the configured staging service
+        if: vars.CENIT_DOKPLOY_PUBLISH_ENABLED == 'true' && vars.CENIT_DOKPLOY_DEPLOY_ENABLED == 'true'
+        env:
+          DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+          DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
+          DOKPLOY_ENVIRONMENT_ID: ${{ vars.DOKPLOY_ENVIRONMENT_ID }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        run: python3 deploy/dokploy/deliver.py tmp/dokploy/compose.yaml

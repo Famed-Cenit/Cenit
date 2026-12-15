@@ -4,6 +4,14 @@ import { hashPassword, verifyPassword, dummyPasswordHash } from './password.js';
 import { sessionHash } from './auth.js';
 import { readAuthConfig } from '../routes/index.js';
 
+it('normaliza el montaje de cookies y rechaza prefijos ambiguos o externos', () => {
+  expect(readAuthConfig({}).basePath).toBe('');
+  expect(readAuthConfig({ CENIT_BASE_PATH: '/fasol/cenit/' }).basePath).toBe('/fasol/cenit');
+  for (const value of ['https://example.test', '//host', '/a/../b', '/a?x', '/a%2fb', '']) {
+    expect(() => readAuthConfig({ CENIT_BASE_PATH: value })).toThrow();
+  }
+});
+
 it('protege contraseña con salt, verifica y no admite hash inválido', async () => {
   const password = randomBytes(24).toString('base64url');
   const [first, second] = await Promise.all([hashPassword(password), hashPassword(password)]);

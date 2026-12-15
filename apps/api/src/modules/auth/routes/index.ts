@@ -7,7 +7,7 @@ import type { GoogleService } from '../services/google.js';
 import { googleRoutes, GOOGLE_COOKIE } from './google.js';
 
 export const SESSION_COOKIE = 'cenit_session';
-export type AuthConfig = { allowedOrigins: string[]; cookieSecure: boolean };
+export type AuthConfig = { allowedOrigins: string[]; cookieSecure: boolean; basePath?: string };
 export function readAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig {
   const raw = env.AUTH_COOKIE_SECURE ?? 'true';
   if (!['true', 'false'].includes(raw)) throw new Error('AUTH_COOKIE_SECURE inválido.');
@@ -16,7 +16,9 @@ export function readAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig
   if (!allowedOrigins.length || allowedOrigins.some(origin => {
     try { const url = new URL(origin); return !['http:', 'https:'].includes(url.protocol) || url.origin !== origin || url.username || url.password; } catch { return true; }
   })) throw new Error('AUTH_ALLOWED_ORIGINS requiere orígenes exactos.');
-  return { allowedOrigins, cookieSecure: raw === 'true' };
+  const base = env.CENIT_BASE_PATH ?? '/';
+  if (!/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]*$/.test(base)) throw new Error('CENIT_BASE_PATH inválida.');
+  return { allowedOrigins, cookieSecure: raw === 'true', basePath: base.replace(/\/$/, '') };
 }
 export async function authRoutes(app: FastifyInstance, options: { service: AuthService; config: AuthConfig; google?: GoogleService }) {
   const { service, config } = options;
@@ -24,7 +26,7 @@ export async function authRoutes(app: FastifyInstance, options: { service: AuthS
     if (!request.headers.origin || !config.allowedOrigins.includes(request.headers.origin)) throw new ApiError(403, 'FORBIDDEN', 'Origen no autorizado.');
   };
   const errors = Object.fromEntries([400, 401, 403, 429, 500, 503].map(status => [status, ErrorResponseSchema]));
-  const cookieOptions = { path: '/', httpOnly: true, sameSite: 'lax' as const, secure: config.cookieSecure };
+  const cookieOptions = { path: config.basePath || '/', httpOnly: true, sameSite: 'lax' as const, secure: config.cookieSecure };
   app.register(googleRoutes, { google: options.google, config });
   app.post<{ Body: LoginRequest }>('/login', {
     schema: { body: LoginRequestSchema, response: { 200: SessionResponseSchema, ...errors } }, onRequest: origin,
@@ -50,7 +52,7 @@ export async function authRoutes(app: FastifyInstance, options: { service: AuthS
   app.post('/logout', { schema: { body: LogoutRequestSchema, response: errors }, onRequest: origin }, async (request, reply) => {
     await service.logout(request.cookies[SESSION_COOKIE]);
     // Its narrower Path means a browser does not send this cookie to /logout.
-    if (options.google?.config.enabled || request.cookies[GOOGLE_COOKIE]) reply.clearCookie(GOOGLE_COOKIE, { path: '/api/v1/auth/google', httpOnly: true, sameSite: 'strict', secure: config.cookieSecure });
+    if (options.google?.config.enabled || request.cookies[GOOGLE_COOKIE]) reply.clearCookie(GOOGLE_COOKIE, { path: `${config.basePath ?? ''}/api/v1/auth/google`, httpOnly: true, sameSite: 'strict', secure: config.cookieSecure });
     return reply.clearCookie(SESSION_COOKIE, cookieOptions).code(204).send();
   });
 }

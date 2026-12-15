@@ -1,0 +1,90 @@
+# Cenit Dokploy /fasol/cenit
+# Render with prepare.py before pasting into Dokploy's Raw Compose editor.
+# Dokploy supplies the project name, network and domain labels. No host ports.
+services:
+  db:
+    image: docker.io/library/postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    environment:
+      POSTGRES_USER: cenit_admin
+      POSTGRES_DB: cenit_demo
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    secrets: [postgres-password, app-password, migrator-password]
+    configs:
+      - source: db-init
+        target: /docker-entrypoint-initdb.d/10-cenit.sh
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U cenit_admin -d cenit_demo && psql -U cenit_admin -d cenit_demo -Atc \"SELECT count(*) = 2 FROM pg_roles WHERE rolname IN ('cenit_app','cenit_migrator')\" | grep -qx t"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+  ocr:
+    image: ${CENIT_OCR_IMAGE:?}
+    read_only: true
+    tmpfs: ["/tmp:rw,size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+  migrate:
+    profiles: [migration]
+    image: ${CENIT_APP_IMAGE:?}
+    command: [node, /app/deploy/migrate.cjs]
+    environment:
+      DATABASE_URL_FILE: /run/secrets/migrator-url
+    secrets: [migrator-url]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: 'no'
+  academic-import:
+    profiles: [academic-import]
+    image: ${CENIT_APP_IMAGE:?}
+    entrypoint: [node, /app/operations/db/import/cli-argos-staging.js]
+    command: [preview]
+    environment:
+      CENIT_ENV: staging
+      DATABASE_URL_FILE: /run/secrets/migrator-url
+    secrets: [migrator-url]
+    restart: 'no'
+  app:
+    image: ${CENIT_APP_IMAGE:?}
+    environment:
+      NODE_ENV: production
+      APP_ENV: demo
+      HOST: 0.0.0.0
+      PORT: '3000'
+      CENIT_BASE_PATH: /fasol/cenit
+      AUTH_ALLOWED_ORIGINS: https://eic-proyectos.ucn.cl
+      AUTH_COOKIE_SECURE: 'true'
+      AUTH_GOOGLE_ENABLED: ${AUTH_GOOGLE_ENABLED:-false}
+      AUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID:-}
+      CENIT_TRUSTED_PROXY_IP: ${CENIT_TRUSTED_PROXY_IP:-}
+      DATABASE_URL_FILE: /run/secrets/app-url
+      CAPTURE_RECEIPT_KEY_FILE: /run/secrets/capture-receipt-key
+      OCR_URL: http://ocr:8090
+      CENIT_PURCHASE_SHEETS_SYNC_ENABLED: 'false'
+    secrets: [app-url, capture-receipt-key]
+    expose: ['3000']
+    depends_on:
+      db: { condition: service_healthy }
+      ocr: { condition: service_healthy }
+    mem_limit: 512m
+    restart: unless-stopped
+volumes:
+  postgres-data: {}
+configs:
+  db-init:
+    file: ../local/init-db.sh
+secrets:
+  postgres-password: { environment: CENIT_DB_PASSWORD }
+  app-password: { environment: CENIT_APP_PASSWORD }
+  migrator-password: { environment: CENIT_MIGRATOR_PASSWORD }
+  app-url: { environment: CENIT_APP_DATABASE_URL }
+  migrator-url: { environment: CENIT_MIGRATOR_DATABASE_URL }
+  capture-receipt-key: { environment: CENIT_CAPTURE_RECEIPT_KEY }

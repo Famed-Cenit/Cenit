@@ -18,7 +18,7 @@ export async function googleRoutes(app: FastifyInstance, options: { google?: Goo
     return google;
   };
   const errors = Object.fromEntries([400, 401, 403, 409, 429, 500, 503].map(status => [status, ErrorResponseSchema]));
-  const cookieOptions = { path: '/api/v1/auth/google', httpOnly: true, sameSite: 'strict' as const, secure: config.cookieSecure };
+  const cookieOptions = { path: `${config.basePath ?? ''}/api/v1/auth/google`, httpOnly: true, sameSite: 'strict' as const, secure: config.cookieSecure };
   const limited = { rateLimit: { max: 10, timeWindow: '1 minute' } };
   app.get('/google', { schema: { response: { 200: GoogleAvailabilitySchema } } }, () => google?.availability() ?? { data: { enabled: false, clientId: null } });
   app.post<{ Body: { purpose: GooglePurpose } }>('/google/challenge', {
@@ -36,7 +36,7 @@ export async function googleRoutes(app: FastifyInstance, options: { google?: Goo
     reply.clearCookie(GOOGLE_COOKIE, cookieOptions);
     const result = await provider().complete(purpose, request.body.credential, request.cookies[GOOGLE_COOKIE], request.cookies[SESSION_COOKIE]);
     if (!result) return { data: { linked: true } };
-    reply.setCookie(SESSION_COOKIE, result.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.cookieSecure,
+    reply.setCookie(SESSION_COOKIE, result.token, { path: config.basePath || '/', httpOnly: true, sameSite: 'lax', secure: config.cookieSecure,
       maxAge: SESSION_SECONDS, expires: new Date(result.response.data.expiresAt) });
     return result.response;
   });

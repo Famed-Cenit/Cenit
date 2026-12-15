@@ -9,6 +9,8 @@ RUN node -e "if(require('./package.json').packageManager !== 'npm@11.19.0') proc
     && npm install --global npm@11.19.0 && npm ci
 
 FROM dependencies AS build
+ARG CENIT_BASE_PATH=/
+ENV CENIT_BASE_PATH=$CENIT_BASE_PATH
 COPY . .
 RUN npm run build \
     && test -f apps/api/dist/server.js \
@@ -22,6 +24,7 @@ RUN npm prune --omit=dev --ignore-scripts
 
 FROM docker.io/library/node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runtime
 ARG VCS_REF
+ARG CENIT_BASE_PATH=/
 LABEL org.opencontainers.image.source="https://github.com/Famed-Cenit/Cenit" \
       org.opencontainers.image.revision=$VCS_REF
 WORKDIR /app
@@ -39,7 +42,7 @@ COPY --from=build --chown=1000:1000 /app/dist/operations/ operations/
 COPY --from=build --chown=1000:1000 /app/catalogs/academic/nutricion-diagrama-r2.json catalogs/academic/nutricion-diagrama-r2.json
 COPY --from=build --chown=1000:1000 ["/app/Docs/Foto prerequisitos Nutricion.jpeg", "Docs/Foto prerequisitos Nutricion.jpeg"]
 COPY --from=build --chown=1000:1000 /app/Docs/COTEJO-CATALOGO-ACADEMICO.md Docs/COTEJO-CATALOGO-ACADEMICO.md
-ENV NODE_ENV=production APP_ENV=demo HOST=0.0.0.0 PORT=3000
+ENV NODE_ENV=production APP_ENV=demo HOST=0.0.0.0 PORT=3000 CENIT_BASE_PATH=$CENIT_BASE_PATH
 USER 1000:1000
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \

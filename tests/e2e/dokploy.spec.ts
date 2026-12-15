@@ -1,0 +1,34 @@
+import { test, expect } from '@playwright/test';
+import { credential } from './support/browser.js';
+
+test('montaje: acceso, enlaces, recarga de malla, perfil, logout y cookies aisladas', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const failedAssets: number[] = [];
+  page.on('response', response => { if (response.url().includes('/assets/') && response.status() >= 400) failedAssets.push(response.status()); });
+  const requests: string[] = [];
+  page.on('request', request => { if (new URL(request.url()).origin === 'http://127.0.0.1:5174') requests.push(new URL(request.url()).pathname); });
+  await page.goto('/fasol/cenit');
+  await expect(page.getByRole('button', { name: 'Iniciar sesión', exact: true })).toBeVisible();
+  const account = credential('docente');
+  await page.getByLabel('Correo electrónico', { exact: true }).fill(account.email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(account.password);
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page).toHaveURL(/\/fasol\/cenit\/academico$/);
+  await expect(page.getByRole('button', { name: /^Ver asignatura:/ }).first()).toBeVisible();
+  const session = (await context.cookies()).find(c => c.name === 'cenit_session')!;
+  expect(session.path).toBe('/fasol/cenit');
+  expect((await context.cookies('http://127.0.0.1:5174/otra-app/')).some(c => c.name === session.name)).toBe(false);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Ver asignatura:/ }).first()).toBeVisible();
+  const profile = page.getByRole('link', { name: /perfil/i }).first();
+  await expect(profile).toHaveAttribute('href', /^\/fasol\/cenit\//);
+  await profile.click();
+  await expect(page).toHaveURL(/\/fasol\/cenit\/academico\/perfil$/);
+  await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Iniciar sesión', exact: true })).toBeVisible();
+  expect((await context.cookies()).some(c => c.name === session.name)).toBe(false);
+  expect((await page.request.get('api/v1/auth/session')).status()).toBe(401);
+  expect(requests.every(path => path === '/fasol/cenit' || path.startsWith('/fasol/cenit/'))).toBe(true);
+  expect(errors).toEqual([]); expect(failedAssets).toEqual([]);
+});

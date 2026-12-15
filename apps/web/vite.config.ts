@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
+const basePath = process.env.CENIT_BASE_PATH ?? '/';
+if (!/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]*$/.test(basePath)) throw new Error('CENIT_BASE_PATH requiere una ruta absoluta sin consulta ni dominio.');
 export default defineConfig({
+  base: basePath.endsWith('/') ? basePath : `${basePath}/`,
   plugins: [react(), tailwindcss()],
   resolve: { alias: {
     '@cenit/contracts/purchases/examples': fileURLToPath(new URL('../../packages/contracts/src/purchases/examples.ts', import.meta.url)),
