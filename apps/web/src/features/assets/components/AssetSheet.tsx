@@ -16,7 +16,8 @@ import { documentPath, getAsset } from '../api/assets.js';
 import { kinds, sheetTones, statuses } from '../model/labels.js';
 import { ConditionChip, conditionOf } from './ValueCondition.js';
 import { amountLabel } from '../../purchases/model/fields.js';
-import { Avatar, PdfButton, StatusChip, useAssetFormOptions } from './AssetsUi.js';
+import { AssetTile, Avatar, PdfButton, StatusChip, useAssetFormOptions } from './AssetsUi.js';
+import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { RelocateButton, ReturnLoanButton } from './Movements.js';
 import { LoanDue, SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
@@ -71,6 +72,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
     eyebrow={asset && <>{asset.code}{asset.inventoryNumber ? ` · N° inventario ${asset.inventoryNumber}` : ''} · {kinds[asset.kind].label}</>}
     tone={asset && sheetTones[statuses[asset.status].tone]}
     header={<SheetIdentity state={state} titleId="asset-sheet-title" headingRef={heading} loadingTitle="Ficha del bien" title={asset?.description}
+        icon={asset ? <AssetTile description={asset.description} kind={asset.kind} size="lg" late={asset.status === 'vencido'} /> : state === 'loading' ? <Skeleton width="52px" height="52px" /> : undefined}
         subtitle={asset && [asset.kind === 'mueble' || asset.kind === 'construccion' ? null : [asset.brand, asset.model].filter(Boolean).join(' '), asset.quantity > 1 ? `× ${asset.quantity}` : null].filter(Boolean).join(' · ')} />}
     summary={<SheetStatusRow state={state}>{asset && (loan ? <LoanDue dueOn={loan.dueOn} action={<ReturnLoanButton loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} primary />} /> : <>
         <StatusChip status={asset.status} />

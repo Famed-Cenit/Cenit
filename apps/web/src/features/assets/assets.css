@@ -339,6 +339,8 @@
 .assets-options li > .assets-icon + div > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* El elemento abierto en la ficha lateral queda marcado en su listado, como la fila abierta en Compras. */
 .assets-card-item[aria-current="true"], .assets-card-item--late[aria-current="true"], .assets-card-item[aria-current="true"]:hover { background: var(--color-info-soft); box-shadow: 0 0 0 2px var(--color-focus); }
+/* El anillo de foco de la tarjeta va pegado a su borde (no a 3 px): así no se ve doble junto al borde rojo de los vencidos y coincide con el de la tarjeta abierta. */
+.admin-workspace .assets-card-item:focus-visible { outline-offset: 0; }
 
 /* Ficha lateral: plazo del préstamo en la tarjeta y situación actual en filas. */
 
@@ -351,6 +353,10 @@
 .assets-peek-trigger[aria-expanded="true"] .assets-peek-trigger__code { font-weight: 700; }
 .assets-peek-trigger[aria-expanded="true"] .assets-icon { background: var(--tone-bg); color: var(--tone-ink); }
 .side-peek__identity .assets-icon { background: var(--color-surface); }
+/* Ficha del bien: su ícono a la izquierda del nombre, sobre la franja de color, como en la vista rápida. */
+.purchase-sheet__identity > :is(.assets-icon, .cenit-skeleton) { align-self: center; margin-right: 16px; }
+.purchase-sheet__identity > .assets-icon { background: var(--color-surface); }
+.purchase-sheet__identity > .assets-icon--late { color: var(--color-danger-icon); }
 .side-peek__identity .assets-icon--late { background: var(--color-surface); color: var(--color-danger-icon); }
 .assets-peek__person .assets-avatar { width: 40px; height: 40px; }
 .side-peek__summary p, .assets-peek__person p { margin: 0; color: var(--color-ink-muted); font-size: 14px; line-height: 1.4; }
