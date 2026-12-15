@@ -251,4 +251,3 @@ export function predictCatalog(text: string): CatalogEntry | undefined {
   if (exact) return pending && normalize(exact.name) !== typed ? undefined : exact;
   return candidates.length && candidates.every(item => item.kind === candidates[0]!.kind) ? candidates[0] : undefined;
 }
-

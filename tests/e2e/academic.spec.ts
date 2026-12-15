@@ -39,6 +39,102 @@ test('resaltar relaciones al final de la malla no cambia su altura ni desplaza l
   expect(await content.evaluate(element=>element.scrollTop)).toBe(baseline.top);
 });
 
+test('estudiante del plan antiguo ve su catálogo aunque la malla actual esté publicada', async ({ page }) => {
+  const legacy={...relationPlan,version:'argos-201810',isExample:false,
+    courses:relationPlan.courses.map((course,index)=>({...course,name:index===0?'ANATOMÍA Y MORFOLOGÍA':course.name}))};
+  const progress={...relationProgress,origin:'imported',plan:{planId:legacy.planId,version:legacy.version},
+    importSummary:{catalog:'201810',status:'partial',totalRows:0,projectedAttempts:0,excludedRows:0,unmappedRows:0,conflictRows:0},
+    courses:legacy.courses.map(course=>({code:course.code,status:'unknown',attemptCount:0,passingGrade:null,attempts:[]}))};
+  await page.route('**/api/v1/academic/plans',route=>route.fulfill({json:{data:[{planId:legacy.planId,name:legacy.name,versions:[{version:'diagrama-r2',isExample:false},{version:'argos-202610-r2',isExample:false},{version:legacy.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/argos-201810',route=>route.fulfill({json:{data:legacy}}));
+  await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:progress}}));
+  await login(page,'estudiante');
+  await expect(courses(page)).toHaveCount(legacy.courses.length);
+  await expect(page.getByRole('button',{name:/^Malla previsualizada:/})).toHaveCount(0);
+  await expect(page.getByLabel('Malla previsualizada',{exact:true})).toHaveText('Malla antigua · 201810');
+  await expect(courses(page).first()).toContainText('Anatomía y morfología');
+  await expect(page.getByRole('region',{name:'Avance curricular',exact:true})).toContainText('Argos no trae registros de este estudiante.');
+  await courses(page).first().click();
+  await expect(page.getByRole('dialog').getByRole('heading',{name:'ANATOMÍA Y MORFOLOGÍA',exact:true})).toBeVisible();
+});
+
+test('docente alterna mallas sin mezclar avances y el estudiante seleccionado determina su catálogo', async ({ page }) => {
+  const old={...relationPlan,version:'argos-201810',isExample:false,prerequisiteEdges:[],
+    courses:relationPlan.courses.slice(0,2).map(course=>({...course,prerequisites:{kind:'pending',description:'Pendiente de validación'}}))};
+  const current={...relationPlan,version:'argos-202610-r2',isExample:false};
+  const student={id:'10000000-0000-4000-8000-000000000001',name:'Estudiante Ficticio',rut:'20.123.456-5'};
+  await page.route('**/api/v1/academic/plans',route=>route.fulfill({json:{data:[{planId:old.planId,name:old.name,versions:[{version:old.version,isExample:false},{version:current.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/*',route=>route.fulfill({json:{data:route.request().url().endsWith(old.version)?old:current}}));
+  await page.route('**/api/v1/academic/students?**',route=>route.fulfill({json:{data:[student],page:1,pageSize:6,totalItems:1}}));
+  await page.route(`**/api/v1/academic/students/${student.id}/progress`,route=>route.fulfill({json:{data:{...relationProgress,student,origin:'imported',plan:{planId:current.planId,version:current.version},
+    importSummary:{catalog:'202610',status:'partial',totalRows:0,projectedAttempts:0,excludedRows:0,unmappedRows:0,conflictRows:0},
+    courses:current.courses.map(course=>({code:course.code,status:'unknown',attemptCount:0,passingGrade:null,attempts:[]}))}}}));
+  await page.setViewportSize({width:1280,height:900});
+  await login(page);
+  const selector=page.getByRole('button',{name:/^Malla previsualizada:/});
+  await expect(selector).toHaveText('Malla nueva · 202610');
+  await selector.click();
+  await expect(page.getByRole('option',{name:'Malla nueva · 202610',exact:true})).toHaveAttribute('aria-selected','true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox',{name:'Malla previsualizada',exact:true})).toHaveCount(0);
+  await selector.focus();
+  await selector.press('ArrowDown');
+  await page.getByRole('listbox',{name:'Malla previsualizada',exact:true}).getByRole('option',{name:'Malla antigua · 201810',exact:true}).press('Home');
+  await page.getByRole('option',{name:'Malla antigua · 201810',exact:true}).press('Enter');
+  await expect(courses(page)).toHaveCount(2);
+  await expect(selector).toBeFocused();
+  await expect(page.getByRole('region',{name:'Avance curricular',exact:true})).toHaveCount(0);
+  await expect(page).toHaveURL(/malla=argos-201810/);
+  await page.reload();
+  await expect(selector).toHaveText('Malla antigua · 201810');
+  await expect(courses(page)).toHaveCount(2);
+  await chooseStudent(page,student.name);
+  await expect(selector).toHaveText('Malla nueva · 202610');
+  await expect(courses(page)).toHaveCount(current.courses.length);
+  await expect(page.getByRole('region',{name:'Avance curricular',exact:true})).toBeVisible();
+  await selector.focus();
+  await selector.press('ArrowDown');
+  await page.getByRole('listbox',{name:'Malla previsualizada',exact:true}).getByRole('option',{name:'Malla antigua · 201810',exact:true}).press('Home');
+  await page.getByRole('option',{name:'Malla antigua · 201810',exact:true}).press('Enter');
+  await expect(courses(page)).toHaveCount(2);
+  await expect(page).not.toHaveURL(/estudiante=/);
+  await expect(page.getByLabel('Buscar estudiante',{exact:true})).toHaveValue('');
+  await expect(page.getByRole('region',{name:'Avance curricular',exact:true})).toHaveCount(0);
+  await expect(selector).toBeFocused();
+  for(const width of [1280,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+  }
+});
+
+test('electivo asignado muestra el curso elegido en tarjeta y detalle sin renombrar el bloque', async ({ page }) => {
+  const imported={...relationPlan,version:'argos-202610-r2',isExample:false,
+    courses:relationPlan.courses.map((course,index)=>({...course,name:index===1?'FORMACIÓN GENERAL ELECTIVA I':course.name}))};
+  let chosen=true;
+  await page.route('**/api/v1/academic/plans',route=>route.fulfill({json:{data:[{planId:imported.planId,name:imported.name,versions:[{version:imported.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/*',route=>route.fulfill({json:{data:imported}}));
+  await page.route('**/api/v1/academic/**/progress',route=>route.fulfill({json:{data:{...relationProgress,origin:'imported',plan:{planId:imported.planId,version:imported.version},
+    importSummary:{catalog:'202610',status:'partial',totalRows:1,projectedAttempts:1,excludedRows:0,unmappedRows:0,conflictRows:0},
+    courses:imported.courses.map((course,index)=>({code:course.code,status:index===1?'inProgress':'unknown',attemptCount:index===1?1:0,passingGrade:null,
+      attempts:index===1?[{attemptNumber:1,status:'inProgress',grade:null}]:[],
+      ...(index===1&&chosen?{selectedCourse:{code:'FICT-ELECT-01',name:'TALLER DE PENSAMIENTO CRÍTICO'}}:{})}))}}}));
+  await page.route('**/api/v1/academic/students?**',route=>route.fulfill({json:{data:[relationProgress.student],page:1,pageSize:6,totalItems:1}}));
+  await login(page,'docente');
+  const card=page.locator(`[data-course-code="${imported.courses[1]!.code}"]`);
+  await expect(card.locator('.academic-course__name')).toHaveText('Form. general I');
+  await chooseStudent(page,relationProgress.student.name);
+  await expect(card.locator('.academic-course__name')).toHaveText('Taller de pensamiento crítico');
+  await expect(card).toContainText('En curso');
+  await card.click();
+  const detail=page.getByRole('dialog');
+  await expect(detail.getByRole('heading',{name:'TALLER DE PENSAMIENTO CRÍTICO',exact:true})).toBeVisible();
+  await expect(detail).toContainText('Bloque: FORMACIÓN GENERAL ELECTIVA I · Curso FICT-ELECT-01');
+  await page.keyboard.press('Escape');
+  chosen=false;await page.reload();
+  await expect(card.locator('.academic-course__name')).toHaveText('Form. general I');
+  await expect(page.getByRole('button',{name:/Ver asignatura: Taller de pensamiento crítico/})).toHaveCount(0);
+});
+
 test('piloto importado usa su catálogo y distingue historial ausente', async ({ page }) => {
   const importedNames = ['NUT. CLÍN. ADUL. Y PERS. MAY.', 'INOCUIDAD ALIMENTARIA', 'INGLÉS I'];
   const importedPlan={...relationPlan,version:'argos-202610-r2',isExample:false,
@@ -275,7 +371,7 @@ test('relaciones ficticias: respuesta inmediata, cadena visual, salida, teclado 
   expect(await b.evaluate(element => getComputedStyle(element, '::after').backgroundImage)).not.toBe(directLayer.fill);
   await expect(page.getByLabel('Relaciones resaltadas')).toHaveText('OrigenDirectaIndirecta');
   await expect(page.locator('.academic-toolbar__subtitle')).toHaveText(relationPlan.name);
-  await expect(page.locator('.academic-toolbar .academic-tag')).toHaveText('Catálogo de ejemplo');
+  await expect(page.locator('.academic-toolbar').getByText('Catálogo de ejemplo', { exact: true })).toBeVisible();
   await b.hover(); await expect(b).toHaveAttribute('data-relation', 'origin');
   await expect(page.locator('[data-course-code="A"]')).not.toHaveAttribute('data-relation');
   expect(await a.evaluate(element => getComputedStyle(element, '::before').boxShadow)).toBe(highlightShadow);
@@ -312,7 +408,7 @@ for (const role of ['docente', 'estudiante']) {
     await page.route(`**/api/v1/academic/plans/*/versions/${prerequisitePlan.version}`, route => route.fulfill({ json: { data: prerequisitePlan } }));
     await login(page, role);
     await expect(page.locator('.academic-toolbar__subtitle')).toHaveText(prerequisitePlan.name);
-    await expect(page.locator('.academic-toolbar .academic-tag')).toHaveText('Catálogo de ejemplo');
+    await expect(page.locator('.academic-toolbar').getByText('Catálogo de ejemplo', { exact: true })).toBeVisible();
     for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const example of prerequisiteCases) {
@@ -571,8 +667,10 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   await expectLatestGrade(page, '6,5');
   await expect(page.getByRole('button', { name: 'Cambiar estudiante', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Buscar estudiante', { exact: true })).toBeVisible();
-  // Cerrado, el campo queda libre para el siguiente: el nombre se lee en la ficha de la misma barra.
-  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('');
+  // Cerrado, el campo identifica al estudiante sin tener que volver a abrir la búsqueda.
+  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('21.123.456-3');
+  await page.getByRole('heading', { name: 'Malla curricular', exact: true }).focus();
+  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('21.123.456-3');
   await expect(page.locator('.academic-student-summary__person')).toContainText('Camila Demo');
   await expectLatestGrade(page, '6,5');
   await page.getByLabel('Buscar estudiante', { exact: true }).fill('Estudiante');
@@ -606,6 +704,7 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   await expect(page).toHaveURL(/estudiante=/);
   await page.reload();
   await expect(page.locator('.academic-student-summary__person')).toContainText('Estudiante Demo');
+  await expect(page.getByLabel('Buscar estudiante', { exact: true })).toHaveValue('20.123.456-5');
   await expect(page.locator('#academic-students-search')).toBeVisible();
   await expect(page.locator('.academic-students__results')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Malla curricular', exact: true })).toBeFocused();
@@ -725,7 +824,7 @@ test('40 coincidencias se recorren en páginas de seis y un filtro nuevo vuelve 
   await pagination.getByRole('button', { name: 'Página siguiente', exact: true }).click();
   await expect(currentPage).toHaveText('2');
   await results.getByRole('option', { name: /Estudiante de prueba 8 / }).click();
-  await expect(field).toHaveValue('');
+  await expect(field).toHaveValue('20.123.456-5');
   await expect(field).toBeFocused();
   await expect(results).toHaveCount(0);
   // Volver al campo conserva lo escrito y la página, y marca al estudiante que se está viendo.
@@ -744,7 +843,7 @@ test('40 coincidencias se recorren en páginas de seis y un filtro nuevo vuelve 
   await expect(active).toContainText('Estudiante de prueba 12');
   await field.press('Escape');
   await expect(results).toHaveCount(0);
-  await expect(field).toHaveValue('');
+  await expect(field).toHaveValue('20.123.456-5');
   await field.press('ArrowDown');
   await expect(results.getByRole('option')).toHaveCount(6);
   await pagination.getByRole('button', { name: 'Página 4', exact: true }).click();

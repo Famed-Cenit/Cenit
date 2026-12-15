@@ -73,4 +73,3 @@ describe('tipo según lo escrito, sin elegir la sugerencia', () => {
     }
   });
 });
-

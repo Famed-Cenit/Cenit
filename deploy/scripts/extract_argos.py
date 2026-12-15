@@ -48,7 +48,7 @@ def normalize_name(value):
                             if not unicodedata.combining(c)).split())
 
 
-def extract(path, career_name, catalog, expected_students, reviewed_at):
+def extract(path, career_name, catalog, expected_students, reviewed_at, skip_missing_email=False):
     prepare_local_directories()
     if not re.fullmatch(r'[0-9]{6}', catalog) or not 1 <= expected_students <= 10000:
         raise ValueError('Alcance de importación inválido')
@@ -79,22 +79,34 @@ def extract(path, career_name, catalog, expected_students, reviewed_at):
             selected[rut] = {'sourceId': row['_id'], 'rut': format_rut(rut), 'records': []}
     if len(selected) != expected_students:
         raise ValueError('El conteo seleccionado no coincide con el alcance aprobado')
-    emails = set()
+    emails, missing_email, seen_users = set(), set(), set()
     for _, data in rows({'users'}):
         rut = compact_rut(decode(data, {'rut'}).get('rut'))
         if rut not in selected:
             continue
+        if rut in seen_users:
+            raise ValueError('Identidad institucional ambigua')
+        seen_users.add(rut)
         row = decode(data, {'name', 'institutionalEmail'})
         email = str(row.get('institutionalEmail') or '').strip().lower()
         name = str(row.get('name') or '').strip()
-        if not re.fullmatch(r'[^\s@]+@alumnos\.ucn\.cl', email) or not 1 <= len(name) <= 200:
+        if not 1 <= len(name) <= 200:
+            raise ValueError('Identidad institucional incompleta')
+        if not email and skip_missing_email:
+            missing_email.add(rut)
+            continue
+        if not re.fullmatch(r'[^\s@]+@alumnos\.ucn\.cl', email):
             raise ValueError('Identidad institucional incompleta')
         if email in emails or 'email' in selected[rut]:
             raise ValueError('Identidad institucional ambigua')
         emails.add(email)
         selected[rut].update(name=name, email=email)
-    if len(emails) != expected_students:
+    if len(emails) + len(missing_email) != expected_students:
         raise ValueError('Faltan identidades institucionales únicas')
+    for rut in missing_email:
+        del selected[rut]
+    if not selected:
+        raise ValueError('No hay identidades institucionales autorizables')
 
     curriculum = {}
     for _, data in rows({'curriculums'}):
@@ -144,29 +156,30 @@ def extract(path, career_name, catalog, expected_students, reviewed_at):
         status = {'APROBADO': 'passed', 'REPROBADO': 'failed', 'INSCRITO': 'inProgress'}.get(row.get('status'))
         if not status:
             raise ValueError('Estado histórico no admitido')
-        grade = None
+        grade, incompatible_grade = None, False
         if status != 'inProgress':
             number = Decimal(str(row.get('grade')).replace(',', '.'))
             if not number.is_finite() or number != number.quantize(Decimal('0.1')):
                 raise ValueError('Precisión de nota no admitida')
-            if not (Decimal(4) <= number <= 7 if status == 'passed' else Decimal(1) <= number < 4):
-                raise ValueError('Nota incompatible con su estado')
+            incompatible_grade = not (Decimal(4) <= number <= 7 if status == 'passed' else Decimal(1) <= number < 4)
+            if abs(number) >= 1000000:
+                raise ValueError('Nota de origen fuera del formato de evidencia')
             grade = format(number, 'f')
         elif row.get('grade') is not None:
             raise ValueError('Inscripción con nota inesperada')
         selected[rut]['records'].append({'sourceId': row['_id'], 'sourceCourse': row['course'],
                                         'period': str(row['period']), 'sourceStatus': row['status'],
                                         'status': status, 'grade': grade, 'excluded': row['excluded'],
-                                        'disposition': 'excluded' if row['excluded'] else 'unmapped' if row['course'] not in mapping else 'pending'})
+                                        'disposition': 'excluded' if row['excluded'] else 'conflict' if incompatible_grade else 'unmapped' if row['course'] not in mapping else 'pending'})
     stats = collections.Counter()
     for student in selected.values():
         groups = collections.defaultdict(list)
         for record in student['records']:
-            if record['disposition'] == 'pending':
+            if record['disposition'] in {'pending', 'conflict'} and record['sourceCourse'] in mapping:
                 groups[(record['sourceCourse'], record['period'])].append(record)
         candidates = []
         for key, records in sorted(groups.items()):
-            if len({(r['status'], r['grade']) for r in records}) != 1:
+            if any(r['disposition'] == 'conflict' for r in records) or len({(r['status'], r['grade']) for r in records}) != 1:
                 for record in records:
                     record['disposition'] = 'conflict'
             else:
@@ -196,7 +209,8 @@ def extract(path, career_name, catalog, expected_students, reviewed_at):
     return {'format': 1, 'sourceHash': digest, 'sourceCatalog': catalog, 'sourceCareer': career['code'],
             'plan': plan, 'students': list(selected.values()),
             'summary': {'students': len(selected), 'courses': len(courses), 'records': len(seen_records),
-                        'projectedAttempts': stats['included'], 'dispositions': dict(stats)}}
+                        'projectedAttempts': stats['included'], 'dispositions': dict(stats),
+                        **({'skippedMissingEmail': len(missing_email)} if missing_email else {})}}
 
 
 def main():
@@ -207,10 +221,11 @@ def main():
     parser.add_argument('--expected-students', type=int, required=True)
     parser.add_argument('--reviewed-at', required=True)
     parser.add_argument('--stream', action='store_true')
+    parser.add_argument('--skip-missing-email', action='store_true')
     args = parser.parse_args()
     if args.stream and os.environ.get('CENIT_IMPORT_PIPE') != '1':
         raise ValueError('El transporte privado sólo se usa desde el cargador')
-    result = extract(args.archive, args.career, args.catalog, args.expected_students, args.reviewed_at)
+    result = extract(args.archive, args.career, args.catalog, args.expected_students, args.reviewed_at, args.skip_missing_email)
     print(json.dumps(result if args.stream else result['summary'], ensure_ascii=True))
 
 

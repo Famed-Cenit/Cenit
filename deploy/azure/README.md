@@ -13,9 +13,9 @@ Una sola B2als v2, Linux/amd64, 2 vCPU y 4 GiB; SSD estándar de 64 GiB e IPv4 f
 
 ## Importación de estudiantes desde el respaldo académico
 
-El importador versionado reutiliza el respaldo privado recibido y selecciona sólo los 56 estudiantes de Nutrición del catálogo `202610`; no se entrega un nuevo dump de la base local ni se incluyen datos personales en Git. El procedimiento reproducible, sus requisitos y los conteos esperados están en [Piloto académico con datos autorizados](../LOCAL.md#piloto-académico-con-datos-autorizados).
+El importador versionado reutiliza el respaldo privado recibido y selecciona los 56 estudiantes de Nutrición `202610` y los 108 autorizables de `201810`; dos registros sin correo institucional quedan pendientes. No se entrega un nuevo dump del piloto ni se incluyen datos personales en Git. La carga conjunta incorpora automáticamente los cursos elegidos comprobados. El [procedimiento local](../LOCAL.md#piloto-académico-con-datos-autorizados) conserva sus protecciones de destino.
 
-**Por ahora esa guía es para una base piloto local separada.** Integrar el PR o desplegar la aplicación no carga estudiantes. El importador y el cotejador mantienen restricciones de destino y no constituyen todavía una operación de carga en staging/producción. Antes de ejecutarlos sobre un destino Azure se debe preparar y autorizar su procedimiento específico, con los requisitos del ejecutor, conexión de operación, respaldo previo y verificación. No cambiar las conexiones de la demo ni retirar las restricciones para forzar la carga.
+Integrar el PR o desplegar la aplicación no carga estudiantes. Para staging se preparó una [operación explícita](#carga-académica-en-staging) desde la imagen revisada, con vista previa, respaldo previo y confirmación por huella. No se ha acreditado su ejecución en el servidor real. Producción queda fuera de ese procedimiento.
 
 ## Costos consultados
 
@@ -384,3 +384,34 @@ La integración del PR #22 en `develop`, commit `82452bd2fc45101b00eeeeadde83314
 Al diagnosticar `AADSTS700213`, comparar el sujeto OIDC exacto de la rama con la federación; no ampliar roles ni admitir PRs para resolverlo. Bicep serializa las escrituras de federación con `@batchSize(1)`. Si Docker rechaza las opciones del tmpfs OCR, conservarlas como un único valor YAML entre comillas; CI comprueba la creación real del contenedor antes de entregar.
 
 Antes de dar por completada la transición, verificar transferencia de cuentas/datos, recorridos con los tres roles, OCR con carga y recursos compartidos, recuperación y retiro del servidor anterior. Registrar los resultados en la ejecución o revisión correspondiente; mantener esta guía centrada en el procedimiento vigente.
+
+## Carga académica en staging
+
+Después de integrar y desplegar la imagen revisada por el procedimiento habitual, el operador puede cargar los dos programas de Nutrición y sus cursos elegidos desde el mismo respaldo autorizado. La operación es explícita y separada de CD: no se ejecuta por un merge y no admite producción. Se aplica al proyecto Compose `cenit-staging`, bajo `/opt/cenit/staging`; no utilizar la conexión local del piloto ni exponer PostgreSQL para ejecutarla.
+
+Requisitos: respaldo `.archive` privado recibido por el canal autorizado; Python 3.11 o posterior en el nodo; Docker Compose; imagen del servicio `migrate` idéntica a la de `app`; migraciones de esa imagen ya aplicadas por la entrega normal; y un respaldo previo verificable del destino, con su recuperación ensayada. La imagen incorpora el importador compilado y los lectores Python; no requiere instalar Node, npm, tsx ni paquetes Python en el host. No construir imágenes ni hacer `git pull` en la VM para esta operación.
+
+Obtener el script de la misma imagen que está ejecutándose, sin copiar datos del piloto:
+
+```bash
+cd /opt/cenit/staging
+app=$(docker compose --project-name cenit-staging --env-file .env -f compose.yaml ps -q app)
+docker cp "$app:/app/deploy/import-nutrition-staging.sh" ./import-nutrition-staging.sh
+sudo bash ./import-nutrition-staging.sh /ruta/privada/bi_salud-20261126.archive preview
+```
+
+La vista previa verifica ambos catálogos, la huella de la fuente, las identidades y los lotes existentes. Sólo imprime conteos y una `confirmation`; no crea cuentas ni catálogos. Si hay identidades incompatibles o una transformación anterior diferente, detenerse y revisarlas; no borrar datos para forzar la carga. Los prerrequisitos permanecen pendientes salvo una revisión curricular separada ya aplicada; el importador no crea equivalencias nuevas ni cambia la matrícula de cuentas existentes.
+
+Tras revisar los resultados, usar la confirmación exacta y la ruta del respaldo previo que el operador haya verificado:
+
+```bash
+sudo bash ./import-nutrition-staging.sh /ruta/privada/bi_salud-20261126.archive apply CONFIRMATION_SHA256 /ruta/privada/respaldo-staging-verificado.age
+```
+
+El script comprueba el proyecto de los contenedores `app` y `db`, usa los locks de entrega AWS/Azure y el secreto migrador del servicio `migrate`. La base debe ser `cenit_demo`, host interno `db`, rol `cenit_migrator` y contexto `staging`. La huella del respaldo previo se registra en el resultado; esto no reemplaza su ensayo de recuperación. No aplica migraciones ni usa credenciales runtime para cargar.
+
+El respaldo se lee en memoria y la entrada privada viaja por una tubería al contenedor temporal; no se crean JSON/CSV con personas. Sólo se copian lectores de código a un directorio temporal privado, retirado al terminar. No usar `tee`, redirecciones de la entrada privada, trazas de shell ni logs con filas personales. Los resultados del importador son agregados.
+
+Se esperan 56 estudiantes de `202610` y 108 de `201810`; dos identidades sin correo institucional quedan fuera. El cotejo puede incorporar 52 intentos del programa nuevo y 603 del antiguo, con su nombre de origen cuando está definido. Los bloques ambiguos u ocupados se informan y conservan pendientes. Cada lote base y su cotejo son etapas idempotentes: si una etapa falla, puede haber otras ya confirmadas; repetir con el mismo respaldo y confirmación completa lo pendiente sin duplicar ni sobrescribir notas.
+
+Comprobar después por el API la búsqueda docente, una matrícula de cada catálogo, el nombre del electivo en tarjeta/detalle y el primer acceso Google autorizado del destino. En la vista sin estudiante se conservan los nombres genéricos de los bloques. Las pruebas de QA no sustituyen esta verificación ni la revisión independiente sobre el SHA integrado.

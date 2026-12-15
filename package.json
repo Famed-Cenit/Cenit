@@ -33,6 +33,7 @@
     "auth:bootstrap-administrator": "tsx db/seeds/bootstrap-administrator.ts",
     "academic:prepare-demo": "tsx db/seeds/prepare-academic-demo.ts",
     "academic:import-pilot": "tsx db/import/cli-argos.ts",
+    "academic:import-nutrition": "tsx db/import/cli-argos.ts --all-nutrition",
     "academic:review-pilot": "tsx db/import/cli-argos-review.ts",
     "academic:review-options": "tsx db/import/cli-argos-options.ts",
     "test:academic-import": "python tests/python/test_argos_import.py",

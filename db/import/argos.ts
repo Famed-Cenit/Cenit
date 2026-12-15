@@ -7,13 +7,14 @@ import { AttemptSchema, PlanSchema, formatRutInput, isValidRut } from '@cenit/co
 import { loadCatalog } from '../seeds/load-academic.js';
 import { normalizeRutSearch } from '../../apps/api/src/modules/academic/services/progress.js';
 import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/auth/repositories/users.js';
+import { ArgosOptionsReportSchema, reviewArgosOptions } from './argos-options.js';
 
 const strict = { additionalProperties: false };
 const sourceId = Type.String({ pattern: '^[0-9a-f]{24}$' });
 const record = Type.Object({ sourceId, sourceCourse: Type.String({ minLength: 1, maxLength: 50 }),
   period: Type.String({ pattern: '^[0-9]{6}$' }), sourceStatus: Type.Union([Type.Literal('APROBADO'),Type.Literal('REPROBADO'),Type.Literal('INSCRITO')]),
   status: Type.Union([Type.Literal('passed'),Type.Literal('failed'),Type.Literal('inProgress')]),
-  grade: Type.Union([Type.String({ pattern: '^[1-7](?:\\.[0-9])?$' }),Type.Null()]), excluded: Type.Boolean(),
+  grade: Type.Union([Type.String({ pattern: '^-?[0-9]{1,6}(?:\\.[0-9])?$' }),Type.Null()]), excluded: Type.Boolean(),
   disposition: Type.Union(['included','excluded','unmapped','conflict','duplicate'].map(value=>Type.Literal(value))),
 },strict);
 const student = Type.Object({ sourceId, rut: Type.String({ minLength: 1,maxLength: 30 }),
@@ -21,17 +22,26 @@ const student = Type.Object({ sourceId, rut: Type.String({ minLength: 1,maxLengt
   records: Type.Array(record,{maxItems:10000}), attempts: Type.Array(Type.Object({code:Type.String({minLength:1,maxLength:50}),attempt:AttemptSchema},strict),{maxItems:10000}),
 },strict);
 const summary = Type.Object({students:Type.Integer({minimum:1}),courses:Type.Integer({minimum:1}),records:Type.Integer({minimum:0}),projectedAttempts:Type.Integer({minimum:0}),
-  dispositions:Type.Record(Type.String(),Type.Integer({minimum:0})),},strict);
+  dispositions:Type.Record(Type.String(),Type.Integer({minimum:0})),
+  skippedMissingEmail:Type.Optional(Type.Integer({minimum:1})),},strict);
 export const ArgosImportSchema = Type.Object({format:Type.Literal(1),sourceHash:Type.String({pattern:'^[0-9a-f]{64}$'}),
   sourceCatalog:Type.String({pattern:'^[0-9]{6}$'}),sourceCareer:Type.String({minLength:1,maxLength:80}),plan:PlanSchema,
   students:Type.Array(student,{minItems:1,maxItems:10000}),summary,
 },strict);
 export type ArgosImport = Static<typeof ArgosImportSchema>;
 
-export async function loadArgosPilot(pool:Pool, input:unknown, expectedDatabase:string) {
+export async function loadArgosWithElectives(pool:Pool,input:unknown,electiveInput:unknown,expectedDatabase:string,target:'pilot'|'staging'='pilot'){
+  if(!Value.Check(ArgosImportSchema,input)||!Value.Check(ArgosOptionsReportSchema,electiveInput)||
+    input.sourceHash!==electiveInput.sourceHash||input.sourceCatalog!==electiveInput.catalog)throw new Error('La extracción y los electivos no corresponden al mismo respaldo y catálogo.');
+  const imported=await loadArgosPilot(pool,input,expectedDatabase,target);
+  const electives=await reviewArgosOptions(pool,electiveInput,expectedDatabase,true,target);
+  return {...imported,electives};
+}
+
+export async function loadArgosPilot(pool:Pool, input:unknown, expectedDatabase:string,target:'pilot'|'staging'='pilot') {
   if (!Value.Check(ArgosImportSchema,input)) throw new Error('Formato privado de importación inválido.');
   const data=input;
-  if (!/^cenit_academic_pilot(?:_[a-z0-9]+)*$/.test(expectedDatabase)) throw new Error('Usa una base piloto académica explícita.');
+  if (target==='pilot' ? !/^cenit_academic_pilot(?:_[a-z0-9]+)*$/.test(expectedDatabase) : target!=='staging'||expectedDatabase!=='cenit_demo') throw new Error('Usa una base piloto académica explícita o la operación específica de staging.');
   const database=(await pool.query<{name:string}>('SELECT current_database() AS name')).rows[0]!.name;
   if(database!==expectedDatabase) throw new Error('La conexión no corresponde a la base piloto esperada.');
   if(data.plan.planId!=='nutricion-dietetica' || data.plan.version!==`argos-${data.sourceCatalog}` || data.plan.source.sha256!==data.sourceHash || data.plan.isExample) throw new Error('El catálogo no corresponde al alcance académico aprobado.');
@@ -60,7 +70,7 @@ export async function loadArgosPilot(pool:Pool, input:unknown, expectedDatabase:
     await db.query('BEGIN');
     await db.query('SELECT pg_advisory_xact_lock($1)',[USER_MANAGEMENT_LOCK]);
     await db.query('SELECT pg_advisory_xact_lock(1128615497, 4)');
-    const existing=(await db.query<{id:string;payload_hash:string}>('SELECT id,payload_hash FROM cenit.academic_import_batches WHERE source_hash=$1 FOR UPDATE',[data.sourceHash])).rows[0];
+    const existing=(await db.query<{id:string;payload_hash:string}>('SELECT id,payload_hash FROM cenit.academic_import_batches WHERE source_hash=$1 AND source_career=$2 AND source_catalog=$3 FOR UPDATE',[data.sourceHash,data.sourceCareer,data.sourceCatalog])).rows[0];
     if(existing) {
       if(existing.payload_hash!==payloadHash)throw new Error('La fuente ya se cargó con otra transformación. No se sobrescribió.');
       await db.query('COMMIT');return {status:'unchanged',...data.summary};

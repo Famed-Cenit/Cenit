@@ -1,0 +1,2 @@
+ALTER TABLE "cenit"."academic_import_batches" DROP CONSTRAINT "academic_import_batches_source_hash_unique";--> statement-breakpoint
+ALTER TABLE "cenit"."academic_import_batches" ADD CONSTRAINT "academic_import_batch_scope" UNIQUE("source_hash","source_career","source_catalog");

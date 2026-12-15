@@ -21,6 +21,45 @@ const progress = migrations[7]!;
 const adminUrl = process.env.ACADEMIC_TEST_ADMIN_URL_FILE ? readFileSync(process.env.ACADEMIC_TEST_ADMIN_URL_FILE, 'utf8').trim()
   : process.env.DATABASE_URL ?? (() => { const url = new URL('postgres://cenit_admin@127.0.0.1:55432/cenit_demo'); url.password = readFileSync('.local/secrets/postgres-password', 'utf8').trim(); return url.toString(); })();
 
+for (const source of ['nutricion', 'bienes']) {
+  test(`integra las migraciones independientes de ${source} conservando su historial`, async () => {
+    process.env.APP_ENV = 'test';
+    const suffix = randomBytes(6).toString('hex');
+    const database = `cenit_branch_migration_${suffix}`;
+    const admin = createTestPool({ connectionString: adminUrl });
+    const url = new URL(adminUrl); url.pathname = `/${database}`;
+    const pool = createTestPool({ connectionString: url.href });
+    const root = resolve('tmp/migration-branches', suffix); mkdirSync(root, { recursive: true });
+    const file = resolve(root, 'migration-url'); writeFileSync(file, url.href, { mode: 0o600 });
+    const run = () => execFileSync(process.execPath, ['deploy/migrate.cjs'], { env: { ...process.env, DATABASE_URL_FILE: file }, stdio: 'pipe' });
+    try {
+      await admin.query(`CREATE DATABASE ${database}`);
+      await pool.query('CREATE SCHEMA cenit; CREATE TABLE cenit.__drizzle_migrations (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint)');
+      const previous = migrations.filter(m => source === 'nutricion' ? m.folderMillis !== 1797129712488 : m.folderMillis <= 1797129712488);
+      for (const migration of previous) {
+        for (const sql of migration.sql) if (sql.trim()) await pool.query(sql);
+        await pool.query('INSERT INTO cenit.__drizzle_migrations(hash,created_at) VALUES($1,$2)', [migration.hash, migration.folderMillis]);
+      }
+      await prepareDemoAccounts(pool, createDemoCredentials());
+      const accounts = async () => (await pool.query('SELECT * FROM cenit.accounts ORDER BY id')).rows;
+      const ledger = async () => (await pool.query('SELECT * FROM cenit.__drizzle_migrations ORDER BY id')).rows;
+      const before = await accounts(), applied = await ledger();
+      run(); run();
+      expect(await accounts()).toEqual(before);
+      const after = await ledger();
+      expect(after).toHaveLength(migrations.length);
+      expect(after.slice(0, applied.length)).toEqual(applied);
+      // Probe the union of both schemas, including the metadata used by readiness.
+      const health = createReadiness(url.href, folder);
+      try { expect(await health.check()).toBe(true); } finally { await health.close(); }
+    } finally {
+      await closeTestPool(pool);
+      await admin.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+      await closeTestPool(admin); rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
 for (const source of ['academic', 'purchases', 'pre-registro']) {
   test(`integra el historial previo de ${source} sin alterar datos ni entradas aplicadas`, async () => {
     process.env.APP_ENV = 'test';

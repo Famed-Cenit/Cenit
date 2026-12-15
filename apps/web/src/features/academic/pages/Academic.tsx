@@ -24,6 +24,7 @@ import { progressLabels } from '../model/progress-presentation.js';
 import { courseRelations } from '../model/course-relations.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
+import { Select } from '../../../shared/components/Select.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import '../academic.css';
@@ -31,6 +32,9 @@ import '../academic.css';
 // Estado de la fuente principal del catálogo; una malla validada institucionalmente no necesita etiqueta.
 // La cabecera sólo avisa cuando el catálogo es inventado; la revisión de cada fuente se lee en el detalle del ramo.
 const catalogStatusLabels = { example: 'Catálogo de ejemplo', teamReviewed: null, clientValidated: null } as const;
+const catalogLabel = (version: string) => version === 'argos-201810' ? 'Malla antigua · 201810'
+  : /^argos-202610(?:-r2)?$/.test(version) ? 'Malla nueva · 202610'
+  : version === 'diagrama-r2' ? 'Malla nueva · referencia' : `Malla · ${version}`;
 
 function BoardSkeleton() {
   return <>
@@ -89,9 +93,14 @@ export function Academic() {
     queryFn: ({ signal }) => getProgress(account.role === 'estudiante' ? null : studentId, signal),
     enabled: hasStudent, retry: retryAcademicRead,
   });
-  const fallbackVersion=available?.versions.find(v=>v.version==='diagrama-r2')?.version ?? available?.versions.filter(v=>v.version.startsWith('argos-')).at(-1)?.version;
-  const importedVersion=progress.data?.origin==='imported' && progress.data.plan.planId===available?.planId ? progress.data.plan.version : undefined;
-  const version=importedVersion ?? fallbackVersion;
+  const published = new Set(available?.versions.map(v=>v.version));
+  const currentVersion = ['argos-202610-r2','argos-202610','diagrama-r2'].find(v=>published.has(v));
+  const previewVersions = [published.has('argos-201810') ? 'argos-201810' : undefined,currentVersion].filter((v):v is string=>Boolean(v));
+  const fallbackVersion=currentVersion ?? previewVersions[0];
+  const requestedPreview=params.get('malla');
+  const previewVersion=account.role==='docente' && requestedPreview && previewVersions.includes(requestedPreview) ? requestedPreview : fallbackVersion;
+  const importedVersion=hasStudent && progress.data?.origin==='imported' && progress.data.plan.planId===available?.planId ? progress.data.plan.version : undefined;
+  const version=importedVersion ?? previewVersion;
   const catalog = useQuery({
     queryKey: ['academic', account.id, available?.planId, version],
     queryFn: ({ signal }) => getPlan(available!.planId, version!, signal), enabled: Boolean(available && version), retry: retryAcademicRead,
@@ -134,12 +143,22 @@ export function Academic() {
       <div><h1 ref={heading} tabIndex={-1}>Malla curricular</h1><p className="academic-toolbar__subtitle">{plan?.name ?? 'Nutrición y Dietética'}</p></div>
       {account.role === 'docente' && !restoringStudent && !error && (loading || plan) && <StudentLookup ref={lookup} accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
     </>}
-    toolbarEnd={plan && !error && <div className="academic-toolbar__meta">
-      {scrollable && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
+    toolbarEnd={version && !error && <div className="academic-toolbar__meta">
+      {account.role === 'docente' && previewVersions.length > 1 ? <div className="academic-version" title="Identificador del catálogo de origen; año oficial del programa pendiente de confirmación">
+        <Select label="Malla previsualizada" className="cenit-select-trigger academic-version__trigger"
+          value={version==='argos-202610' && currentVersion==='argos-202610-r2' ? currentVersion : version}
+          options={previewVersions.map(v=>({value:v,label:catalogLabel(v)}))} onValueChange={nextVersion=>{
+          if(!previewVersions.includes(nextVersion) || nextVersion===version)return;
+          if(lookup.current)lookup.current.drop(false);else selectStudent(null);
+          setDetail(null);setRelationPreview(null);
+          setParams(previous=>{const next=new URLSearchParams(previous);next.delete('estudiante');next.set('malla',nextVersion);return next;},{replace:true});
+        }} />
+      </div> : <span className="academic-tag" aria-label="Malla previsualizada">{catalogLabel(version)}</span>}
+      {plan && scrollable && <div className="academic-board-actions" role="group" aria-label="Navegación de semestres">
         <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres anteriores" aria-controls="academic-semesters" disabled={!previous} onClick={() => pageBoard(-1)}><CaretLeftIcon size={16} weight="regular" aria-hidden="true" /></button>
         <button className="cenit-button cenit-button--icon" type="button" aria-label="Ver semestres siguientes" aria-controls="academic-semesters" disabled={!next} onClick={() => pageBoard(1)}><CaretRightIcon size={16} weight="regular" aria-hidden="true" /></button>
       </div>}
-      {catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
+      {plan && catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
     </div>}>
         <main id="academic-content" className="academic-content cenit-page-enter" tabIndex={-1}>
           <SessionWarning expiresAt={auth.session!.expiresAt} logout={auth.logout} />
@@ -167,10 +186,11 @@ export function Academic() {
                     <header className="academic-semester__header"><h2 aria-label={title}>{numeral}</h2></header>
                     <ul>{group.courses.map(course => {
                       const record = !progress.error ? courseProgress.get(course.code) : undefined;
-                      const label = courseLabel(course.name);
+                      const displayName = record?.selectedCourse?.name ?? course.name;
+                      const label = courseLabel(displayName);
                       const linked = relations.get(course.code);
                       const relation = course.code === relationOrigin ? 'origin' : linked ? (linked.depth === 1 ? 'direct' : 'indirect') : undefined;
-                      return <li key={course.code}><button data-course-code={course.code} data-relation={relation} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== course.name ? ` (${course.name})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
+                      return <li key={course.code}><button data-course-code={course.code} data-relation={relation} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== displayName ? ` (${displayName})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
                         onPointerEnter={event => { if (event.pointerType === 'mouse' && !wasDragged()) showRelations(course.code); }}
                         onPointerLeave={event => {
                           if (event.pointerType !== 'mouse') return;
@@ -184,7 +204,7 @@ export function Academic() {
                         setDetail(course);
                       }}>
                         <span className="academic-course__origin-ring" aria-hidden="true" />
-                        <span className="academic-course__name" title={course.name}>{label}</span>
+                        <span className="academic-course__name" title={displayName}>{label}</span>
                         <span id={`academic-course-meta-${course.code}`} className="academic-course__footer">
                           {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : relation === 'direct' ? 'Relación directa' : 'Relación indirecta'}. Relación de referencia.</span>}
                           {record && <span className={record.status==='unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`} title={progressLabels[record.status]}>{progressLabels[record.status]}</span>}
