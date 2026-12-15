@@ -15,7 +15,6 @@
 .academic-toolbar h1:focus { outline: none; }
 .academic-content { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; padding: 12px 20px; }
 .academic-version { display: flex; align-items: center; gap: 8px; color: var(--color-ink-subtle); font-size: 12px; }
-.academic-version select { min-height: 30px; max-width: 170px; padding: 4px 22px 4px 8px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface); color: var(--color-ink-secondary); font-size: 12px; }
 .academic-board-actions { display: flex; align-items: center; gap: 6px; }
 .academic-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .academic-board { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #c8c8d0 #f5f5f7; scrollbar-width: thin; padding: 3px 2px 12px; }
@@ -153,7 +152,7 @@
   .academic-toolbar .academic-students { margin-left: 0; }
 }
 .academic-version { color: var(--color-ink-muted); font-size: 12px; }
-.academic-version select { min-height: 40px; border-color: var(--color-line-input); font-size: 12px; }
+.academic-version__trigger { min-height: 40px; max-width: 230px; gap: 14px; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 400; white-space: nowrap; }
 .academic-detail__section > p, .academic-detail__explanation { font-size: 13px; }
 .academic-relations { margin-top: 18px; }
 .academic-relations li { font-size: 13px; }

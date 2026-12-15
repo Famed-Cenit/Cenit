@@ -70,6 +70,7 @@ export const CourseProgressSchema = Type.Object({
   status: Type.Union([Type.Literal('passed'), Type.Literal('failed'), Type.Literal('inProgress'), Type.Literal('notTaken'), Type.Literal('unknown')]),
   attemptCount: Type.Integer({ minimum: 0 }), passingGrade: Type.Union([PassingGradeSchema, Type.Null()]),
   attempts: Type.Array(AttemptSchema),
+  selectedCourse: Type.Optional(Type.Object({ code: CourseCodeSchema, name: Type.String({ minLength: 1, maxLength: 200 }) }, strict)),
 }, strict);
 export const ProgressResponseSchema = Type.Object({ data: Type.Object({
   student: StudentSchema, plan: Type.Object({ planId: SlugSchema, version: SlugSchema }, strict),

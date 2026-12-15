@@ -1,7 +1,7 @@
 """Find observed elective assignments in the reviewed Argos backup."""
 import argparse
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from hashlib import file_digest
 import json
 import os
@@ -19,13 +19,47 @@ def observed_attempt(row, course):
     if not course or not period or not nrc or status not in {'APROBADO', 'REPROBADO', 'INSCRITO'}:
         return None
     grade = row.get('grade')
-    score = Decimal(str(grade).replace(',', '.')) if grade is not None else None
+    try:
+        score = Decimal(str(grade).replace(',', '.')) if grade is not None else None
+    except InvalidOperation:
+        return None
     if (status == 'INSCRITO') != (score is None):
+        return None
+    if score is not None and (not score.is_finite() or score != score.quantize(Decimal('0.1')) or
+                              not (4 <= score <= 7 if status == 'APROBADO' else 1 <= score < 4)):
         return None
     return course, str(period), str(nrc), status, score
 
 
-def find_assignments(file):
+def attach_source_names(matches, courses):
+    matched_codes = {match['sourceCourse'] for match in matches}
+    names = {}
+    for course in courses:
+        code, name = course.get('code'), course.get('name')
+        if code in matched_codes:
+            if code in names or not isinstance(name, str) or not 1 <= len(name.strip()) <= 200:
+                raise ValueError('Nombre curricular ausente o ambiguo.')
+            names[code] = name.strip()
+    for match in matches:
+        if match['sourceCourse'] in names:
+            match['sourceName'] = names[match['sourceCourse']]
+
+
+def assigned_slots(original, actual, slots):
+    if actual in slots:
+        return set()
+    if actual in slots.get(original, set()):
+        return {original}
+    if original == actual:
+        candidates = [slot for slot, options in slots.items() if actual in options]
+        if len(candidates) == 1 and len(slots[candidates[0]]) == 1:
+            return set(candidates)
+    return set()
+
+
+def find_assignments(file, catalog=CATALOG, skip_missing_email=False):
+    if catalog not in {'201810', '202610'}:
+        raise ValueError('Catálogo de Nutrición no revisado.')
     file = Path(file)
     before = file.stat()
     with file.open('rb') as stream:
@@ -43,12 +77,21 @@ def find_assignments(file):
                   if normalize_name(row['name']) == 'nutricion y dietetica')
     career_ids = {career['_id'], career['code']}
     slots = {row['course']: set(row['options']) for row in rows('curriculums', {'career', 'catalog', 'course', 'options'})
-             if row['career'] in career_ids and row['catalog'] == CATALOG}
+             if row['career'] in career_ids and row['catalog'] == catalog}
     students = {row['_id']: compact_rut(row['rut']) for row in rows('students', {'_id', 'career', 'careerCatalog', 'rut'})
-                if row['career'] in career_ids and row['careerCatalog'] == CATALOG}
+                if row['career'] in career_ids and row['careerCatalog'] == catalog}
     ruts = set(students.values())
-    if len(slots) != 52 or len(students) != 56 or len(ruts) != len(students):
+    expected_courses, expected_students = (55, 110) if catalog == '201810' else (52, 56)
+    if len(slots) != expected_courses or len(students) != expected_students or len(ruts) != len(students):
         raise ValueError('El alcance del piloto académico cambió.')
+    if skip_missing_email:
+        missing_email = set()
+        for user in rows('users', {'rut', 'institutionalEmail'}):
+            rut = compact_rut(user.get('rut'))
+            if rut in ruts and not str(user.get('institutionalEmail') or '').strip():
+                missing_email.add(rut)
+        students = {key: rut for key, rut in students.items() if rut not in missing_email}
+        ruts = set(students.values())
 
     histories = defaultdict(list)
     for row in rows('studenthistories', {'_id', 'student', 'course', 'period', 'nrc', 'status', 'grade', 'excluded'}):
@@ -72,14 +115,15 @@ def find_assignments(file):
                 continue
             slot = (row.get('originalCourse') or {}).get('code')
             actual = (row.get('enrolledCourse') or {}).get('code')
-            if actual in slots or actual not in slots.get(slot, set()):
+            assignments = assigned_slots(slot, actual, slots)
+            if not assignments:
                 continue
             attempt = observed_attempt(row, actual)
             if not attempt:
                 continue
             matching = histories.get((rut, attempt), [])
             if len(matching) == 1:
-                candidates[matching[0]].add((slot, *attempt))
+                candidates[matching[0]].update((assigned, *attempt) for assigned in assignments)
 
     matches = []
     for source_id, evidence in sorted(candidates.items()):
@@ -87,18 +131,21 @@ def find_assignments(file):
             slot, course, period, _, status, grade = next(iter(evidence))
             matches.append({'sourceId': source_id, 'sourceCourse': course, 'period': period, 'sourceStatus': status,
                             'grade': format(grade, 'f') if grade is not None else None, 'optionCourse': slot})
+    attach_source_names(matches, rows('courses', {'code', 'name'}))
     after = file.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError('El respaldo cambió durante la lectura.')
-    return {'sourceHash': digest, 'catalog': CATALOG, 'matches': matches}
+    return {'sourceHash': digest, 'catalog': catalog, 'matches': matches}
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--archive', required=True)
     parser.add_argument('--stream', action='store_true')
+    parser.add_argument('--catalog', choices=['201810', '202610'], default=CATALOG)
+    parser.add_argument('--skip-missing-email', action='store_true')
     args = parser.parse_args()
     if args.stream and os.environ.get('CENIT_IMPORT_PIPE') != '1':
         raise ValueError('El transporte privado sólo se usa desde el cargador.')
-    report = find_assignments(args.archive)
+    report = find_assignments(args.archive, args.catalog, args.skip_missing_email)
     print(json.dumps(report if args.stream else {'candidatos': len(report['matches'])}))

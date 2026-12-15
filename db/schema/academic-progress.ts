@@ -29,11 +29,12 @@ export const academicAttempts = cenit.table('academic_attempts', {
   ]);
 
 export const academicImportBatches = cenit.table('academic_import_batches', {
-  id: uuid('id').primaryKey(), sourceHash: text('source_hash').notNull().unique(),
+  id: uuid('id').primaryKey(), sourceHash: text('source_hash').notNull(),
   payloadHash: text('payload_hash').notNull(),
   sourceCatalog: text('source_catalog').notNull(), sourceCareer: text('source_career').notNull(),
   studentCount: integer('student_count').notNull(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, t => [check('academic_import_hash', sql`${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
+}, t => [unique('academic_import_batch_scope').on(t.sourceHash, t.sourceCareer, t.sourceCatalog),
+  check('academic_import_hash', sql`${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
   check('academic_import_payload_hash', sql`${t.payloadHash} ~ '^[0-9a-f]{64}$'`),
   check('academic_import_catalog', sql`${t.sourceCatalog} ~ '^[0-9]{6}$'`),
   check('academic_import_count', sql`${t.studentCount} > 0`)]);
@@ -51,7 +52,9 @@ export const academicImportRecords = cenit.table('academic_import_records', {
   sourceCourse: text('source_course').notNull(), period: text('period').notNull(), sourceStatus: text('source_status').notNull(),
   grade: numeric('grade'), excluded: boolean('excluded').notNull(), disposition: text('disposition').notNull(),
   optionCourse: text('option_course'),
+  sourceCourseName: text('source_course_name'),
 }, t => [unique('academic_import_record_source').on(t.batchId,t.sourceId),
   check('academic_import_disposition', sql`${t.disposition} IN ('included','excluded','unmapped','conflict','duplicate')`),
   check('academic_import_period', sql`${t.period} ~ '^[0-9]{6}$'`),
-  check('academic_import_option_course', sql`${t.optionCourse} IS NULL OR (NOT ${t.excluded} AND ${t.disposition} = 'included' AND length(${t.optionCourse}) BETWEEN 1 AND 50)`)]);
+  check('academic_import_option_course', sql`${t.optionCourse} IS NULL OR (NOT ${t.excluded} AND ${t.disposition} = 'included' AND length(${t.optionCourse}) BETWEEN 1 AND 50)`),
+  check('academic_import_source_course_name', sql`${t.sourceCourseName} IS NULL OR (${t.optionCourse} IS NOT NULL AND length(${t.sourceCourseName}) BETWEEN 1 AND 200)`)]);

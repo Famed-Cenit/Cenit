@@ -134,6 +134,20 @@
       "when": 1796867625562,
       "tag": "0018_academic_import_options",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797297406761,
+      "tag": "0019_academic_import_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797300882743,
+      "tag": "0020_academic_elective_names",
+      "breakpoints": true
     }
   ]
 }

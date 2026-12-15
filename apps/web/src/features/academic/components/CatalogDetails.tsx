@@ -80,7 +80,8 @@ export function CatalogDetails({ course, plan, progress, student, statuses = new
     <div className="academic-detail__surface">
       <header className="academic-detail__header">
         <div><p className="academic-detail__eyebrow">{range} · {course.credits === null ? 'Créditos no informados' : `${sct.format(course.credits)} ${plan.version.startsWith('argos-') ? 'créditos de origen' : 'SCT'}`}</p>
-          <h2 id="academic-detail-title">{course.name}</h2>
+          <h2 id="academic-detail-title">{progress?.selectedCourse?.name ?? course.name}</h2>
+          {progress?.selectedCourse && <p className="academic-detail__explanation">Bloque: {course.name} · Curso {progress.selectedCourse.code}</p>}
           {progress && <p className="academic-detail__state"><Status record={progress} />{lastGrade && <span>Nota {lastGrade}</span>}</p>}</div>
         <button type="button" className="cenit-button cenit-button--icon" aria-label="Cerrar detalle" autoFocus onClick={() => setClosing(true)}><XIcon size={18} aria-hidden="true" /></button>
       </header>

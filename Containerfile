@@ -14,6 +14,7 @@ RUN npm run build \
     && test -f apps/api/dist/server.js \
     && test -f apps/web/dist/index.html \
     && test -f dist/operations/db/seeds/load-academic.js \
+    && test -f dist/operations/db/import/cli-argos-staging.js \
     && test -f db/migrations/meta/_journal.json
 
 FROM dependencies AS production-dependencies
@@ -32,6 +33,8 @@ COPY --from=build --chown=1000:1000 /app/apps/web/dist/ apps/web/dist/
 COPY --from=build --chown=1000:1000 /app/packages/contracts/dist/ packages/contracts/dist/
 COPY --from=build --chown=1000:1000 /app/db/migrations/ db/migrations/
 COPY --from=build --chown=1000:1000 /app/deploy/migrate.cjs deploy/migrate.cjs
+COPY --from=build --chown=1000:1000 /app/deploy/import-nutrition-staging.sh deploy/import-nutrition-staging.sh
+COPY --from=build --chown=1000:1000 ["/app/deploy/scripts/argos_archive.py", "/app/deploy/scripts/extract_argos.py", "/app/deploy/scripts/review_argos_options.py", "/app/deploy/scripts/review_argos_prerequisites.py", "/app/deploy/scripts/prepare_nutrition_import.py", "deploy/scripts/"]
 COPY --from=build --chown=1000:1000 /app/dist/operations/ operations/
 COPY --from=build --chown=1000:1000 /app/catalogs/academic/nutricion-diagrama-r2.json catalogs/academic/nutricion-diagrama-r2.json
 COPY --from=build --chown=1000:1000 ["/app/Docs/Foto prerequisitos Nutricion.jpeg", "Docs/Foto prerequisitos Nutricion.jpeg"]

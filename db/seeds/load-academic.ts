@@ -18,10 +18,13 @@ export function readCatalog(file: string): AcademicPlan {
   }
   return plan;
 }
+export function catalogContentHash(plan:AcademicPlan):string {
+  const hashInput = { ...plan, sources: [...plan.sources].sort((a, b) => a.sourceId.localeCompare(b.sourceId)), courses: [...plan.courses].sort((a, b) => a.displayOrder - b.displayOrder), prerequisiteEdges: [...plan.prerequisiteEdges].sort((a, b) => a.fromCode.localeCompare(b.fromCode) || a.toCode.localeCompare(b.toCode)) };
+  return createHash('sha256').update(canonicalJson(hashInput)).digest('hex');
+}
 export async function loadCatalog(pool: Pool, input: unknown, publish: boolean): Promise<'created' | 'unchanged' | 'published'> {
   const plan = validateCatalog(input);
-  const hashInput = { ...plan, sources: [...plan.sources].sort((a, b) => a.sourceId.localeCompare(b.sourceId)), courses: [...plan.courses].sort((a, b) => a.displayOrder - b.displayOrder), prerequisiteEdges: [...plan.prerequisiteEdges].sort((a, b) => a.fromCode.localeCompare(b.fromCode) || a.toCode.localeCompare(b.toCode)) };
-  const contentHash = createHash('sha256').update(canonicalJson(hashInput)).digest('hex');
+  const contentHash = catalogContentHash(plan);
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
