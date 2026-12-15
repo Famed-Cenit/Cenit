@@ -74,10 +74,11 @@ export function StudentLookup({ accountId, selected, onSelect, ref }: { accountI
   };
   const dropStudent = () => { setTerm(''); setSearch({ page: 1, pageSize }); setOpen(false); setActive(0); onSelect(null); nameInput.current?.focus(); };
   useImperativeHandle(ref, () => ({ drop: dropStudent }));
+  // Escribir sólo busca: el estudiante en pantalla cambia cuando se elige otro, o con «Ver sólo catálogo».
   const changeSearch = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setOpen(true); setActive(0);
-    if (!/^[0-9.kK\s-]+$/.test(value) || !/[0-9]/.test(value)) { setTerm(value); onSelect(null); return; }
+    if (!/^[0-9.kK\s-]+$/.test(value) || !/[0-9]/.test(value)) { setTerm(value); return; }
     const position = compactRut(value.slice(0, event.target.selectionStart ?? value.length)).length;
     const formatted = formatRutInput(value);
     let count = 0;
@@ -85,7 +86,7 @@ export function StudentLookup({ accountId, selected, onSelect, ref }: { accountI
     for (const [index, character] of [...formatted].entries()) {
       if (/[0-9K]/.test(character) && ++count === position) { rutCaret.current = index + 1; break; }
     }
-    setTerm(formatted); onSelect(null);
+    setTerm(formatted);
   };
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

@@ -222,7 +222,7 @@ button.academic-step__card::before { content: ''; position: absolute; inset: -1p
 .academic-detail .academic-detail__section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--color-ink); font-size: 14px; font-weight: 600; }
 .academic-attempt-chip { padding: 1px 9px; border-radius: 999px; background: var(--color-ink); color: var(--color-surface); font-weight: 600; }
 /* Reintentos: la marca de la tarjeta dice a cuál intento va (2.º, 3.º…). */
-.academic-course__attempt { position: absolute; top: 5px; right: 5px; min-width: 26px; height: 22px; padding: 0 6px; box-sizing: border-box; border: 1px solid var(--course-stroke); border-radius: 999px; background: var(--color-surface); color: var(--color-course-ink); font-size: 14px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.academic-course__attempt { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; box-sizing: border-box; border: 1px solid var(--course-stroke); border-radius: 50%; background: var(--color-surface); color: var(--color-course-ink); font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .academic-course--retry .academic-course__name { padding-right: 30px; }
 .academic-detail__count { padding: 0 7px; border-radius: 999px; background: var(--color-surface-chip); color: var(--color-ink-muted); font-size: 14px; font-weight: 500; }
 .academic-detail__section > p { color: var(--color-ink-secondary); font-size: 14px; }
