@@ -51,7 +51,7 @@ export function PurchasePeek({ id, label, returnTo, closing, onClose, onExited }
       <p>{label}</p>
       <h3 id="purchase-peek-title">{values ? values.provider ? companyName(values.provider) : 'Proveedor sin dato'
         : query.isError ? 'No pudimos cargar la compra' : <><span className="purchase-sr-only">Cargando la compra…</span><Skeleton width="13rem" height="23px" /></>}</h3>
-      {values ? <span>{values.rut ? `RUT ${formatRut(values.rut)}` : 'RUT sin dato'}</span> : !query.isError && <Skeleton width="8rem" />}
+      {values ? values.rut && <span>RUT {formatRut(values.rut)}</span> : !query.isError && <Skeleton width="8rem" />}
     </div></div>}
     summary={<div key={contentKey} className={record ? fade : waiting}>{values ? <div>
       <p>{recordLabels.totalAmount}</p>

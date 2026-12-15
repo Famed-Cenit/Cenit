@@ -14,9 +14,8 @@ export const plain = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/
 export function Combobox({ value, onValueChange, options, emptyText = 'Sin coincidencias. Puedes dejar lo escrito.', limit = 60, filter = true, onPick, menuClassName, format, ...input }:
   Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'role'> & { value: string; onValueChange: (value: string) => void; options: ComboOption[]; emptyText?: string; limit?: number;
     filter?: boolean; onPick?: (option: ComboOption) => void; menuClassName?: string;
-    /** Cómo se lee un valor guardado mientras no se está escribiendo en el campo. */
+    /** Cómo se lee un valor guardado, también mientras se escribe: lo que llega en mayúsculas nunca se ve cambiar al tocar el campo. */
     format?: (value: string) => string }) {
-  const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false), [active, setActive] = useState(-1), [typed, setTyped] = useState(false);
   const list = useId(), field = useRef<HTMLInputElement>(null);
   // Al abrir con un valor ya elegido se muestra la lista completa; al escribir, sólo lo que coincide.
@@ -32,12 +31,12 @@ export function Combobox({ value, onValueChange, options, emptyText = 'Sin coinc
   if (visible) host.current = field.current?.closest('dialog') ?? null;
   return <Popover.Root open={visible} onOpenChange={next => { if (!next) setOpen(false); }}>
     <Popover.Anchor asChild>
-      <input {...noAutofill(input.id ?? list)} {...input} ref={field} value={format && !focused ? format(value) : value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
+      <input {...noAutofill(input.id ?? list)} {...input} ref={field} value={format ? format(value) : value} role="combobox" aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? list : undefined}
         aria-activedescendant={visible && active >= 0 ? optionId(active) : undefined}
         onChange={event => { onValueChange(event.target.value); setTyped(true); setOpen(true); setActive(-1); }}
-        onFocus={event => { setFocused(true); input.onFocus?.(event); }}
+        onFocus={input.onFocus}
         onClick={() => setOpen(true)}
-        onBlur={event => { setFocused(false); input.onBlur?.(event); }}
+        onBlur={input.onBlur}
         onKeyDown={event => {
           input.onKeyDown?.(event);
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

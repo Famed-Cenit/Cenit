@@ -8,7 +8,7 @@ Funcionamiento vigente en [Arquitectura › Compras](ARQUITECTURA.md#compras) y 
 
 | Tema | Supuesto en uso | Qué preguntar a Luis |
 |---|---|---|
-| Fecha | Día en que Luis aprueba y registra. La interfaz identifica de dónde obtiene la fecha sugerida | ¿La Fecha del Excel es el día en que aprueba la SI o la fecha de envío? |
+| Fecha | Cenit sugiere la fecha de envío («Enviado») de la captura; sin ella, el día del archivo. La interfaz identifica de dónde obtiene la fecha sugerida | ¿La Fecha del Excel es el día en que aprueba la SI o la fecha de envío? |
 | RUT | Es el del proveedor y viene al final de DETALLE como `_NNNNNNNN` | ¿Ese sufijo es el RUT? ¿Lleva dígito verificador? ¿Hay otra pantalla de Oracle (p. ej. «Visualizar Detalles de Solicitud Interna») que muestre el RUT y se pueda capturar? |
 | ITEM | Categoría del gasto según la cuenta (HONORARIOS, ALIMENTACIÓN, PASAJES, ARRIENDOS…) | ¿Qué anota en ITEM y con qué valores? |
 | Situación de pago | PENDIENTE al registrar, PAGADO después | ¿Qué valores usa (p. ej. rendido, anulado)? ¿Cómo se entera de que se pagó? |

@@ -7,7 +7,7 @@
 .data-list__row { position: relative; display: grid; grid-template-columns: var(--data-cols); align-items: center; column-gap: 16px; padding: 0 12px; }
 .data-list__head { margin-bottom: 8px; }
 .data-list__head .data-list__row { min-height: 40px; padding: 0 calc(var(--data-inset) + 12px) 0 calc(var(--data-rail) + var(--data-inset) + 12px); border-radius: var(--radius-lg); background: var(--color-surface-chip); }
-.data-list__heading { min-width: 0; overflow: hidden; color: var(--color-ink-label); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.data-list__heading { min-width: 0; overflow: hidden; color: var(--color-ink-label); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* El rótulo del riel y los días comparten el mismo eje. */
 .data-list__heading--rail { position: absolute; display: flex; justify-content: center; left: 0; width: 68px; overflow: visible; }
 .data-list:has(.data-list__heading--rail) .data-list__label { text-align: center; }
@@ -44,14 +44,14 @@
 .data-two { display: flex; flex-direction: column; min-width: 0; }
 .data-two__main, .data-two__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .data-two__main { font-weight: 600; }
-.data-two__sub { color: var(--color-ink-muted); font-size: 13px; font-weight: 400; }
+.data-two__sub { color: var(--color-ink-muted); font-size: 14px; font-weight: 400; }
 .data-strong { font-size: 16px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; }
 .data-muted { color: var(--color-ink-muted); }
 .data-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.data-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--color-board-8); color: var(--color-board-2); font-size: 13px; font-weight: 700; }
+.data-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--color-board-8); color: var(--color-board-2); font-size: 14px; font-weight: 700; }
 .data-avatar--off { background: var(--color-surface-chip); color: var(--color-ink-subtle); }
 /* Un solo tamaño para todos los estados. */
-.data-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: var(--data-pill); height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.data-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: var(--data-pill); height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
 .data-pill__label { min-width: 0; overflow: hidden; line-height: 18px; text-overflow: ellipsis; }
 .data-pill--ok { border-color: var(--color-success-line); background: var(--color-success-soft); color: var(--color-success); }
 .data-pill--warn { border-color: var(--color-warning-line); background: var(--color-warning-soft); color: var(--color-warning); }
@@ -63,7 +63,7 @@
 /* Acciones de fila: un círculo del mismo tamaño, con su nombre al pasar el mouse o al enfocarlo. */
 .data-actions { display: grid; grid-auto-flow: column; grid-auto-columns: var(--data-action); gap: 8px; justify-content: center; }
 .data-action { position: relative; display: grid; place-items: center; box-sizing: border-box; width: var(--data-action); height: var(--data-action); padding: 0; border: 0; border-radius: 50%; background: var(--color-surface-chip); color: var(--color-ink-secondary); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
-.data-action[data-hint]::after { content: attr(data-hint); visibility: hidden; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 3; padding: 4px 8px; border-radius: var(--radius-sm); background: var(--color-primary); color: var(--color-surface); font-size: 13px; line-height: 18px; white-space: nowrap; pointer-events: none; }
+.data-action[data-hint]::after { content: attr(data-hint); visibility: hidden; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 3; padding: 4px 8px; border-radius: var(--radius-sm); background: var(--color-primary); color: var(--color-surface); font-size: 14px; line-height: 18px; white-space: nowrap; pointer-events: none; }
 .data-action:focus-visible::after { visibility: visible; }
 @media (hover: hover) {
   .data-list__block > .data-list__row--open:hover:not([aria-selected="true"]) { background: var(--color-surface-hover); }

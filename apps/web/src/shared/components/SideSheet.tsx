@@ -107,7 +107,10 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
     event.preventDefault();
     if (!neighbours[index + step]) return;
     // Lo enfocado en el cuerpo se reemplaza al cambiar; el foco queda en la ficha para que la tecla siga sirviendo.
-    if (!(event.target as Element).closest('.purchase-sheet__bar')) sheet.focus({ preventScroll: true });
+    // Si la flecha se pulsó con el foco en los botones de la barra, el foco sigue la dirección (← al botón anterior, → al siguiente) en vez de quedarse marcado en el otro.
+    const buttons = sheet.querySelectorAll<HTMLElement>('.purchase-sheet__nav button');
+    if ((event.target as Element).closest('.purchase-sheet__nav') && buttons.length === 2) buttons[step < 0 ? 0 : 1]!.focus({ preventScroll: true });
+    else if (!(event.target as Element).closest('.purchase-sheet__bar')) sheet.focus({ preventScroll: true });
     go(step);
   };
   // El listado de detrás acompaña al recorrer: lo abierto no se pierde de vista.

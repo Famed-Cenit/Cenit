@@ -17,6 +17,8 @@ function result(requestNumber: string, description: string, provider = 'Proveedo
     { path: '/header/description', x: .1, y: .2, width: .7, height: .15 },
     { path: '/lines/0/costCenter', x: .1, y: .65, width: .4, height: .15 },
   ];
+  // Sin «Enviado» leído: la Fecha sale del archivo, que es lo que estos casos revisan.
+  response.data.header.sentDate = { status: 'missing', value: null, rawText: null } as typeof response.data.header.sentDate;
   response.data.header.requestNumber = recovered(requestNumber);
   response.data.header.description = recovered(description);
   response.data.lines[0]!.provider = recovered(provider);
@@ -83,7 +85,7 @@ test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter
   await expect(field(page, 'documentType')).toHaveValue('Honorarios');
   await expect(field(page, 'area')).toHaveValue('Salud Pública');
   await expect(page.getByRole('img', { name: /^Recorte de la captura: / })).toBeVisible();
-  await expect(queue.getByText('RUT sin dato · opcional', { exact: true })).toBeVisible();
+  await expect(queue.getByText('Lista para guardar', { exact: true })).toBeVisible();
   expect(saves).toHaveLength(0);
   for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
@@ -103,11 +105,11 @@ test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]!.origin).toMatchObject({ type: 'image_capture', receipt: 'A'.repeat(43) });
   expect(saves[0]!.record).toMatchObject({ requestNumber: 'CAP-001', recordDate: '2026-11-20', rut: '76918240-3', bi: '31', documentType: 'HONORARIOS', area: 'SALUD PUBLICA', paymentSituation: 'PENDIENTE' });
-  // La segunda no trae RUT: el foco queda en él para escribirlo o seguir con Enter.
-  await expect(page.locator('#purchase-record-rut-hint')).toHaveText('No viene en la captura. Es opcional.');
+  // La segunda no trae RUT: no es un dato necesario, así que no hay aviso y el foco queda en el primer campo.
+  await expect(page.locator('#purchase-record-rut-hint')).toHaveCount(0);
   await expect(field(page, 'requestNumber')).toHaveValue('CAP-002');
   await expect(field(page, 'recordDate')).toHaveValue('21/11/2026');
-  await expect(field(page, 'rut')).toBeFocused();
+  await expect(field(page, 'requestNumber')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Listo, revisaste todas las capturas', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Listo, revisaste todas las capturas', exact: true })).toBeFocused();
@@ -274,7 +276,7 @@ test('captura real: subir, revisar, guardar y abrir la ficha mediante el OCR loc
   await page.getByRole('link', { name: 'Ver la compra', exact: true }).click();
   await expect(page.getByRole('dialog').getByText('Captura ficticia revisada desde el navegador', { exact: true })).toBeVisible();
 });
-test('capturas: normalizar el DETALLE es opcional y conserva el texto original', async ({ page }) => {
+test('capturas: la fila llega en escritura normal y el texto original sigue disponible', async ({ page }) => {
   await open(page);
   const raw = 'SERVICIOS BOL/31, SEPTIEMBRE, LUCÍA MUÑOZ_123456785';
   const normalized = 'Servicios BOL/31, septiembre, Lucía Muñoz_123456785';
@@ -284,24 +286,12 @@ test('capturas: normalizar el DETALLE es opcional y conserva el texto original',
   await acceptSaves(page, saves);
   await picker(page).setInputFiles(file());
   const description = field(page, 'description');
-  const trigger = page.getByRole('button', { name: /Normalizar mayúsculas/ });
-  const apply = page.getByRole('button', { name: 'Aplicar normalización', exact: true });
-  await expect(description).toHaveValue(raw);
-  await trigger.press('Enter');
-  await expect(page.getByText(normalized, { exact: true })).toBeVisible();
-  await expect(description).toHaveValue(raw);
-  for (const width of [1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(apply).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-  await page.getByRole('button', { name: 'Conservar texto actual', exact: true }).click();
-  await expect(description).toBeFocused();
-  await expect(description).toHaveValue(raw);
-  await trigger.click();
-  await apply.press('Enter');
   await expect(description).toHaveValue(normalized);
-  await expect(description).toBeFocused();
+  await expect(page.getByRole('button', { name: /Normalizar mayúsculas/ })).toHaveCount(0);
+  await expect(field(page, 'provider')).toHaveValue('Lucía Elena Muñoz Cid');
+  await expect(field(page, 'document')).toHaveValue('Sistema de compras');
+  await description.focus();
+  await expect(field(page, 'document')).toHaveValue('Sistema de compras');
   await page.getByText('Ver texto original', { exact: true }).click();
   await expect(description.locator('..').getByText(raw, { exact: true })).toBeVisible();
   await expect(field(page, 'bi')).toHaveValue('31');

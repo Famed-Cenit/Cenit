@@ -39,10 +39,10 @@
 .home-project-options [role="option"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .home-project-option__name { display: grid; min-width: 0; font-size: 14px; line-height: 19px; }
 .home-project-option__name > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.home-project-option__name small, .home-project-option__value small { color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
+.home-project-option__name small, .home-project-option__value small { color: var(--color-ink-subtle); font-size: 14px; font-variant-numeric: tabular-nums; }
 .home-project-option__value { display: grid; flex: none; justify-items: end; font-size: 14px; line-height: 19px; }
 .home-project-option__value b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.home-project-group { margin: 10px 10px 4px; color: var(--color-ink-subtle); font-size: 13px; }
+.home-project-group { margin: 10px 10px 4px; color: var(--color-ink-subtle); font-size: 14px; }
 .home-project-note { margin: 12px 10px; color: var(--admin-muted); font-size: 14px; }
 /* El menú de proyectos baja desde su botón como el de año (no sube desde abajo como los demás popovers). */
 .cenit-popover.home-project-menu { --home-menu-y: -4px; transition-duration: 150ms; transition-timing-function: ease-out; }
@@ -96,10 +96,10 @@
 .home-chart { --chart-gap: clamp(8px, 1.1vw, 20px); --chart-axis: 56px; margin: 0; }
 .home-chart__plot { position: relative; height: clamp(200px, 27vh, 400px); margin-left: var(--chart-axis); border-bottom: 1px solid var(--color-line-strong); }
 .home-chart__grid { position: absolute; right: 0; left: 0; bottom: calc((100% - 24px) * var(--t)); border-top: 1px dashed var(--color-line); }
-.home-chart__grid small { position: absolute; right: 100%; margin-right: 10px; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateY(-50%); }
+.home-chart__grid small { position: absolute; right: 100%; margin-right: 10px; color: var(--color-ink-subtle); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateY(-50%); }
 .home-chart__columns { position: absolute; inset: 0; display: flex; gap: var(--chart-gap); }
 .home-chart__column { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
-.home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 13px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-chart__value { flex: none; height: 24px; color: var(--color-ink-secondary); font-size: 14px; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-chart__bar { flex: none; width: 100%; max-width: 64px; height: calc((100% - 24px) * var(--r)); border-radius: 6px 6px 0 0; background: var(--color-chart-bar); }
 .home-chart__column.is-current .home-chart__bar { background: var(--color-chart-strong); }
 .home-chart__column.is-current .home-chart__value { color: var(--color-ink); font-weight: 600; }
@@ -138,7 +138,7 @@
 /* Últimas compras registradas: descripción, número, fecha de envío y proyecto; el monto a la derecha. Filas
    holgadas: a lo más cuatro a la vista (tres en ventanas bajas) y el resto se desplaza. */
 .home-recent a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 12px; padding-block: 10px; }
-.home-recent small { grid-column: 1 / -1; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.home-recent small { grid-column: 1 / -1; font-size: 14px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .home-recent strong { -webkit-line-clamp: 1; }
 .home-recent b { font-size: 15px; font-weight: 600; line-height: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-recent a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
@@ -216,9 +216,9 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 @container (min-height: 190px) { .home-map__name { -webkit-line-clamp: 3; } }
 @container (max-height: 148px) { .home-map__code { display: none; } }
 @container (max-width: 190px) or (max-height: 112px) { .home-map__count { display: none; } }
-@container (max-height: 112px) { .home-map__tile::before, .home-map__tile::after { flex-basis: 5px; } .home-map__name { -webkit-line-clamp: 1; font-size: 14px; line-height: 18px; } .home-map__part { font-size: 13px; line-height: 16px; } .home-map__amount { font-size: 15px; } }
+@container (max-height: 112px) { .home-map__tile::before, .home-map__tile::after { flex-basis: 5px; } .home-map__name { -webkit-line-clamp: 1; font-size: 14px; line-height: 18px; } .home-map__part { font-size: 14px; line-height: 16px; } .home-map__amount { font-size: 15px; } }
 @container (max-width: 96px) or (max-height: 72px) { .home-map__amount { display: none; } }
-@container (max-width: 112px) { .home-map__tile { padding-inline: 9px; } .home-map__name { font-size: 13px; line-height: 17px; } }
+@container (max-width: 112px) { .home-map__tile { padding-inline: 9px; } .home-map__name { font-size: 14px; line-height: 17px; } }
 @container (max-width: 112px) and (min-height: 100px) { .home-map__name { -webkit-line-clamp: 2; } }
 @container (max-height: 56px) { .home-map__tile { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .home-map__tile::before, .home-map__tile::after { content: none; } .home-map__figures { margin: 0; } }
 @container (max-width: 72px) or (max-height: 38px) { .home-map__name { display: none; } .home-map__tile { justify-content: center; align-items: center; padding: 4px; } .home-map__tile::before, .home-map__tile::after { content: none; } .home-map__figures { margin: 0; } }
@@ -228,9 +228,9 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 /* Ficha de una cuenta: el año en barras pequeñas y sus compras; una compra elegida se mira al lado. */
 .home-account__count { margin: 0; color: var(--color-ink-secondary); font-variant-numeric: tabular-nums; }
 .home-account__months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
-.home-account__months li { display: grid; grid-template-rows: 16px 56px 18px; justify-items: center; align-items: end; min-width: 0; color: var(--color-ink-secondary); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-account__months li { display: grid; grid-template-rows: 16px 56px 18px; justify-items: center; align-items: end; min-width: 0; color: var(--color-ink-secondary); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-account__months i { display: block; width: 100%; max-width: 32px; border-radius: 4px 4px 0 0; background: var(--color-chart-bar); }
-.home-account__months small { color: var(--color-ink-muted); font-size: 12px; text-transform: capitalize; }
+.home-account__months small { color: var(--color-ink-muted); font-size: 14px; text-transform: capitalize; }
 .home-account__months .is-selected i { background: var(--color-chart-strong); }
 .home-account__months .is-selected :is(span, small) { color: var(--color-ink); font-weight: 600; }
 .home-account__list { margin: 8px -10px 0; padding: 0; list-style: none; }
@@ -240,8 +240,8 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-account__list button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .home-account__list strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .home-account__list b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.home-account__list small { overflow: hidden; color: var(--color-ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.home-account__list button > span { justify-self: end; font-size: 12px; font-weight: 600; }
+.home-account__list small { overflow: hidden; color: var(--color-ink-muted); font-size: 14px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.home-account__list button > span { justify-self: end; font-size: 14px; font-weight: 600; }
 .home-account__list .is-paid { color: var(--color-success); }
 .home-account__list .is-pending { color: var(--color-warning); }
 .home-account__more { width: 100%; margin-top: 10px; }
@@ -252,7 +252,7 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-rail__status .dashboard-review :is(p, a) { margin: 0; font-size: 14px; }
 .home-rail__status .purchase-sync { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; line-height: 20px; }
 /* Con 13 px este aviso crece y corta una fila de Últimas compras en 1440×900. */
-.home-rail__status .purchase-sync, .home-rail__status .purchase-sync > strong { font-size: 12px; }
+.home-rail__status .purchase-sync, .home-rail__status .purchase-sync > strong { font-size: 14px; }
 .home-rail__status .dashboard-review + .purchase-sync { margin-top: 14px; }
 .home-rail__status .purchase-sync :is(p, a) { margin: 0; }
 
@@ -274,13 +274,13 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-project__row { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
 .home-project .home-chart { --chart-axis: 0px; --chart-gap: clamp(6px, .8vw, 14px); }
 .home-project .home-chart__grid { display: none; }
-.home-project .home-chart__value { font-size: 12px; }
+.home-project .home-chart__value { font-size: 14px; }
 /* Cuentas y proveedores: nombre y monto en una línea, la barra debajo a todo el ancho. */
 .home-project .home-bars { gap: 14px; }
 .home-project .home-bars li { grid-template-areas: "name value" "track track"; gap: 4px 12px; }
 .home-project .home-bars__name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
 .home-project .home-bars__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-project .home-bars__name small { flex: none; color: var(--color-ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
+.home-project .home-bars__name small { flex: none; color: var(--color-ink-subtle); font-size: 14px; font-variant-numeric: tabular-nums; }
 .home-project .home-bars__value { display: flex; align-items: baseline; gap: 6px; }
 .home-project .home-bars__value b { font-size: 14px; }
 .home-project .home-bars__track { height: 8px; }
@@ -338,7 +338,7 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 }
 @media (max-width: 1360px) {
   .home-kpis .home-figure { padding-inline: 12px; }
-  .home-kpis .home-figure__detail { font-size: 13px; }
+  .home-kpis .home-figure__detail { font-size: 14px; }
 }
 @media (max-width: 1100px) {
   .home-top, .home-project__row { grid-template-columns: minmax(0, 1fr); }
@@ -447,5 +447,5 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 /* Monitores grandes: las cifras del gráfico y el detalle de las compras se leen a más distancia. */
 @media (min-width: 1800px) {
   .home-chart__grid small, .home-chart__value, .home-recent small { font-size: 14px; }
-  .home-project .home-chart__value { font-size: 13px; }
+  .home-project .home-chart__value { font-size: 14px; }
 }

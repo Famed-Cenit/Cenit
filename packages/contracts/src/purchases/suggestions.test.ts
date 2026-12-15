@@ -48,18 +48,23 @@ describe('sugerencias para la fila del registro de gastos', () => {
     const { draft, sources, dateSource } = draftFromExtraction(recoveredExample, {
       name: 'Captura de pantalla 2026-10-13 a la(s) 10.00.00.png', lastModified: new Date(2026, 9, 20, 15).getTime(),
     });
-    expect(dateSource).toBe('filename');
-    expect(draft.record).toMatchObject({ recordDate: '2026-10-13', requestNumber: '000125', provider: 'Proveedor Ficticio A', description: 'Insumos de demostración',
+    expect(dateSource).toBe('sent');
+    expect(draft.record).toMatchObject({ recordDate: '2026-10-12', requestNumber: '000125', provider: 'Proveedor Ficticio A', description: 'Insumos de demostración',
       totalAmount: '200000', unitCode: '270101', projectCode: '00000000', accountingCode: '420405', documentType: 'COTIZACIÓN', bi: 'S/N', area: 'FAMED',
       item: 'ALIMENTACIÓN', rut: null, document: 'SISTEMA DE COMPRAS', paymentSituation: 'PENDIENTE' });
     expect(sources).toMatchObject({ requestNumber: 'read', provider: 'read', unitCode: 'read', recordDate: 'suggested', item: 'suggested' });
     expect(sources.rut).toBeUndefined();
     expect(draft.oracle).toMatchObject({ sentDate: '2026-10-12', oracleId: 'demo-000325', taxAmount: '0' });
     expect(draft.lines).toHaveLength(2);
-    const dated = draftFromExtraction(recoveredExample, { name: 'solicitud.png', lastModified: new Date(2026, 9, 20, 15).getTime() });
+    const unsent = structuredClone(recoveredExample);
+    unsent.data.header.sentDate = { status: 'missing', value: null, rawText: null } as typeof unsent.data.header.sentDate;
+    const named = draftFromExtraction(unsent, { name: 'Captura de pantalla 2026-10-13 a la(s) 10.00.00.png', lastModified: new Date(2026, 9, 20, 15).getTime() });
+    expect(named.draft.record.recordDate).toBe('2026-10-13');
+    expect(named.dateSource).toBe('filename');
+    const dated = draftFromExtraction(unsent, { name: 'solicitud.png', lastModified: new Date(2026, 9, 20, 15).getTime() });
     expect(dated.draft.record.recordDate).toBe('2026-10-20');
     expect(dated.dateSource).toBe('modified');
-    const undated = draftFromExtraction(recoveredExample, { name: 'solicitud.png' }, new Date(2026, 9, 22));
+    const undated = draftFromExtraction(unsent, { name: 'solicitud.png' }, new Date(2026, 9, 22));
     expect(undated.draft.record.recordDate).toBe('2026-10-22');
     expect(undated.dateSource).toBe('today');
   });

@@ -36,6 +36,14 @@ export function useCatalogOptions(unitCode?: string | null) {
   const unitName = (code: string | null) => data?.units.find(unit => unit.code === code)?.name ?? null;
   const projectName = (code: string | null, unit: string | null = unitCode ?? null) => data?.projects.find(project => project.code === code && (!unit || project.unitCode === unit))?.name
     ?? data?.projects.find(project => project.code === code)?.name ?? null;
+  /** «Nombre de unidad» es el nombre que el catálogo liga al código de unidad. */
+  const areaOfUnit = (code: string | null) => data?.units.find(item => item.code === code)?.name ?? null;
+  const unitOfArea = (name: string | null) => name ? data?.units.find(item => item.name === name)?.code ?? null : null;
+  const areaOptions = useMemo<ComboOption[]>(() => {
+    const seen = new Set<string>();
+    return (data?.units ?? []).filter(unit => !seen.has(unit.name) && seen.add(unit.name))
+      .map(unit => ({ value: unit.name, label: unit.code, group: unit.famed ? 'Facultad de Medicina' : 'Otras unidades' }));
+  }, [data]);
   const accountName = (code: string | null) => data?.accounts.find(item => item.code === code)?.name ?? null;
-  return { catalog, unitOptions, projectOptions, accountOptions, unitName, projectName, accountName };
+  return { catalog, unitOptions, projectOptions, accountOptions, unitName, areaOfUnit, unitOfArea, areaOptions, projectName, accountName };
 }

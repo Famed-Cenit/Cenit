@@ -18,9 +18,10 @@ import { usePurchaseDraft, type CaptureItem } from '../model/drafts.js';
 import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { inspectCapture } from '../model/capture-file.js';
-import { captureSourcePath } from '../model/fields.js';
+import { captureSourcePath, oracleSourcePath } from '../model/fields.js';
 import { companyName } from '../../../shared/lib/text-case.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
+import { normalizeDraft } from '../model/normalize.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
 import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import '../records.css';
@@ -28,10 +29,9 @@ import '../capture.css';
 
 const pending = (item: CaptureItem) => item.status !== 'saved';
 const statusText = (item: CaptureItem) => item.status === 'saved' ? 'Guardada' : item.status === 'waiting' ? 'En espera' : item.status === 'reading' ? 'Leyendo la captura…'
-  : item.status === 'failed' && !item.manual ? 'No se pudo leer' : missingRut(item) ? 'RUT sin dato · opcional' : 'Lista para guardar';
-const missingRut = (item: CaptureItem) => !item.manual && !item.draft.record.rut;
+  : item.status === 'failed' && !item.manual ? 'No se pudo leer' : 'Lista para guardar';
 function manualDraft(file: File) {
-  const draft = emptyDraft(), namedDate = recordDateFromFileName(file.name);
+  const draft = normalizeDraft(emptyDraft()), namedDate = recordDateFromFileName(file.name);
   draft.record.recordDate = namedDate ?? todayInSantiago();
   const dateSource: CaptureDateSource = namedDate ? 'filename' : 'today';
   const sources: RecordSources = { recordDate: 'suggested' };
@@ -70,7 +70,8 @@ export function PurchaseCapture() {
     change(next.key, { status: 'reading', error: null });
     extractPurchase(next.file, controller.signal).then(result => {
       if (!active.current || controller.signal.aborted) return;
-      change(next.key, { ...draftFromExtraction(result, next.file), status: 'ready', extraction: result, manual: false });
+      const read = draftFromExtraction(result, next.file);
+      change(next.key, { ...read, draft: normalizeDraft(read.draft), status: 'ready', extraction: result, manual: false });
     }).catch((problem: unknown) => {
       if (!active.current || controller.signal.aborted) return;
       change(next.key, { status: 'failed', error: problem instanceof Error ? problem.message : 'No se pudo leer la captura.' });
@@ -129,7 +130,6 @@ export function PurchaseCapture() {
     if (waiting && focusNext.current === 'reading') return;
     focusNext.current = waiting ? 'reading' : null;
     const target = ready ? workspace.current?.querySelector<HTMLElement>('[data-mark="missing"] :is(input, textarea)')
-      ?? (current && missingRut(current) ? workspace.current?.querySelector<HTMLElement>('#purchase-record-rut') : null)
       ?? workspace.current?.querySelector<HTMLElement>('#purchase-record-requestNumber') : stageHeading.current;
     target?.focus();
   }, [current, mutation.isPending]);
@@ -155,8 +155,10 @@ export function PurchaseCapture() {
     else drop();
   }
   function locate(path: string) {
-    const key = (Object.entries(captureSourcePath) as [string, string][]).find(([, source]) => source === path)?.[0];
-    const field = key ? workspace.current?.querySelector<HTMLElement>(`#purchase-record-${key}`) : null;
+    const key = path === '/lines/0/costCenter' ? 'area' : (Object.entries(captureSourcePath) as [string, string][]).find(([, source]) => source === path)?.[0];
+    const oracleKey = key ? null : (Object.entries(oracleSourcePath) as [string, string][]).find(([, source]) => source === path)?.[0];
+    const field = workspace.current?.querySelector<HTMLElement>(key ? `#purchase-record-${key}` : oracleKey ? `#purchase-oracle-${oracleKey}` : '#none');
+    const section = field?.closest('details'); if (section) section.open = true;
     field?.focus();
   }
   const regions = useMemo(() => current?.extraction?.data.regions ?? [], [current?.extraction]);
@@ -190,7 +192,7 @@ export function PurchaseCapture() {
       </ol>} />
   </section>;
 
-  return <form className="purchase-records capture-queue-page cenit-page-enter" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); save(); }}>
+  return <form className="purchase-records capture-queue-page cenit-page-enter admin-fill" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); save(); }}>
     {picker}
     <div className="purchase-page-heading"><div className="capture-title"><BackTitle {...back} title="Registrar capturas" />
       {unsaved.length > 0 && current && <span className="capture-title__progress">{position} de {items.length}</span>}</div>
@@ -203,15 +205,15 @@ export function PurchaseCapture() {
     {alert}
     <div className="capture-queue" ref={workspace}>
       <nav className="capture-queue__list" aria-label="Capturas por revisar" {...dropProps} data-dragging={dragging || undefined}>
-        {items.map((item, index) => <div key={item.key} className="capture-queue__item" aria-current={item.key === selected ? 'true' : undefined} data-status={item.status === 'failed' && item.manual ? 'ready' : item.status} data-missing={pending(item) && item.status === 'ready' && missingRut(item) ? 'true' : undefined}>
+        {items.map((item, index) => <div key={item.key} className="capture-queue__item" aria-current={item.key === selected ? 'true' : undefined} data-status={item.status === 'failed' && item.manual ? 'ready' : item.status}>
           <button type="button" className="capture-queue__open" onClick={() => choose(item.key)} disabled={mutation.isPending} title={item.file.name}>
             <strong>{item.draft.record.requestNumber ?? `Captura ${index + 1}`}</strong>
             {item.draft.record.requestNumber && <span className="capture-queue__provider">{item.draft.record.provider ? companyName(item.draft.record.provider) : 'Sin proveedor'}</span>}
-              <span className="capture-queue__status">{item.status === 'reading' ? <CircleNotchIcon className="capture-spin" size={13} aria-hidden="true" /> : item.status === 'saved' || (item.status === 'ready' && !missingRut(item)) ? <CheckIcon size={13} weight="bold" aria-hidden="true" /> : item.status === 'failed' && !item.manual ? <WarningCircleIcon size={13} aria-hidden="true" /> : null}{statusText(item)}</span>
+              <span className="capture-queue__status">{item.status === 'reading' ? <CircleNotchIcon className="capture-spin" size={14} aria-hidden="true" /> : item.status === 'saved' || item.status === 'ready' ? <CheckIcon size={14} weight="bold" aria-hidden="true" /> : item.status === 'failed' && !item.manual ? <WarningCircleIcon size={14} aria-hidden="true" /> : null}<span className="capture-queue__status-text">{statusText(item)}</span></span>
           </button>
           {pending(item) && <button type="button" className="cenit-button cenit-button--icon cenit-button--quiet capture-queue__remove" aria-label={`Quitar ${item.file.name}`} disabled={mutation.isPending} onClick={event => remove(item, event.currentTarget)}><XIcon size={14} aria-hidden="true" /></button>}
         </div>)}
-        <button type="button" className="capture-queue__add" disabled={adding} onClick={() => input.current?.click()}><PlusIcon size={16} aria-hidden="true" />{adding ? 'Revisando…' : 'Agregar más capturas'}</button>
+        <button type="button" className="capture-queue__add" disabled={adding} onClick={() => input.current?.click()}><PlusIcon size={16} aria-hidden="true" /><span className="capture-queue__add-text">{adding ? 'Revisando…' : 'Agregar más capturas'}</span></button>
       </nav>
 
       <div className="capture-queue__main">

@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { toast } from 'sonner';
 import { emptyDraft, type ContractProblem, type PurchaseDraft, type RecordSources } from '@cenit/contracts/purchases';
 import { createPurchase } from '../api/purchases.js';
 import { RecordForm } from '../components/RecordForm.js';
+import { BackTitle } from '../../../shared/components/BackTitle.js';
 import { useAuth } from '../../auth/model/session.js';
 import { usePurchaseDraft } from '../model/drafts.js';
 import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
+import { normalizeDraft } from '../model/normalize.js';
 import '../records.css';
 
-const fresh = (): PurchaseDraft => { const draft = emptyDraft(); draft.record.recordDate = todayInSantiago(); return draft; };
+const fresh = (): PurchaseDraft => { const draft = normalizeDraft(emptyDraft()); draft.record.recordDate = todayInSantiago(); return draft; };
 
 export function PurchaseCreate() {
   const snapshot = usePurchaseDraft(), guard = usePurchaseGuard(), client = useQueryClient();
@@ -49,16 +50,17 @@ export function PurchaseCreate() {
     setProblems(errors); if (errors.length) return;
     another.current = more; setSubmitted(true); mutation.mutate({ operationId, origin: { type: 'manual' }, ...payload });
   }
-  return <form className="purchase-records purchase-entry" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); submit(false); }}>
-    <Link className="purchase-back-link" to={returnTo} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); }}><ArrowLeftIcon size={16} aria-hidden="true" />Volver al registro</Link>
-    <div className="purchase-page-heading"><div><h1>Registrar a mano</h1><p>Los mismos datos de tu planilla. Cenit completa lo que puede a partir de lo que escribes.</p></div>
-      <div className="purchase-heading-actions">
-        <button className="cenit-button" type="button" disabled={mutation.isPending} onClick={() => submit(true)}>Guardar y registrar otra</button>
-        <button className="cenit-button cenit-button--primary" type="submit" disabled={mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando…' : 'Guardar compra'}</button>
-      </div></div>
+  return <form className="purchase-records purchase-entry admin-fill" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); submit(false); }}>
+    <div className="purchase-page-heading"><BackTitle to={returnTo} label="Volver al registro" title="Registrar a mano"
+      onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); }}>
+      <p>Los mismos datos de tu planilla. Cenit completa lo que puede a partir de lo que escribes.</p></BackTitle></div>
     {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus datos siguen aquí.</p>}
     <RecordForm heading="La fila que se guardará" draft={draft} sources={sources} problems={problems} disabled={mutation.isPending} submitted={submitted}
       onChange={(next, nextSources) => { setDraft(next); setSources(nextSources); setProblems([]); mutation.reset(); }}
-      note="Completa Fecha, Nº Documento, Detalle, Monto y Documento. Los códigos se pueden completar después." />
+      note="Completa Fecha, Nº Documento, Detalle, Monto y Documento. Los códigos se pueden completar después."
+      actions={<>
+        <button className="cenit-button cenit-button--primary" type="submit" disabled={mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando…' : 'Guardar compra'}</button>
+        <button className="cenit-button" type="button" disabled={mutation.isPending} onClick={() => submit(true)}>Guardar y registrar otra</button>
+      </>} />
   </form>;
 }
