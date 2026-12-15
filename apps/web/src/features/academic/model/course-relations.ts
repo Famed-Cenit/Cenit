@@ -1,24 +1,33 @@
 import type { AcademicPlan, Prerequisite } from '@cenit/contracts/academic';
 
-// Recorre relaciones publicadas; no evalúa reglas ni habilitación académica.
+export type CourseRelation = { depth: number; via: string; direction: 'before' | 'after' };
+
+// Recorre las relaciones publicadas hacia adelante (`after`) y hacia atrás (`before`); no evalúa reglas ni habilitación académica.
+// Si una cadena cerrada deja un ramo en ambos sentidos, conserva el de adelante.
 export function courseRelations(plan: AcademicPlan, origin: string) {
   const codes = new Set(plan.courses.map(course => course.code));
-  const outgoing = new Map<string, string[]>();
+  const outgoing = new Map<string, string[]>(), incoming = new Map<string, string[]>();
+  const link = (map: Map<string, string[]>, from: string, to: string) => {
+    const targets = map.get(from);
+    if (targets) targets.push(to); else map.set(from, [to]);
+  };
   for (const edge of plan.prerequisiteEdges) {
     if (!codes.has(edge.fromCode) || !codes.has(edge.toCode)) continue;
-    const targets = outgoing.get(edge.fromCode);
-    if (targets) targets.push(edge.toCode); else outgoing.set(edge.fromCode, [edge.toCode]);
+    link(outgoing, edge.fromCode, edge.toCode);
+    link(incoming, edge.toCode, edge.fromCode);
   }
-  const relations = new Map<string, { depth: number; via: string }>();
-  const visited = new Set([origin]);
-  const queue = [{ code: origin, depth: 0 }];
-  for (let index = 0; index < queue.length; index++) {
-    const current = queue[index]!;
-    for (const code of outgoing.get(current.code) ?? []) {
-      if (visited.has(code)) continue;
-      visited.add(code);
-      relations.set(code, { depth: current.depth + 1, via: current.code });
-      queue.push({ code, depth: current.depth + 1 });
+  const relations = new Map<string, CourseRelation>();
+  for (const [links, direction] of [[outgoing, 'after'], [incoming, 'before']] as const) {
+    const visited = new Set([origin]);
+    const queue = [{ code: origin, depth: 0 }];
+    for (let index = 0; index < queue.length; index++) {
+      const current = queue[index]!;
+      for (const code of links.get(current.code) ?? []) {
+        if (visited.has(code)) continue;
+        visited.add(code);
+        if (!relations.has(code)) relations.set(code, { depth: current.depth + 1, via: current.code, direction });
+        queue.push({ code, depth: current.depth + 1 });
+      }
     }
   }
   return relations;

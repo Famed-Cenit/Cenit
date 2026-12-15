@@ -68,7 +68,7 @@ export function CatalogDetails({ course, plan, progress, student, statuses = new
         <button type="button" className="cenit-button cenit-button--icon" aria-label="Cerrar detalle" autoFocus onClick={() => setClosing(true)}><XIcon size={18} aria-hidden="true" /></button>
       </header>
       {progress && <div className="academic-detail__summary">
-        <p key={course.code} className={`academic-detail__state${swap ? ` ${swap}` : ''}`}><Status record={progress} />{lastGrade && <span>Nota {lastGrade}</span>}</p>
+        <p key={course.code} className={`academic-detail__state${swap ? ` ${swap}` : ''}`}><Status record={progress} />{progress.attemptCount > 1 && <span className="academic-attempt-chip">Intento {progress.attemptCount}</span>}{lastGrade && <span>Nota {lastGrade}</span>}</p>
         {student && <p className="academic-detail__student">{student.name}</p>}
       </div>}
       <div ref={body} className="academic-detail__body">

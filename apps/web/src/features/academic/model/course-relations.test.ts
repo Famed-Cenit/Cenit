@@ -2,17 +2,28 @@ import { expect, it } from 'vitest';
 import { courseNeighbors, courseRelations } from './course-relations.js';
 import { relationPlan } from '../../../../../../tests/e2e/support/academic-relations.js';
 
-it('recorre sólo descendientes, conserva distancia mínima y evita duplicados, ciclos y referencias rotas', () => {
+it('recorre hacia adelante y hacia atrás, conserva distancia mínima y evita duplicados, ciclos y referencias rotas', () => {
   const plan = structuredClone(relationPlan);
   plan.prerequisiteEdges.push({ ...plan.prerequisiteEdges[0]!, fromCode: 'E', toCode: 'A' }, { ...plan.prerequisiteEdges[0]!, fromCode: 'A', toCode: 'NO-EXISTE' });
   expect([...courseRelations(plan, 'A')]).toEqual([
-    ['B', { depth: 1, via: 'A' }], ['C', { depth: 1, via: 'A' }],
-    ['D', { depth: 2, via: 'B' }], ['E', { depth: 3, via: 'D' }],
-    ['F', { depth: 4, via: 'E' }], ['G', { depth: 5, via: 'F' }], ['H', { depth: 6, via: 'G' }],
-    ['I', { depth: 7, via: 'H' }], ['J', { depth: 8, via: 'I' }], ['K', { depth: 9, via: 'J' }],
+    ['B', { depth: 1, via: 'A', direction: 'after' }], ['C', { depth: 1, via: 'A', direction: 'after' }],
+    ['D', { depth: 2, via: 'B', direction: 'after' }], ['E', { depth: 3, via: 'D', direction: 'after' }],
+    ['F', { depth: 4, via: 'E', direction: 'after' }], ['G', { depth: 5, via: 'F', direction: 'after' }], ['H', { depth: 6, via: 'G', direction: 'after' }],
+    ['I', { depth: 7, via: 'H', direction: 'after' }], ['J', { depth: 8, via: 'I', direction: 'after' }], ['K', { depth: 9, via: 'J', direction: 'after' }],
   ]);
-  expect([...courseRelations(relationPlan, 'B').keys()]).toEqual(['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']);
+  expect([...courseRelations(relationPlan, 'A').keys()]).toEqual(['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']);
   expect(courseRelations(relationPlan, 'Z').size).toBe(0);
+});
+
+it('en un ramo intermedio incluye también lo que viene antes, con su distancia', () => {
+  const relations = courseRelations(relationPlan, 'D');
+  expect([...relations.keys()]).toEqual(['E', 'F', 'G', 'H', 'I', 'J', 'K', 'B', 'C', 'A']);
+  expect(relations.get('B')).toEqual({ depth: 1, via: 'D', direction: 'before' });
+  expect(relations.get('A')).toEqual({ depth: 2, via: 'B', direction: 'before' });
+  expect(relations.get('E')?.direction).toBe('after');
+  // Una cadena aparte no se mezcla.
+  expect(relations.has('P2')).toBe(false);
+  expect([...courseRelations(relationPlan, 'K').keys()]).toEqual(['J', 'I', 'H', 'G', 'F', 'E', 'D', 'B', 'C', 'A']);
 });
 
 it('da un solo paso y separa las referencias que ninguna regla confirma', () => {

@@ -21,7 +21,7 @@ import { CatalogDetails } from '../components/CatalogDetails.js';
 import { StudentLookup, type StudentLookupHandle, type Student } from '../components/StudentLookup.js';
 import { StudentProgressSummary } from '../components/StudentProgressSummary.js';
 import { progressLabels } from '../model/progress-presentation.js';
-import { courseRelations } from '../model/course-relations.js';
+import { courseRelations, type CourseRelation } from '../model/course-relations.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
@@ -30,6 +30,7 @@ import '../academic.css';
 
 // Estado de la fuente principal del catálogo; una malla validada institucionalmente no necesita etiqueta.
 // La cabecera sólo avisa cuando el catálogo es inventado; la revisión de cada fuente se lee en el detalle del ramo.
+const RELATION_LEAVE_DELAY = 180;
 const catalogStatusLabels = { example: 'Catálogo de ejemplo', teamReviewed: null, clientValidated: null } as const;
 
 function BoardSkeleton() {
@@ -98,9 +99,24 @@ export function Academic() {
   });
   const plan = catalog.data;
   const relationOrigin = detail?.code ?? (relationPreview?.plan === plan ? relationPreview?.code : undefined);
-  const relations = useMemo(() => plan && relationOrigin ? courseRelations(plan, relationOrigin) : new Map<string, { depth: number; via: string }>(), [plan, relationOrigin]);
+  const relations = useMemo(() => plan && relationOrigin ? courseRelations(plan, relationOrigin) : new Map<string, CourseRelation>(), [plan, relationOrigin]);
   function showRelations(code: string) {
+    cancelClear();
     if (plan) setRelationPreview(previous => previous?.plan === plan && previous.code === code ? previous : { plan, code });
+  }
+  // Al pasar de un ramo a otro el mouse cruza el espacio entre tarjetas: se espera un instante antes de limpiar la cadena para que la malla no parpadee a todo color.
+  const clearTimer = useRef<number | undefined>(undefined);
+  function cancelClear() { window.clearTimeout(clearTimer.current); clearTimer.current = undefined; }
+  function clearRelations(delay: number) {
+    cancelClear();
+    if (delay === 0) setRelationPreview(null); else clearTimer.current = window.setTimeout(() => { clearTimer.current = undefined; setRelationPreview(null); }, delay);
+  }
+  useEffect(() => () => window.clearTimeout(clearTimer.current), []);
+  // Con el foco de teclado dentro de la malla, la cadena vuelve a ese ramo; si no, se limpia.
+  function relationsAfterLeaving(delay: number) {
+    const focused = document.activeElement;
+    const focusedCode = !pointerFocus && focused instanceof HTMLElement && board.current?.contains(focused) && focused.matches(':focus-visible') ? focused.dataset.courseCode : undefined;
+    if (focusedCode) showRelations(focusedCode); else clearRelations(delay);
   }
   const restoredStudent = !selectedStudent && pendingStudent && progress.data?.student.id === pendingStudent ? progress.data.student : null;
   useEffect(() => { if (restoredStudent) { setSelectedStudent(restoredStudent); setPendingStudent(null); } }, [restoredStudent]);
@@ -158,8 +174,9 @@ export function Academic() {
             <p id="academic-scroll-hint" className="academic-sr-only">Asignaturas por semestre. Abre una asignatura para consultar su nombre completo, historial y prerrequisitos. Arrastra con el mouse o usa los controles de semestres y las flechas del teclado para recorrer el tablero cuando no quepa completo.</p>
             <div ref={board} id="academic-semesters" className={`academic-board${scrollable ? ' academic-board--scrollable' : ''}${dragging ? ' academic-board--dragging' : ''}${arrived}`} tabIndex={0} role="region" aria-label="Asignaturas por semestre" aria-describedby="academic-scroll-hint"
               {...boardHandlers}
-              onKeyDown={event => { cancelDrag(); if (event.key === 'Escape') setRelationPreview(null); }}
-              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setRelationPreview(null); }}>
+              onPointerLeave={event => { boardHandlers.onPointerLeave?.(); if (event.pointerType === 'mouse') relationsAfterLeaving(0); }}
+              onKeyDown={event => { cancelDrag(); if (event.key === 'Escape') clearRelations(0); }}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) clearRelations(0); }}>
               <div className={`academic-columns${relationOrigin ? ' academic-columns--relations' : ''}`} style={{ '--semester-count': groups.length } as CSSProperties}>
                 {groups.map(group => {
                   const title = semesterLabel(group.semester, group.semesterEnd), numeral = title.replace(/^Semestres? /, '');
@@ -169,26 +186,24 @@ export function Academic() {
                       const record = !progress.error ? courseProgress.get(course.code) : undefined;
                       const label = courseLabel(course.name);
                       const linked = relations.get(course.code);
-                      const relation = course.code === relationOrigin ? 'origin' : linked ? (linked.depth === 1 ? 'direct' : 'indirect') : undefined;
-                      return <li key={course.code}><button data-course-code={course.code} data-relation={relation} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== courseTitle(course.name) ? ` (${courseTitle(course.name)})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
+                      const relation = course.code === relationOrigin ? 'origin' : linked?.direction;
+                      const link = linked ? (linked.depth === 1 ? 'direct' : 'indirect') : undefined;
+                      return <li key={course.code}><button data-course-code={course.code} data-relation={relation} data-link={link} className={`academic-course${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}${record && record.attemptCount > 1 ? ' academic-course--retry' : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== courseTitle(course.name) ? ` (${courseTitle(course.name)})` : ''}`} aria-describedby={`academic-course-meta-${course.code}`}
                         onPointerEnter={event => { if (event.pointerType === 'mouse' && !wasDragged()) showRelations(course.code); }}
-                        onPointerLeave={event => {
-                          if (event.pointerType !== 'mouse') return;
-                          const focused = document.activeElement;
-                          const focusedCode = !pointerFocus && focused instanceof HTMLElement && board.current?.contains(focused) && focused.matches(':focus-visible') ? focused.dataset.courseCode : undefined;
-                          if (focusedCode) showRelations(focusedCode); else setRelationPreview(null);
-                        }}
+                        onPointerLeave={event => { if (event.pointerType === 'mouse') relationsAfterLeaving(RELATION_LEAVE_DELAY); }}
                         onFocus={event => { if (!pointerFocus && event.currentTarget.matches(':focus-visible')) showRelations(course.code); }} onClick={event => {
                         // Safari no enfoca botones al pulsarlos; el diálogo debe regresar al ramo.
                         event.currentTarget.focus({ preventScroll: true });
                         setDetail(course);
                       }}>
                         <span className="academic-course__origin-ring" aria-hidden="true" />
-                        <span className="academic-course__name" title={courseTitle(course.name)}>{label}</span>
+                        {record && record.attemptCount > 1 && <span className="academic-course__attempt" aria-hidden="true">{record.attemptCount}</span>}
+                        <span className="academic-course__name" title={label !== courseTitle(course.name) ? courseTitle(course.name) : undefined}>{label}</span>
                         <span id={`academic-course-meta-${course.code}`} className="academic-course__footer">
-                          {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : relation === 'direct' ? 'Relación directa' : 'Relación indirecta'}. Relación de referencia.</span>}
-                          {record && <span className={record.status==='unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`} title={progressLabels[record.status]}>{progressLabels[record.status]}</span>}
-                          <span title={course.credits===null?'Créditos no informados':'Créditos SCT'}>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
+                          {record && record.attemptCount > 1 && <span className="academic-sr-only">Intento {record.attemptCount}. </span>}
+                          {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : `Ligado ${link === 'direct' ? 'directamente' : 'indirectamente'} ${relation === 'before' ? 'antes' : 'después'}`}. Relación de referencia.</span>}
+                          {record && <span className={record.status==='unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`}>{progressLabels[record.status]}</span>}
+                          <span title={course.credits === null ? 'Créditos no informados' : undefined}>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
                         </span>
                       </button></li>;
                     })}</ul>
@@ -197,7 +212,7 @@ export function Academic() {
               </div>
             </div>
             <div className="academic-relation-legend-space">
-              {relationOrigin && <div className="academic-relation-legend" aria-label="Relaciones resaltadas"><span className="academic-relation-key academic-relation-key--origin">Origen</span><span className="academic-relation-key academic-relation-key--direct">Directa</span><span className="academic-relation-key academic-relation-key--indirect">Indirecta</span></div>}
+              {relationOrigin && <div className="academic-relation-legend" aria-label="Relaciones resaltadas"><span className="academic-relation-key academic-relation-key--origin">Origen</span><span className="academic-relation-key academic-relation-key--direct">Directos</span><span className="academic-relation-key academic-relation-key--indirect">Indirectos</span><span className="academic-relation-key academic-relation-key--muted">Sin relación</span></div>}
             </div>
           </>}
         </main>
