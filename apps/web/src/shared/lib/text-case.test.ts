@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capitalizeFirst, companyName, personName, sentenceCase } from './text-case.js';
+import { areaName, capitalizeFirst, catalogName, companyName, personName, sentenceCase } from './text-case.js';
 
 describe('nombres de persona', () => {
   it('pasa a formato de nombre lo que llega en mayúsculas, con tildes, partículas y apellidos compuestos', () => {
@@ -7,6 +7,10 @@ describe('nombres de persona', () => {
     expect(personName('DE LA FUENTE PÉREZ-COTAPOS JUAN')).toBe('De la Fuente Pérez-Cotapos Juan');
     expect(personName('JOSÉ'.normalize('NFD'))).toBe('José'.normalize('NFD'));
     expect(personName('WU NG')).toBe('Wu Ng');
+  });
+  it('pone el nombre antes del apellido cuando llega «Apellidos, Nombres»', () => {
+    expect(personName('Pérez Soto, Ana')).toBe('Ana Pérez Soto');
+    expect(personName('DE LA FUENTE, JUAN PABLO')).toBe('Juan Pablo de la Fuente');
   });
   it('respeta un nombre que ya venía escrito con minúsculas', () => {
     expect(personName('Ronald McKay')).toBe('Ronald McKay');
@@ -32,5 +36,14 @@ describe('frases', () => {
     expect(sentenceCase('COTIZACIÓN')).toBe('Cotización');
     expect(sentenceCase('Orden de Compra')).toBe('Orden de Compra');
     expect(capitalizeFirst('diciembre de 2026')).toBe('Diciembre de 2026');
+  });
+  it('conserva las siglas y pone tildes a las áreas de la planilla', () => {
+    expect(sentenceCase('FAMED')).toBe('FAMED');
+    expect(sentenceCase('APOYO DOCENTE UCN BOL/75')).toBe('Apoyo docente UCN BOL/75');
+    expect(areaName('CIENCIAS BIOMEDICAS')).toBe('Ciencias Biomédicas');
+    expect(areaName('FAMED')).toBe('FAMED');
+    expect(catalogName('GASTOS DE OPERACIÓN')).toBe('Gastos de operación');
+    expect(catalogName('VAEA')).toBe('VAEA');
+    expect(catalogName('CIMET_UCN')).toBe('CIMET_UCN');
   });
 });

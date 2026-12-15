@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Pool } from 'pg';
+import { AssetRepository } from '../../apps/api/src/modules/assets/repositories/assets.js';
 import { createDemoCredentials, prepareDemoAccounts } from '../../db/seeds/auth-demo.js';
 import { createTestPool, closeTestPool } from './support/postgres.js';
 
@@ -46,7 +47,7 @@ const newPerson = async (name: string) => (await (await api('/people', 'POST', {
 const newAsset = async (description: string, custodianId: string | null = null) => {
   const response = await api('/', 'POST', {
     operationId: randomUUID(), kind: 'equipo', quantity: 1, description, inventoryNumber: null, brand: 'Marca', model: 'Modelo', serialNumber: null, furnitureType: null, material: null,
-    dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, location: 'Docencia', custodianId, registeredOn: today(),
+    dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, unitValue: null, location: 'Docencia', custodianId, registeredOn: today(),
   });
   expect(response.status).toBe(201);
   return (await response.json()).data as { id: string };
@@ -155,6 +156,25 @@ describe('Bienes: «por revisar» y responsables', () => {
     const review = await (await api('/?status=revisar')).json();
     expect(review.data.map((row: { id: string; status: string }) => [row.id, row.status])).toEqual([[asset.id, 'prestamo']]);
   });
+
+  it('cuenta los asignados y los tipos, filtra por ubicación y deja primero los préstamos vencidos', async () => {
+    const holder = await newPerson('Responsable con bien asignado');
+    const before = (await (await api('/summary')).json()).data;
+    const assigned = await newAsset('Bien asignado del resumen', holder.id);
+    const overdue = await newAsset('Bien con préstamo vencido');
+    const loan = await api('/loans', 'POST', { ...loanBody(holder.id, [overdue.id]), loanedOn: '2026-01-02', dueOn: '2026-01-05' });
+    expect(loan.status).toBe(201);
+    const summary = (await (await api('/summary')).json()).data;
+    expect(summary.assigned).toBe(before.assigned + 1);
+    expect(summary.kinds).toHaveLength(7);
+    expect(summary.kinds.find((row: { kind: string }) => row.kind === 'equipo').count).toBe(before.kinds.find((row: { kind: string }) => row.kind === 'equipo').count + 2);
+    const placed = await (await api('/?location=Docencia&pageSize=100&page=1')).json();
+    expect(placed.data.map((row: { id: string }) => row.id)).toEqual(expect.arrayContaining([assigned.id, overdue.id]));
+    expect((await (await api('/?location=Otra%20sala&pageSize=100&page=1')).json()).data.some((row: { id: string }) => row.id === assigned.id)).toBe(false);
+    const first = (await (await api('/?pageSize=100&page=1')).json()).data;
+    const lastOverdue = first.map((row: { status: string }) => row.status).lastIndexOf('vencido');
+    expect(first.slice(0, lastOverdue + 1).every((row: { status: string }) => row.status === 'vencido')).toBe(true);
+  });
 });
 
 describe('Bienes: validaciones con mensaje claro', () => {
@@ -184,5 +204,22 @@ describe('Bienes: validaciones con mensaje claro', () => {
   it('presta un solo bien por documento, como el formulario oficial', async () => {
     const borrower = await newPerson('Persona préstamo único');
     expect((await api('/loans', 'POST', loanBody(borrower.id, [randomUUID(), randomUUID()]))).status).toBe(400);
+  });
+});
+
+describe('Bienes: valor unitario y UF', () => {
+  it('guarda la UF de la fecha de alta, la conserva al editar y la quita junto con el valor', async () => {
+    const asked: string[] = [];
+    const repository = new AssetRepository(db, async date => { asked.push(date); return '40000.00'; });
+    const actor = (await db.query('SELECT id FROM cenit.accounts WHERE email = $1', [account.email])).rows[0].id as string;
+    const data = { kind: 'equipo' as const, quantity: 2, description: 'Bien con valor', inventoryNumber: null, brand: null, model: null, serialNumber: null, furnitureType: null, material: null,
+      dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, unitValue: '400001' };
+    const { record } = await repository.create({ ...data, operationId: randomUUID(), location: 'Docencia', custodianId: null, registeredOn: '2026-04-01' }, actor);
+    expect(record).toMatchObject({ unitValue: '400001', uf: { value: '40000.00', date: '2026-04-01' } });
+    const edited = await repository.update(record.id, { ...data, unitValue: '90000', expectedVersion: record.version }, actor);
+    expect(edited).toMatchObject({ unitValue: '90000', uf: { date: '2026-04-01' } });
+    expect(asked).toEqual(['2026-04-01']);
+    const cleared = await repository.update(record.id, { ...data, unitValue: null, expectedVersion: edited.version }, actor);
+    expect(cleared).toMatchObject({ unitValue: null, uf: null });
   });
 });

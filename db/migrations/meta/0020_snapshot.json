@@ -1,6 +1,6 @@
 {
-  "id": "64cdb424-bdda-420f-a477-40b87bb7cdd5",
-  "prevId": "41146d6a-d709-4713-bb73-3fb6d6723298",
+  "id": "41146d6a-d709-4713-bb73-3fb6d6723298",
+  "prevId": "6857eaed-e3df-4b15-89c2-8f2b6f101afb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2282,12 +2282,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "source_course_name": {
-          "name": "source_course_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -2345,10 +2339,6 @@
         "academic_import_option_course": {
           "name": "academic_import_option_course",
           "value": "\"cenit\".\"academic_import_records\".\"option_course\" IS NULL OR (NOT \"cenit\".\"academic_import_records\".\"excluded\" AND \"cenit\".\"academic_import_records\".\"disposition\" = 'included' AND length(\"cenit\".\"academic_import_records\".\"option_course\") BETWEEN 1 AND 50)"
-        },
-        "academic_import_source_course_name": {
-          "name": "academic_import_source_course_name",
-          "value": "\"cenit\".\"academic_import_records\".\"source_course_name\" IS NULL OR (\"cenit\".\"academic_import_records\".\"option_course\" IS NOT NULL AND length(\"cenit\".\"academic_import_records\".\"source_course_name\") BETWEEN 1 AND 200)"
         }
       },
       "isRLSEnabled": false
@@ -3559,6 +3549,24 @@
             "type": "stored"
           }
         },
+        "unit_value": {
+          "name": "unit_value",
+          "type": "numeric(12, 0)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uf_value": {
+          "name": "uf_value",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uf_date": {
+          "name": "uf_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -3672,6 +3680,14 @@
         "asset_version": {
           "name": "asset_version",
           "value": "\"cenit\".\"assets\".\"version\" > 0"
+        },
+        "asset_unit_value": {
+          "name": "asset_unit_value",
+          "value": "\"cenit\".\"assets\".\"unit_value\" IS NULL OR \"cenit\".\"assets\".\"unit_value\" > 0"
+        },
+        "asset_uf": {
+          "name": "asset_uf",
+          "value": "(\"cenit\".\"assets\".\"uf_value\" IS NULL AND \"cenit\".\"assets\".\"uf_date\" IS NULL) OR (\"cenit\".\"assets\".\"unit_value\" IS NOT NULL AND \"cenit\".\"assets\".\"uf_value\" > 0 AND \"cenit\".\"assets\".\"uf_date\" IS NOT NULL)"
         },
         "asset_description": {
           "name": "asset_description",

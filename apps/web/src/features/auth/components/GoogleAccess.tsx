@@ -48,11 +48,18 @@ export function GoogleAccess({ clientId, purpose, disabled = false, onBusy, onLi
     busyCallback.current?.(false);
   }, []);
 
-  async function prepare() {
+  // La ventana de Google le quita el foco a Cenit: renovar en ese momento descartaría su respuesta.
+  function renew() {
+    if (document.hidden || !document.hasFocus()) expiry.current = window.setTimeout(renew, 1000);
+    else void prepare(true);
+  }
+
+  async function prepare(renewing = false) {
     if (disabled || stage === 'loading' || stage === 'verifying') return;
-    cancel();
+    // Al renovar, el botón anterior sigue en pantalla hasta que llega el desafío nuevo.
+    if (renewing) attempt.current?.abort(); else cancel();
     const controller = new AbortController(); attempt.current = controller;
-    setMessage(''); setStage('loading');
+    if (!renewing) { setMessage(''); setStage('loading'); }
     try {
       const sdk = await loadGoogleClient();
       if (controller.signal.aborted) return;
@@ -68,16 +75,17 @@ export function GoogleAccess({ clientId, purpose, disabled = false, onBusy, onLi
         setStage('verifying'); busyCallback.current?.(true);
         void complete(response.credential, controller);
       } });
+      // Con size 'large' Google muestra el nombre y el correo de la sesión abierta; 'medium' deja el botón genérico.
+      button.current!.replaceChildren();
       sdk.renderButton(button.current!, {
-        type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', locale: 'es',
+        type: 'standard', theme: 'outline', size: 'medium', shape: 'rectangular', locale: 'es',
         text: purpose === 'login' ? 'signin_with' : 'continue_with',
         logo_alignment: purpose === 'login' ? 'center' : 'left',
         width: Math.min(400, button.current!.parentElement!.clientWidth),
       });
       setStage('choosing');
-      expiry.current = window.setTimeout(() => {
-        cancel(); setStage('idle'); setMessage('El intento venció. Vuelve a intentarlo.'); retry.current?.focus();
-      }, Math.max(0, Date.parse(challenge.expiresAt) - Date.now()));
+      // Se renueva poco antes de vencer, sin avisos. Los límites cubren un reloj del equipo desajustado.
+      expiry.current = window.setTimeout(renew, Math.min(285_000, Math.max(30_000, Date.parse(challenge.expiresAt) - Date.now() - 15_000)));
     } catch (error) { await failure(error, controller); }
   }
   async function failure(error: unknown, controller: AbortController) {

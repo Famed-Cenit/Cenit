@@ -13,11 +13,10 @@ import { ServiceCommission } from '../features/personnel/pages/ServiceCommission
 import { LeaveRequest } from '../features/personnel/pages/LeaveRequest.js';
 import { Personnel } from '../features/personnel/pages/Personnel.js';
 import { Inventory } from '../features/assets/pages/Inventory.js';
-import { AssetDetail } from '../features/assets/pages/AssetDetail.js';
 import { AssetForm } from '../features/assets/pages/AssetForm.js';
-import { Deliveries, DeliveryDetail } from '../features/assets/pages/Deliveries.js';
+import { Deliveries } from '../features/assets/pages/Deliveries.js';
 import { DeliveryCreate } from '../features/assets/pages/DeliveryCreate.js';
-import { Loans, LoanDetail } from '../features/assets/pages/Loans.js';
+import { Loans } from '../features/assets/pages/Loans.js';
 import { LoanCreate } from '../features/assets/pages/LoanCreate.js';
 import { People } from '../features/assets/pages/People.js';
 import { AssetsLayout } from '../features/assets/pages/AssetsLayout.js';
@@ -61,16 +60,16 @@ function AdministrativeArea() {
       <Route element={<AssetsLayout />}>
         <Route path="/administracion/bienes" element={<Inventory />} />
         <Route path="/administracion/bienes/entregas" element={<Deliveries />} />
+        <Route path="/administracion/bienes/entregas/:id" element={<Deliveries />} />
         <Route path="/administracion/bienes/prestamos" element={<Loans />} />
+        <Route path="/administracion/bienes/prestamos/:id" element={<Loans />} />
         <Route path="/administracion/bienes/responsables" element={<People />} />
+        <Route path="/administracion/bienes/:id" element={<Inventory />} />
       </Route>
       <Route path="/administracion/bienes/nuevo" element={<AssetForm key="new" />} />
       <Route path="/administracion/bienes/entregas/nueva" element={<DeliveryCreate />} />
-      <Route path="/administracion/bienes/entregas/:id" element={<DeliveryDetail />} />
       <Route path="/administracion/bienes/prestamos/nuevo" element={<LoanCreate />} />
-      <Route path="/administracion/bienes/prestamos/:id" element={<LoanDetail />} />
       <Route path="/administracion/bienes/:id/editar" element={<AssetForm key="edit" />} />
-      <Route path="/administracion/bienes/:id" element={<AssetDetail />} />
       <Route path="*" element={<Navigate to="/administracion" replace />} />
     </Routes>
   </AdministrativeLayout>;

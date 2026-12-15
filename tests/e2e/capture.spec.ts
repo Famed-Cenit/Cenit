@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { recoveredExample } from '../../packages/contracts/src/purchases/examples.js';
-import type { ExtractionResponse, CreatePurchase } from '../../packages/contracts/src/purchases/index.js';
+import type { ExtractionResponse, CreatePurchase, PurchaseProviderSuggestion } from '../../packages/contracts/src/purchases/index.js';
 import { inspectSlowPanel, login } from './support/browser.js';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAE0lEQVR4nGP8//8/AwwwwVl4OQCWbgMF7ZjH1AAAAABJRU5ErkJggg==', 'base64');
@@ -24,6 +24,9 @@ function result(requestNumber: string, description: string, provider = 'Proveedo
 }
 const field = (page: Page, key: string) => page.locator(`#purchase-record-${key}`);
 const picker = (page: Page) => page.getByLabel('Capturas de las solicitudes de compra', { exact: true });
+// Con el tipo del contrato: si a la simulación le falta un campo, la app la descartaría sin avisar.
+const knownProvider: PurchaseProviderSuggestion = { provider: 'Proveedor Ficticio A', rut: '76918240-3', requestNumber: 'HIST-RUT', recordDate: '2026-01-15',
+  unitCode: '270101', projectCode: '00000000', accountingCode: '420405', count: 1 };
 async function open(page: Page) {
   await login(page, 'administrativo');
   await page.goto('/administracion/compras');
@@ -45,10 +48,7 @@ async function acceptSaves(page: Page, saves: CreatePurchase[]) {
 
 test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter', async ({ page }) => {
   await open(page);
-  await page.route('**/api/v1/purchases/providers?**', route => route.fulfill({ json: { data: [
-    { provider: 'Proveedor Ficticio A', rut: '76918240-3', requestNumber: 'HIST-RUT', recordDate: '2026-01-15',
-      unitCode: '270101', projectCode: '00000000', accountingCode: '420405' },
-  ] } }));
+  await page.route('**/api/v1/purchases/providers?**', route => route.fulfill({ json: { data: [knownProvider] } }));
   const noRut = `Proveedor sin RUT ${randomUUID().slice(0, 6)}`;
   let calls = 0, reading = 0, most = 0;
   await page.route('**/api/v1/purchases/extractions', async route => {
@@ -80,8 +80,8 @@ test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter
   await expect(field(page, 'rut')).toHaveValue('76.918.240-3');
   await expect(page.locator('#purchase-record-rut-hint')).toHaveText('Del texto de la solicitud');
   await expect(field(page, 'bi')).toHaveValue('31');
-  await expect(field(page, 'documentType')).toHaveValue('HONORARIOS');
-  await expect(field(page, 'area')).toHaveValue('SALUD PUBLICA');
+  await expect(field(page, 'documentType')).toHaveValue('Honorarios');
+  await expect(field(page, 'area')).toHaveValue('Salud Pública');
   await expect(page.getByRole('img', { name: /^Recorte de la captura: / })).toBeVisible();
   await expect(queue.getByText('RUT sin dato · opcional', { exact: true })).toBeVisible();
   expect(saves).toHaveLength(0);
@@ -173,10 +173,20 @@ test('capturas: un guardado fallido conserva la fila y la operación; la sesión
     attempts.push(route.request().postDataJSON());
     return route.fulfill({ status: 503, json: { error: { code: 'SERVICE_UNAVAILABLE', message: 'No disponible', requestId: 'capture-retry' } } });
   });
+  // El RUT del proveedor llega recién después del primer intento: ya no debe cambiar la fila que se reintenta.
+  let answerProviders!: () => void;
+  const late = new Promise<void>(resolve => { answerProviders = resolve; });
+  await page.route('**/api/v1/purchases/providers?**', async route => {
+    await late;
+    await route.fulfill({ json: { data: [knownProvider] } });
+  });
   await picker(page).setInputFiles(file());
   await field(page, 'description').fill('Corrección conservada tras fallo temporal');
   await page.getByRole('button', { name: /^Guardar y seguir/ }).click();
   await expect(page.getByRole('alert')).toContainText('La fila sigue aquí');
+  const suggestion = page.waitForResponse(/\/purchases\/providers\?/);
+  answerProviders();
+  await (await suggestion).finished();
   await expect(field(page, 'description')).toHaveValue('Corrección conservada tras fallo temporal');
   // Un fallo al comprobar la sesión oculta la cola y la recupera en la misma cuenta.
   await page.route('**/api/v1/auth/session', route => route.abort());
@@ -185,6 +195,7 @@ test('capturas: un guardado fallido conserva la fila y la operación; la sesión
   await expect(field(page, 'description')).toHaveCount(0);
   await page.unroute('**/api/v1/auth/session'); await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
   await expect(field(page, 'description')).toHaveValue('Corrección conservada tras fallo temporal');
+  await expect(field(page, 'rut')).toHaveValue('');
   await page.getByRole('button', { name: /^Guardar y seguir/ }).click();
   await expect.poll(() => attempts.length).toBe(2);
   expect(attempts[1]).toEqual(attempts[0]);
@@ -209,10 +220,10 @@ test('capturas: la lupa sigue al campo y la captura completa lleva de un recuadr
   const lens = page.getByRole('region', { name: 'Así aparece en la captura', exact: true });
   const expand = lens.getByRole('button', { name: 'Ver captura completa', exact: true });
   const sheet = page.getByRole('dialog', { name: 'Captura completa · CAP-030', exact: true });
-  const region = sheet.getByRole('button', { name: 'Ver campo: DETALLE', exact: true });
+  const region = sheet.getByRole('button', { name: 'Ver campo: Detalle', exact: true });
   await description.focus();
-  await expect(lens).toContainText('En la captura: DETALLE');
-  await expect(lens.getByRole('img', { name: 'Recorte de la captura: DETALLE', exact: true })).toBeVisible();
+  await expect(lens).toContainText('En la captura: Detalle');
+  await expect(lens.getByRole('img', { name: 'Recorte de la captura: Detalle', exact: true })).toBeVisible();
   await expect(lens.getByRole('img')).toHaveCSS('transition-duration', '0s');
   await field(page, 'recordDate').focus();
   await expect(page.locator('#purchase-record-recordDate-hint')).toHaveText('De la última modificación del archivo');

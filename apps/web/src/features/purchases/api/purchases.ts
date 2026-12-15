@@ -8,7 +8,7 @@ async function read<T extends TSchema>(schema: T, response: Response): Promise<S
   if (!Value.Check(schema, body)) throw new HttpError(0, 'El servidor devolvió datos con un formato inesperado.');
   return body as Static<T>;
 }
-export const listPurchases = async (page: number, signal: AbortSignal, filters: PurchaseFilters = {}, view: Pick<PurchaseListQuery, 'sort' | 'pageSize'> = { pageSize: 20 }) => {
+export const listPurchases = async (page: number, signal: AbortSignal, filters: PurchaseFilters & Pick<PurchaseListQuery, 'withoutAccount'> = {}, view: Pick<PurchaseListQuery, 'sort' | 'pageSize'> = { pageSize: 20 }) => {
   const query = new URLSearchParams({ page: String(page), pageSize: String(view.pageSize), ...(view.sort ? { sort: view.sort } : {}), ...filters });
   return read(PurchaseListResponseSchema, await api(`/purchases?${query}`, { signal }));
 };

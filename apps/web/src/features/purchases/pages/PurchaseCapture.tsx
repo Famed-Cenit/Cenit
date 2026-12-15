@@ -139,6 +139,7 @@ export function PurchaseCapture() {
     const payload = preparePayload(current.draft), errors = payloadProblems(payload);
     setProblems(errors); if (errors.length) return;
     const origin = current.manual || !current.extraction?.data.origin ? { type: 'manual' as const } : current.extraction.data.origin;
+    change(current.key, { submitted: true });
     mutation.mutate({ operationId: current.operationId, origin, ...payload });
   }
   function choose(key: string) { focusNext.current = null; setSelected(key); setProblems([]); setActivePath(''); mutation.reset(); }
@@ -240,7 +241,7 @@ export function PurchaseCapture() {
           {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} La fila sigue aquí.</p>}
           {!current.manual && <CaptureLens capture={{ file: current.file, url: url(current), width: current.width, height: current.height }} regions={regions} activePath={activePath}
             title={current.draft.record.requestNumber ?? `Captura ${position}`} onSelect={locate} />}
-          <RecordForm heading="La fila que se guardará" draft={current.draft} sources={current.sources} dateSource={current.dateSource} problems={problems} disabled={mutation.isPending}
+          <RecordForm heading="La fila que se guardará" draft={current.draft} sources={current.sources} dateSource={current.dateSource} problems={problems} disabled={mutation.isPending} submitted={current.submitted}
             extraction={current.manual ? null : current.extraction} activePath={activePath} onLocate={setActivePath}
             onChange={(draft, sources) => { change(current.key, { draft, sources }); setProblems([]); mutation.reset(); }} />
           {current.manual && <div className="capture-queue__preview">

@@ -1,8 +1,17 @@
-import { sentenceCase } from '../../../shared/lib/text-case.js';
+import { areaName, sentenceCase } from '../../../shared/lib/text-case.js';
 import { lineFieldLabels, oracleFieldLabels, recordFieldLabels, type ExtractionResponse, type PurchaseDraft } from '@cenit/contracts/purchases';
 
-export const recordLabels: Record<string, string> = recordFieldLabels;
-export const oracleLabels: Record<string, string> = oracleFieldLabels;
+// En pantalla no se escribe en mayúsculas; la descarga Excel conserva los encabezados de la planilla del cliente.
+export const recordLabels: Record<string, string> = { ...recordFieldLabels, provider: 'Proveedor', description: 'Detalle', bi: 'Bi', area: 'Nombre de unidad', item: 'Ítem' };
+export const oracleLabels: Record<string, string> = { ...oracleFieldLabels, sender: 'Responsable (Desde)', recipient: 'Aprobador (A)' };
+/** Cómo se muestra un valor guardado en mayúsculas en los campos de lista cerrada; lo guardado no cambia. */
+export const shownValue: Partial<Record<keyof PurchaseDraft['record'], (value: string) => string>> = { document: sentenceCase, documentType: sentenceCase, area: areaName, item: sentenceCase };
+/** «Unidad» es el código y UNIDAD su nombre: en pantalla van juntos, sin repetir el área si el catálogo ya la dice. */
+export function unitName(area: string | null, catalog: string | null) {
+  const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+  const names = [area && areaName(area), catalog].filter((name): name is string => !!name);
+  return (names.length === 2 && plain(names[1]!).includes(plain(names[0]!)) ? [names[1]!] : names).join(' · ') || null;
+}
 /** Nombre visible de un error o un recuadro de la captura: la columna de la planilla, el dato de Oracle o la línea. */
 export function purchaseProblemLabel(path: string) {
   const parts = path.split('/').filter(Boolean), field = parts.at(-1) ?? '';

@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type Poin
 /**
  * Tira horizontal que se recorre arrastrando con el mouse (la malla y los proyectos de Inicio). Un arrastre no cuenta
  * como clic. `content` es lo que, al cambiar, obliga a medir de nuevo si hay más hacia los lados. Con `item` (selector
- * de elementos del mismo ancho) las flechas avanzan de a uno y al soltar queda encajado, nunca a la mitad de uno.
+ * de elementos del mismo ancho) las flechas avanzan de a uno y al soltar queda encajado, nunca a la mitad de uno. Sin
+ * `item`, cada flecha avanza la parte `reach` del ancho visible.
  */
-export function useDragScroll<T extends HTMLElement>(content: unknown, onStart?: () => void, item?: string) {
+export function useDragScroll<T extends HTMLElement>(content: unknown, onStart?: () => void, item?: string, reach = .8) {
   const ref = useRef<T>(null);
   const drag = useRef<{ pointerId: number; startX: number; scrollLeft: number; dragged: boolean } | null>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
@@ -44,7 +45,7 @@ export function useDragScroll<T extends HTMLElement>(content: unknown, onStart?:
     if (!element) return;
     const step = stepOf(element);
     element.scrollTo({ behavior: behavior(),
-      left: step ? (Math.round(element.scrollLeft / step) + direction) * step : element.scrollLeft + direction * element.clientWidth * .8 });
+      left: step ? (Math.round(element.scrollLeft / step) + direction) * step : element.scrollLeft + direction * element.clientWidth * reach });
   };
   return {
     ref, ...edges, scrollable, dragging, cancel, page,

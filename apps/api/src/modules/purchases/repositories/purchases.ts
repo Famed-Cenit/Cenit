@@ -41,6 +41,7 @@ function purchaseFilters(query: PurchaseListQuery, options: { payment?: boolean 
     predicates.push(`(${text.join(' OR ')})`);
   }
   for (const key of ['unitCode', 'projectCode', 'accountingCode'] as const) if (query[key]) predicates.push(`p.${column(key)}=${parameter(query[key])}`);
+  if (query.withoutAccount) predicates.push('p.accounting_code IS NULL');
   // «Pendientes» es todo lo que no está PAGADO, también un valor anotado antes (p. ej. «En revisión»); así Todas = Pendientes + Pagadas.
   if (options.payment !== false && query.paymentSituation) predicates.push(query.paymentSituation === PENDING ? `p.payment_situation<>${parameter(PAID)}` : `p.payment_situation=${parameter(query.paymentSituation)}`);
   return { where: predicates.join(' AND '), values };
@@ -76,7 +77,7 @@ export class PurchaseRepository {
   private async lockEditable(db: Db, id: string) {
     const { rows: [row] } = await db.query<{ version: number; source: string }>('SELECT version,source FROM cenit.purchase_requests WHERE id=$1 FOR UPDATE', [id]);
     if (!row) throw new ApiError(404, 'NOT_FOUND', 'Solicitud inexistente.');
-    if (row.source === 'contract_example') throw new ApiError(409, 'EXAMPLE_READ_ONLY', 'Los ejemplos de demostración no se pueden editar.');
+    if (row.source === 'contract_example') throw new ApiError(409, 'EXAMPLE_READ_ONLY', 'Este registro no se puede editar.');
     return row;
   }
   async get(id: string) { return this.transaction(db => this.detail(db, id), true); }

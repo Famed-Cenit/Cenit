@@ -22,7 +22,7 @@ export function StudentProgressSummary({ plan, progress, onClear }: { plan: Acad
   const imported = progress.origin === 'imported', source = progress.importSummary;
   const detail = !source ? null : source.totalRows === 0
     ? `El respaldo de Argos no trae registros de historial para este estudiante. La malla del catálogo ${source.catalog} se muestra con todos los ramos como «Sin información».`
-    : `Carga piloto del catálogo ${source.catalog}. Se muestran los intentos que coinciden con la malla y las electivas que Argos asignó a un bloque. Hay ${source.excludedRows} registros excluidos en la fuente, ${source.unmappedRows} sin correspondencia y ${source.conflictRows} en conflicto. Sin información no significa no cursada.`;
+    : `Historial importado de Argos para el catálogo ${source.catalog}. Se muestran los intentos que coinciden con la malla y las electivas que Argos asignó a un bloque. Hay ${source.excludedRows} registros excluidos en la fuente, ${source.unmappedRows} sin correspondencia y ${source.conflictRows} en conflicto. Sin información no significa no cursada.`;
   return <section className="academic-student-summary" aria-label={`Avance de ${progress.student.name}`}>
     <div className="academic-student-card">
       <div className="academic-student-summary__person"><span aria-hidden="true">{initials(progress.student.name)}</span><div><strong>{progress.student.name}</strong><small>RUT {progress.student.rut}</small></div></div>

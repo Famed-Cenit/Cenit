@@ -13,6 +13,7 @@ import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.
 import { HttpError } from '../../../shared/lib/http.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
+import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 type View = NonNullable<PeopleQuery['status']>;
 const views: { value: View; label: string }[] = [{ value: 'all', label: 'Todas' }, { value: 'review', label: 'Por revisar' }, { value: 'active', label: 'Vigentes' }, { value: 'inactive', label: 'Ya no pertenecen' }];
@@ -31,7 +32,7 @@ function StatusButton({ person }: { person: Person }) {
     } catch (cause) { setError(cause instanceof HttpError ? cause.message : 'No pudimos guardar el cambio.'); } finally { setBusy(false); }
   }
   return <>
-    <button ref={button} type="button" className="cenit-button cenit-button--quiet" onClick={() => { setError(''); setOpen(true); }}>{person.active ? 'Ya no pertenece' : <><span className="assets-long">Volver a vigente</span><span className="assets-short">Reactivar</span></>}</button>
+    <button ref={button} type="button" className="cenit-button" onClick={() => { setError(''); setOpen(true); }}>{person.active ? 'Ya no pertenece' : <><span className="assets-long">Volver a vigente</span><span className="assets-short">Reactivar</span></>}</button>
     <ContextualConfirm open={open} origin={button.current} caution={person.active} title={person.active ? `¿${person.name} ya no pertenece a la institución?` : `¿${person.name} vuelve a estar vigente?`}
       description={person.active ? (person.assetCount ? `Sus ${person.assetCount} bienes quedarán «por revisar» hasta que los entregues a otra persona.` : 'No podrá recibir nuevas entregas ni préstamos.') : 'Podrá volver a recibir entregas y préstamos.'}
       confirmLabel={person.active ? 'Sí, ya no pertenece' : 'Sí, está vigente'} cancelLabel="Cancelar" busy={busy} busyLabel="Guardando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
@@ -76,7 +77,7 @@ export function People() {
     <div className="assets-toolbar">
       <div className="assets-segmented" role="group" aria-label="Mostrar personas">{views.map(item => <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => list.update({ estado: item.value === 'all' ? undefined : item.value })}>{item.label}</button>)}</div>
       <label className="assets-search" role="search"><span className="assets-sr">Buscar personas</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
-        <input className="cenit-input" type="search" value={list.text} onChange={event => list.setText(event.target.value)} placeholder="Nombre, RUT, unidad o cargo" autoComplete="off" /></label>
+        <input className="cenit-input" type="search" value={list.text} onChange={event => list.setText(event.target.value)} placeholder="Nombre, RUT, unidad o cargo" {...noAutofill('people')} /></label>
     </div>
     {view === 'review' && <p className="assets-sub" style={{ margin: '-4px 0 12px', fontSize: 13 }}>Personas que ya no pertenecen a la institución pero todavía tienen bienes a cargo. Usa «Entregar sus bienes» para pasarlos a otra persona de una vez.</p>}
     <LoadState query={query} label="las personas" columns={[2, 1.5, 1, 1, 1]} />

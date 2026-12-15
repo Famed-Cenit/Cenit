@@ -5,9 +5,9 @@ import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { useExitPresence } from '../lib/use-exit-presence.js';
 
 // Shared listbox for purchase filters and calendar captions.
-export function Select({ label, value, options, onValueChange, disabled = false, placeholder, className = 'cenit-select-trigger' }: {
+export function Select({ label, value, options, onValueChange, disabled = false, placeholder, className = 'cenit-select-trigger', menuClassName }: {
   label: string; value: string; options: { value: string; label: string; disabled?: boolean }[];
-  onValueChange: (value: string) => void; disabled?: boolean; placeholder?: string; className?: string;
+  onValueChange: (value: string) => void; disabled?: boolean; placeholder?: string; className?: string; menuClassName?: string;
 }) {
   const [open, setOpen] = useState(false), content = useRef<HTMLDivElement>(null);
   const { mounted, closing } = useExitPresence(open);
@@ -38,9 +38,9 @@ export function Select({ label, value, options, onValueChange, disabled = false,
       onClick={event => { if (closing) { event.preventDefault(); setOpen(true); } }}>
       <span>{!value && placeholder ? placeholder : selected?.label ?? value}</span><CaretDownIcon size={14} aria-hidden="true" />
     </button></Popover.Trigger>
-    <Popover.Portal><Popover.Content ref={content} role="listbox" aria-label={label} inert={closing} className={`cenit-popover cenit-select-menu${closing ? ' cenit-closing' : ''}`}
+    <Popover.Portal><Popover.Content ref={content} role="listbox" aria-label={label} inert={closing} className={`cenit-popover cenit-select-menu${menuClassName ? ` ${menuClassName}` : ''}${closing ? ' cenit-closing' : ''}`}
       align="start" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => { event.preventDefault(); focusSelected(); }} onKeyDown={navigate}>
-      {options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} disabled={option.disabled}
+      {options.map(option => <button key={option.value} type="button" role="option" title={option.label} aria-selected={option.value === value} disabled={option.disabled}
         tabIndex={option.value === value ? 0 : -1} onClick={() => { onValueChange(option.value); setOpen(false); }}>
         <span>{option.label}</span>{option.value === value && <CheckIcon size={15} aria-hidden="true" />}
       </button>)}

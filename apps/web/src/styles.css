@@ -57,7 +57,19 @@
   --color-place: #764b2b;
   --color-place-soft: #fffaf6;
   --color-place-line: #e7d8cb;
-  --color-chart-bar: #a5b4d8;
+  /* Paleta de gráficos: del azul de Cenit (más gasto) a celestes limpios (menos), sin tonos grisáceos al medio. */
+  --color-board-1: #1f2e66;
+  --color-board-2: #2f468c;
+  --color-board-3: #405ca9;
+  --color-board-4: #506fc0;
+  --color-board-5: #7797de;
+  --color-board-6: #9bb4ea;
+  --color-board-7: #c2d2f4;
+  --color-board-8: #e9effc;
+  --color-board-ink: #1c2033;
+  /* Barras de los gráficos y, en `strong`, la que se destaca y las cabeceras de las fichas de cuenta. */
+  --color-chart-bar: var(--color-board-7);
+  --color-chart-strong: var(--color-board-4);
   --color-avatar-from: #91a2de;
   --color-avatar-via: #cfb9e4;
   --color-avatar-to: #eab9c9;

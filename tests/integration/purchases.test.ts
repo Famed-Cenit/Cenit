@@ -405,10 +405,14 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     expect(year.overview).toMatchObject({ year: '2097', registeredThisYear: 2, documentTotalThisYear: '1000', lineTotal: '1000', projectCount: 2 });
     expect(year.overview.availableYears).toContain(2097);
     expect(year.overview.projects).toEqual([
-      { code: '20702029', name: expect.stringMatching(/^12 va Versión Programa de Formación de Especialistas/), count: 1, amount: '700', months: ['700', ...Array(11).fill('0')] },
-      { code: '99000777', name: 'Proyecto de prueba', count: 1, amount: '300', months: ['300', ...Array(11).fill('0')] },
+      { code: '20702029', name: expect.stringMatching(/^12 va Versión Programa de Formación de Especialistas/), count: 1, amount: '700', months: ['700', ...Array(11).fill('0')], monthCounts: [1, ...Array(11).fill(0)] },
+      { code: '99000777', name: 'Proyecto de prueba', count: 1, amount: '300', months: ['300', ...Array(11).fill('0')], monthCounts: [1, ...Array(11).fill(0)] },
     ]);
-    expect(year.overview.accounts[0]).toEqual({ code: '410103', name: 'Remuneraciones Profesores Hora P. Temporal. Acádémica G.Op.', count: 1, amount: '700' });
+    expect(year.overview.accounts[0]).toEqual({ code: '410103', name: 'Remuneraciones Profesores Hora P. Temporal. Acádémica G.Op.', count: 1, amount: '700', months: ['700', ...Array(11).fill('0')], monthCounts: [1, ...Array(11).fill(0)] });
+    // Las compras de una cuenta, o las que no tienen ninguna, se piden al listado con los mismos límites de fecha.
+    const range = 'page=1&pageSize=100&dateFrom=2097-01-01&dateTo=2097-12-31';
+    expect((await request('GET', `/api/v1/purchases?${range}&accountingCode=410103`)).json().data.map((item: { id: string }) => item.id)).toEqual([saved.id]);
+    expect((await request('GET', `/api/v1/purchases?${range}&withoutAccount=true`)).json().data).toEqual([]);
     const options = (await request('GET', '/api/v1/purchases/projects?year=2097')).json().data;
     expect(Value.Check(PurchaseProjectsResponseSchema, { data: options })).toBe(true);
     expect(options.projects.slice(0, 2).map((project: { code: string }) => project.code)).toEqual(['20702029', '99000777']);

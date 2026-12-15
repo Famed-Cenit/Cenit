@@ -371,7 +371,7 @@ test('relaciones ficticias: respuesta inmediata, cadena visual, salida, teclado 
   expect(await b.evaluate(element => getComputedStyle(element, '::after').backgroundImage)).not.toBe(directLayer.fill);
   await expect(page.getByLabel('Relaciones resaltadas')).toHaveText('OrigenDirectaIndirecta');
   await expect(page.locator('.academic-toolbar__subtitle')).toHaveText(relationPlan.name);
-  await expect(page.locator('.academic-toolbar .academic-tag')).toHaveText('Catálogo de ejemplo');
+  await expect(page.locator('.academic-toolbar').getByText('Catálogo de ejemplo', { exact: true })).toBeVisible();
   await b.hover(); await expect(b).toHaveAttribute('data-relation', 'origin');
   await expect(page.locator('[data-course-code="A"]')).not.toHaveAttribute('data-relation');
   expect(await a.evaluate(element => getComputedStyle(element, '::before').boxShadow)).toBe(highlightShadow);
@@ -408,7 +408,7 @@ for (const role of ['docente', 'estudiante']) {
     await page.route(`**/api/v1/academic/plans/*/versions/${prerequisitePlan.version}`, route => route.fulfill({ json: { data: prerequisitePlan } }));
     await login(page, role);
     await expect(page.locator('.academic-toolbar__subtitle')).toHaveText(prerequisitePlan.name);
-    await expect(page.locator('.academic-toolbar .academic-tag')).toHaveText('Catálogo de ejemplo');
+    await expect(page.locator('.academic-toolbar').getByText('Catálogo de ejemplo', { exact: true })).toBeVisible();
     for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const example of prerequisiteCases) {
@@ -460,7 +460,7 @@ for (const role of ['docente', 'estudiante']) {
     await detail.locator('summary').filter({ hasText: 'Información del plan' }).click();
     const sources = detail.getByLabel('Fuentes del catálogo');
     for (const source of data.sources) await expect(sources).toContainText(source.title);
-    await expect(sources.getByText('Revisada por el equipo. Validación institucional pendiente.', { exact: true })).toHaveCount(2);
+    await expect(sources.getByText('Revisada por el equipo.', { exact: true })).toHaveCount(2);
     await expect(sources.locator('time')).toHaveText(['20/10/2026', '20/10/2026']);
     await expect(detail).not.toContainText('Validada institucionalmente.');
     await expect(page.getByLabel('Relaciones resaltadas')).toContainText('Relaciones de referencia');

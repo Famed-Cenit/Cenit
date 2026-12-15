@@ -24,16 +24,17 @@ export function PurchaseCreate() {
   const [draft, setDraft] = useState<PurchaseDraft>(() => restored?.draft ?? initial);
   const [sources, setSources] = useState<RecordSources>({});
   const [operationId, setOperationId] = useState(() => restored?.operationId ?? crypto.randomUUID());
+  const [submitted, setSubmitted] = useState(() => restored?.submitted ?? false);
   const [problems, setProblems] = useState<ContractProblem[]>([]);
   const another = useRef(false), saved = useRef(false), active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
-  useEffect(() => { if (!saved.current) snapshot.current = { kind: 'create', accountId, draft, operationId }; }, [accountId, draft, operationId, snapshot]);
+  useEffect(() => { if (!saved.current) snapshot.current = { kind: 'create', accountId, draft, operationId, submitted }; }, [accountId, draft, operationId, submitted, snapshot]);
   const mutation = useMutation({ mutationFn: createPurchase, onSuccess: result => {
     if (!active.current) return;
     void client.invalidateQueries({ queryKey: ['purchases'] });
     toast.success('Compra guardada', { description: `Solicitud ${result.data.record.requestNumber}` });
     if (another.current) {
-      const next = fresh(); setInitial(next); setDraft(next); setSources({}); setOperationId(crypto.randomUUID()); setProblems([]);
+      const next = fresh(); setInitial(next); setDraft(next); setSources({}); setOperationId(crypto.randomUUID()); setSubmitted(false); setProblems([]);
       window.scrollTo({ top: 0 });
       return;
     }
@@ -46,7 +47,7 @@ export function PurchaseCreate() {
     if (mutation.isPending) return;
     const payload = preparePayload(draft), errors = payloadProblems(payload);
     setProblems(errors); if (errors.length) return;
-    another.current = more; mutation.mutate({ operationId, origin: { type: 'manual' }, ...payload });
+    another.current = more; setSubmitted(true); mutation.mutate({ operationId, origin: { type: 'manual' }, ...payload });
   }
   return <form className="purchase-records purchase-entry" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); submit(false); }}>
     <Link className="purchase-back-link" to={returnTo} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); }}><ArrowLeftIcon size={16} aria-hidden="true" />Volver al registro</Link>
@@ -56,8 +57,8 @@ export function PurchaseCreate() {
         <button className="cenit-button cenit-button--primary" type="submit" disabled={mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando…' : 'Guardar compra'}</button>
       </div></div>
     {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus datos siguen aquí.</p>}
-    <RecordForm heading="La fila que se guardará" draft={draft} sources={sources} problems={problems} disabled={mutation.isPending}
+    <RecordForm heading="La fila que se guardará" draft={draft} sources={sources} problems={problems} disabled={mutation.isPending} submitted={submitted}
       onChange={(next, nextSources) => { setDraft(next); setSources(nextSources); setProblems([]); mutation.reset(); }}
-      note="Completa Fecha, Nº Documento, DETALLE, Monto y Documento. Los códigos se pueden completar después." />
+      note="Completa Fecha, Nº Documento, Detalle, Monto y Documento. Los códigos se pueden completar después." />
   </form>;
 }

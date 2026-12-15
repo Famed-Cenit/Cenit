@@ -11,6 +11,7 @@ import { ProjectPicker } from '../components/ProjectPicker.js';
 import { HomePurchaseSheet } from '../components/HomePurchaseSheet.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
 import { useEnterOnChange } from '../../../shared/lib/use-enter-on-change.js';
+import { useHomeMonth, useMonthPurchases } from '../model/selection.js';
 import '../home.css';
 
 const santiagoMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
@@ -19,12 +20,12 @@ function DashboardSkeleton({ enter }: { enter: string }) {
   return <div className={`dashboard-purchases home-loading${enter}`} role="status">
     <span className="cenit-loading-label">Cargando resumen…</span>
     <div className="home-layout" aria-hidden="true">
-      <div className="home-main">
+      <div className="home-top">
         <div className="home-spend"><div className="home-figures"><div className="home-figure home-figure--main"><Skeleton width="8rem" height="20px" /><Skeleton width="16rem" height="44px" /></div><div className="home-figure"><Skeleton width="10rem" height="20px" /><Skeleton width="12rem" height="32px" /></div></div>
           <div className="home-loading__bars">{[30, 52, 40, 65, 49, 76, 61, 53, 68, 49, 36, 57].map((height, index) => <Skeleton key={index} height={`${height}%`} />)}</div></div>
-        <div className="home-map"><Skeleton width="12rem" height="24px" /><div className="home-map__plot home-loading__map"><Skeleton width="100%" height="100%" /></div></div>
+        <div className="home-rail"><div className="home-rail__card"><div className="home-rail__section"><Skeleton width="8rem" height="22px" /><div className="home-loading-lines">{[84, 66, 72].map(width => <Skeleton key={width} width={`${width}%`} height="16px" />)}</div></div></div></div>
       </div>
-      <div className="home-rail"><div className="home-rail__card">{[0, 1].map(index => <div key={index} className="home-rail__section"><Skeleton width="8rem" height="22px" /><div className="home-loading-lines">{[84, 66, 72].map(width => <Skeleton key={width} width={`${width}%`} height="16px" />)}</div></div>)}</div></div>
+      <div className="home-map"><Skeleton width="12rem" height="24px" /><div className="home-map__plot home-loading__map"><Skeleton width="100%" height="100%" /></div></div>
     </div>
   </div>;
 }
@@ -62,6 +63,8 @@ export function Home() {
   const navigate = (next: { project?: string; year?: string }) => setParams(previous => {
     const values = new URLSearchParams(previous);
     for (const [key, value] of Object.entries(next)) if (value) values.set(key, value); else values.delete(key);
+    // El mes y lo abierto pertenecen al año y la vista que se dejan.
+    for (const key of ['mes', 'cuenta', 'compra']) values.delete(key);
     return values;
   });
   const projectName = projectData?.name ?? projects.data?.data.projects.find(option => option.code === project)?.name ?? null;
@@ -71,7 +74,8 @@ export function Home() {
   const suggestions = projects.data && projects.data.data.year === projectData?.year
     ? projects.data.data.projects.filter(option => option.count > 0 && option.code !== project) : [];
   // La ficha entra por el lado opuesto a la lista que la abrió, y recorre las compras de esa lista.
-  const listed = (project ? projectData?.purchases : overview?.recentRecords)?.map(purchase => purchase.id) ?? [];
+  const { month } = useHomeMonth(), monthPurchases = useMonthPurchases(year, project ? null : month);
+  const listed = (project ? projectData?.purchases : month ? monthPurchases.data?.data : overview?.recentRecords)?.map(purchase => purchase.id) ?? [];
   return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
     <header className="admin-home-heading">
       <div key={project} className={`admin-home-title${enter}`}>{project ? <>
