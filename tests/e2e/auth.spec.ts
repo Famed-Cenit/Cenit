@@ -504,7 +504,7 @@ test('listado: filtros por unidad y proyecto de la compra, totales, paginación 
   }
   await page.goto('/administracion/compras?allYears=1');
   const list = page.getByRole('region', { name: 'Compras registradas', exact: true });
-  await list.getByRole('button', { name: 'Siguiente' }).click();
+  await list.getByRole('navigation', { name: 'Paginación: Compras registradas' }).getByRole('button', { name: 'Siguiente' }).click();
   await expect(list.getByText(/^Página 2 de /)).toBeVisible();
   const returnUrl = page.url();
   await list.getByRole('link', { name: /^Abrir la ficha de la compra/ }).first().click();
@@ -623,7 +623,7 @@ test('listado y formularios: páginas sin desbordamiento horizontal', async ({ p
   }
   await page.goto(`/administracion/compras?q=${prefix}`);
   const list = page.getByRole('region', { name: 'Compras registradas', exact: true });
-  await list.getByRole('button', { name: 'Siguiente' }).click();
+  await list.getByRole('navigation', { name: 'Paginación: Compras registradas' }).getByRole('button', { name: 'Siguiente' }).click();
   await expect(list.getByText(/^Página 2 de /)).toBeVisible();
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });

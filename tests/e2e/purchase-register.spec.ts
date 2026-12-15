@@ -48,15 +48,29 @@ test('registro: una sola lista con situación de pago, paginación y ficha later
   await expect(list.getByRole('button', { name: /: pagado\. Volver a pendiente$/ })).toHaveCount(11);
   await payment.getByRole('button', { name: /^Todas/ }).click();
   await expect(list.getByText('22 registros', { exact: true })).toBeVisible();
-  await list.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  // El mismo control va arriba de la lista y al pie; el pie es el único con nombre de navegación.
+  const pager = list.getByRole('navigation', { name: 'Paginación: Compras registradas', exact: true });
+  const where = list.getByRole('button', { name: /Elegir página: Compras registradas$/ });
+  await expect(where).toHaveText(['1–20 de 22', '1–20 de 22']);
+  // Arriba, el menú nombra cada página por las fechas que cubre.
+  await where.first().click();
+  const menu = page.getByRole('dialog', { name: 'Páginas: Compras registradas', exact: true });
+  await expect(menu.getByRole('button', { name: /^Página 1: \d{1,2} [a-z]+.*, registros 1–20$/ })).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('button', { name: /^Página 2: \d{1,2} [a-z]+.*, registros 21–22$/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(where.first()).toBeFocused();
+  await pager.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(list.locator('[data-row]')).toHaveCount(2);
   await expect(page).toHaveURL(/page=2/);
   await page.getByRole('button', { name: /^Fecha: más recientes primero/ }).click();
   await expect(list.getByText('Página 1 de 2', { exact: true })).toBeVisible();
-  await list.getByRole('button', { name: 'Página 2', exact: true }).click();
+  await where.last().click();
+  await menu.getByRole('button', { name: /^Página 2:/ }).click();
   const rowLink = list.getByRole('link', { name: /^Abrir la ficha de la compra/ }).first();
   await rowLink.click();
-  const sheet = page.getByRole('dialog');
+  // Sólo la ficha: el menú de páginas también es un diálogo y tarda un instante en salir.
+  const sheet = page.locator('dialog.purchase-sheet');
   await expect(sheet).toContainText(/Solicitud HIST-/);
   await sheet.getByRole('button', { name: 'Cerrar ficha', exact: true }).click();
   await expect(sheet).toHaveCount(0);
@@ -79,7 +93,10 @@ test('registro: una sola lista con situación de pago, paginación y ficha later
   }
   // Recorrer con la ficha lleva consigo el listado de detrás: la compra abierta no se pierde de vista.
   await page.setViewportSize({ width: 1440, height: 720 });
-  await list.getByRole('button', { name: 'Página 1', exact: true }).click();
+  await pager.getByRole('button', { name: 'Volver arriba', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Registro de compras', exact: true })).toBeFocused();
+  await where.first().click();
+  await menu.getByRole('button', { name: /^Página 1:/ }).click();
   await expect(list.locator('[data-row]')).toHaveCount(20);
   await rowLink.click();
   await expect(sheet).toContainText(/Solicitud HIST-/);
@@ -125,12 +142,18 @@ test('historial: conserva año, mes y orden al recargar', async ({ page }) => {
   await expectRows(2, 1);
   await page.getByRole('button', { name: /^Fecha: más recientes primero/ }).click();
   await expectRows(1, 2);
-  await choose(page, 'Registros por página: Compras registradas', '50');
+  const where = list.getByRole('button', { name: /Elegir página: Compras registradas$/ }).last();
+  const sizes = page.getByRole('group', { name: 'Registros por página: Compras registradas', exact: true });
+  await where.click();
+  await sizes.getByRole('button', { name: '50', exact: true }).click();
+  await expect(page).toHaveURL(/pageSize=50/);
   await page.reload();
   await expect(year).toHaveText(String(historicalYear));
   await expect(page.getByRole('button', { name: /^Mes:/ })).toHaveText('Febrero');
   await expect(page.getByRole('button', { name: /^Fecha: más antiguas primero/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Registros por página: Compras registradas:/ })).toHaveText('50');
+  await where.click();
+  await expect(sizes.getByRole('button', { name: '50', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
   await expectRows(1, 2);
 });
 

@@ -14,7 +14,8 @@ import { PurchaseCapabilitiesProvider } from '../model/capabilities.js';
 import { SheetsSyncStatus } from '../components/SheetsSyncStatus.js';
 import { PurchaseSheet } from '../components/PurchaseSheet.js';
 import { usePaymentToggle } from '../model/payment.js';
-import { PurchasePagination } from '../components/PurchasePagination.js';
+import { PageControl, PurchasePagination } from '../components/PurchasePagination.js';
+import { usePageRanges } from '../model/use-page-ranges.js';
 import { Select } from '../../../shared/components/Select.js';
 import { dateLabel, amountLabel, isPaid, unpaidLabel } from '../model/fields.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
@@ -48,6 +49,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
 }) {
   const query = useQuery({ queryKey: ['purchases', 'list', filters, page, view], queryFn: ({ signal }) => listPurchases(page, signal, filters, view), enabled: valid, placeholderData: keepPreviousData });
   const toggle = usePaymentToggle();
+  const pageRanges = usePageRanges(filters, view, query.data?.pagination.total ?? 0);
   const arrived = useArrival(valid && query.isPending);
   const ids = query.data?.data.map(row => row.id).join(',') ?? '';
   useEffect(() => { onRows(ids ? ids.split(',') : []); }, [ids, onRows]);
@@ -120,6 +122,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
     return { ...section, title: monthTitle(month, currentSantiagoYear()), aside: total && amountLabel(total.amount),
       groups: section.groups.map(group => ({ ...group, label: dayLabel(groupName(group.key)), tone: group.rows.some(record => !isPaid(record.paymentSituation)) ? 'due' as const : undefined })) };
   });
+  const pager = data && data.pagination.total > 0 ? { title, page, pageSize: data.pagination.pageSize, total: data.pagination.total, updating, setPage, setPageSize, ...pageRanges } : null;
   return <section className="purchase-list" aria-label={title} aria-busy={updating}>
     <div className="purchase-list-heading">
       {/* El título y la cantidad ya se ven en la página y en el filtro: quedan para lectores de pantalla. */}
@@ -129,6 +132,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
       {data && !query.isError && <><span className="data-list__sr">{data.pagination.total} {data.pagination.total === 1 ? 'registro' : 'registros'}</span>{updating && <span className="purchase-updating" role="status">Actualizando resultados…</span>}</>}
       <div className="purchase-list-heading__end">
         {data && !query.isError && <span className="purchase-total">Total <strong>{amountLabel(data.totals.documentTotal)}</strong></span>}
+        {!query.isError && pager && <PageControl {...pager} menuSide="bottom" />}
       </div>
     </div>
     {!valid ? <p className="purchase-state">Corrige los filtros para consultar las compras.</p> : query.isPending ? <><LoadingLabel>Cargando compras…</LoadingLabel><TableSkeleton className="purchase-table-scroll" columns={[1, 1, 2, 3, 1, 1, 1, 1]} /></> : query.isError ? <div className="purchase-state" role="alert"><p>{query.error.message}</p><button className="cenit-button" onClick={() => { void query.refetch(); }}>Reintentar</button></div> : data && <>
@@ -137,7 +141,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
         <DataList label={title} rail className="purchase-register" columns={columns} sections={sections(data)} rowKey={record => record.id} selectedKey={selectedId ?? null} onRowClick={(event, record) => openRow(event, record.id)} />
       </div>
       </>}
-      {data.pagination.total > 0 && <PurchasePagination title={title} page={page} pageSize={data.pagination.pageSize} total={data.pagination.total} updating={updating} setPage={setPage} setPageSize={setPageSize} />}
+      {pager && <PurchasePagination {...pager} backToTop />}
     </>}
   </section>;
 }

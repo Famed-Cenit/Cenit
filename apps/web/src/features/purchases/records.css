@@ -18,14 +18,28 @@
 .purchase-records tbody tr + tr { border-top: 1px solid var(--color-line-soft); }
 .purchase-records table td:nth-child(2) { white-space: nowrap; }
 .purchase-request-number > a { color: inherit; text-decoration: none; }
-.purchase-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--admin-line); color: var(--admin-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.purchase-pagination-summary, .purchase-pagination-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
-.purchase-page-size { display: inline-flex; align-items: center; gap: 8px; }
-.purchase-pagination ul { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.purchase-pagination nav .cenit-button { min-width: 40px; padding: 10px; }
-.purchase-pagination button[aria-current="page"] { border-color: var(--admin-line); background: var(--color-surface); color: var(--admin-ink); font-weight: 600; }
-.purchase-page-ellipsis { display: grid; place-items: center; width: 20px; min-height: 40px; }
-.purchase-pagination button:disabled { opacity: .45; cursor: default; }
+.purchase-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--admin-line); color: var(--admin-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* En el registro el pie parte donde parten los bloques, después del riel de fechas. */
+.purchase-pagination--register { margin-inline-start: 100px; }
+.purchase-pagination__end { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 12px 20px; margin-inline-start: auto; }
+.purchase-pagination__end strong { color: var(--admin-ink); font-weight: 600; }
+.purchase-pagination__top { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-ink-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.purchase-pagination__top:hover { color: var(--color-ink); background: var(--color-surface-hover); }
+.purchase-pager { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.purchase-pager .purchase-pager__step { width: 40px; min-width: 40px; padding: 0; }
+.purchase-pager .purchase-pager__where { min-width: 156px; color: var(--color-ink); font-weight: 600; white-space: nowrap; }
+.cenit-popover.purchase-pager-menu { width: 300px; padding: 6px; border-color: var(--color-line-strong); font-variant-numeric: tabular-nums; }
+.purchase-pager-menu__pages { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.purchase-pager-menu button { border: 0; background: transparent; color: var(--color-ink); font: inherit; cursor: pointer; }
+.purchase-pager-menu__pages > button { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; padding: 0 12px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; text-align: start; }
+.purchase-pager-menu__pages small { color: var(--color-ink-muted); font-size: 12px; font-weight: 400; }
+.purchase-pager-menu button:hover { background: var(--color-surface-hover); }
+.purchase-pager-menu button[aria-current="page"] { background: var(--color-board-8); box-shadow: inset 0 0 0 1.5px var(--color-board-4); }
+.cenit-popover.purchase-pager-menu button:focus-visible { outline-offset: -2px; }
+.purchase-pager-menu__sizes { display: flex; align-items: center; gap: 4px; margin-top: 6px; padding: 8px 6px 2px 12px; border-top: 1px solid var(--color-line); }
+.purchase-pager-menu__sizes > span { margin-inline-end: auto; color: var(--color-ink-muted); }
+.purchase-pager-menu__sizes > button { width: 44px; min-height: 32px; border-radius: var(--radius-sm); }
+.purchase-pager-menu__sizes > button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-on-primary); font-weight: 600; }
 .purchase-list-heading h2 { scroll-margin-top: 20px; }
 .purchase-state { padding: 24px 16px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--color-surface-subtle); color: var(--admin-muted); font-size: 13px; }
 .purchase-state p { margin: 0 0 10px; }
