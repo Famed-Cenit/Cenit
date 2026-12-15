@@ -15,7 +15,7 @@ export function validRut(value: string) {
 // Reglas provisionales de la propuesta (ver preguntas PER-02 y PER-03); no constituyen validación institucional.
 export function validateLeave(draft: LeaveRequest): Record<string, string> {
   const errors = controlCharErrors(draft);
-  const required = (key: keyof LeaveRequest) => { if (!draft[key].trim()) errors[key] = 'Este campo es obligatorio.'; };
+  const required = (key: 'name' | 'rut' | 'unit' | 'type') => { if (!draft[key].trim()) errors[key] = 'Este campo es obligatorio.'; };
   for (const key of ['name', 'rut', 'unit', 'type'] as const) required(key);
   if (draft.rut.trim() && !validRut(draft.rut)) errors.rut = 'Ingresa un RUT válido.';
   for (const key of ['requestDate', 'from', 'to'] as const) if (!isCalendarDate(draft[key])) errors[key] = 'Ingresa una fecha válida.';

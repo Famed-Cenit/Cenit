@@ -203,6 +203,28 @@ test('registrar a mano: guarda la fila con sugerencias, abre su ficha y muestra 
   await expect(sheet).toBeVisible();
 });
 
+test('una compra guardada aporta códigos nuevos al formulario siguiente', async ({ page }) => {
+  await login(page, 'administrativo');
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const codes = { unitCode: `00U-${suffix}`, projectCode: `00P-${suffix}`, accountingCode: `00C-${suffix}` };
+  await page.getByRole('link', { name: 'Ir a Compras', exact: true }).click();
+  await page.getByRole('link', { name: 'Registrar a mano', exact: true }).click();
+  const formUrl = page.url();
+  await page.locator('#purchase-record-requestNumber').fill(`CODIGOS-${suffix}`);
+  await page.locator('#purchase-record-description').fill('Compra ficticia de prueba');
+  await page.locator('#purchase-record-totalAmount').fill('10');
+  for (const [key, value] of Object.entries(codes)) await page.locator(`#purchase-record-${key}`).fill(value);
+  await page.getByRole('button', { name: 'Guardar compra', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText(`CODIGOS-${suffix}`);
+  await page.goto(formUrl);
+  for (const [key, value] of Object.entries(codes)) {
+    const input = page.locator(`#purchase-record-${key}`);
+    await input.fill(suffix);
+    await page.getByRole('option', { name: value, exact: true }).click();
+    await expect(input).toHaveValue(value);
+  }
+});
+
 test('fechas segmentadas: placeholders, errores, rangos y calendario coherentes', async ({ page }) => {
   await page.route('**/api/v1/purchases?**', async route => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), availableYears: [2026, 2024] } }); });
   await login(page, 'administrativo');

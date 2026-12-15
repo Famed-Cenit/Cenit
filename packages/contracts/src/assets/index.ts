@@ -56,6 +56,16 @@ export const AssetDataSchema = object({
   notes: optional(1000), purchaseId: nullable(uuid), unitValue,
 });
 export type AssetData = Static<typeof AssetDataSchema>;
+export const AssetFormOptionsResponseSchema = object({ data: object({
+  locations: Type.Array(text()),
+  attributes: Type.Array(object({
+    kind: AssetKindSchema, value: text(500),
+    field: Type.Union([Type.Literal('description'), Type.Literal('brand'), Type.Literal('model'), Type.Literal('furnitureType'), Type.Literal('material')]),
+  })),
+  givers: Type.Array(object({ name: text(200), position: optional(), unit: optional() })),
+  authorizers: Type.Array(object({ name: text(200), unit: optional() })),
+}) });
+export type AssetFormOptions = Static<typeof AssetFormOptionsResponseSchema>['data'];
 export const CreateAssetSchema = object({
   operationId: uuid, ...AssetDataSchema.properties, location: text(), custodianId: nullable(uuid), registeredOn: day,
 });

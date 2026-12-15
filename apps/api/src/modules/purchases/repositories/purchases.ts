@@ -139,7 +139,7 @@ export class PurchaseRepository {
   }
   async projects(year: number | null = null) { return this.transaction(db => projectOptions(db, year), true); }
   async project(code: string, year: number | null = null) { return this.transaction(db => projectSummary(db, code, year), true); }
-  /** Unidades de FAMED y cuentas vigentes para elegir; también las que ya aparecen en compras, aunque no sean de la Facultad. */
+  /** Los catálogos dan nombre a los códigos. El historial aporta los códigos propios del registro de gastos. */
   async catalog(): Promise<PurchaseCatalog> {
     return this.transaction(async db => {
       const units = await db.query<{ code: string; name: string; famed: boolean }>(`SELECT code,name,code LIKE $1 AS famed FROM cenit.purchase_catalog_units
@@ -147,9 +147,21 @@ export class PurchaseRepository {
       const projects = await db.query<{ unitCode: string; code: string; name: string }>('SELECT unit_code AS "unitCode",code,name FROM cenit.purchase_catalog_projects ORDER BY unit_code,code');
       const accounts = await db.query<{ code: string; name: string }>(`SELECT code,name FROM cenit.purchase_catalog_accounts
         WHERE (plan='vigente' AND NOT is_group) OR code IN (SELECT accounting_code FROM cenit.purchase_requests WHERE accounting_code IS NOT NULL) ORDER BY code`);
+      const recordedUnits = await db.query<{ code: string }>(`SELECT DISTINCT p.unit_code AS code FROM cenit.purchase_requests p
+        WHERE p.unit_code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM cenit.purchase_catalog_units c WHERE c.code=p.unit_code)
+        ORDER BY code`);
+      const recordedProjects = await db.query<{ code: string; unitCode: string | null }>(`SELECT DISTINCT p.project_code AS code,p.unit_code AS "unitCode"
+        FROM cenit.purchase_requests p WHERE p.project_code IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM cenit.purchase_catalog_projects c WHERE c.unit_code=p.unit_code AND c.code=p.project_code)
+        ORDER BY code,"unitCode"`);
+      const recordedAccounts = await db.query<{ code: string }>(`SELECT DISTINCT p.accounting_code AS code FROM cenit.purchase_requests p
+        WHERE p.accounting_code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM cenit.purchase_catalog_accounts c WHERE c.code=p.accounting_code)
+        ORDER BY code`);
       const famed = new Map(FAMED_ACCOUNTS.map(account => [account.code, account.item]));
       return { units: units.rows, projects: projects.rows,
-        accounts: accounts.rows.map(account => ({ ...account, famed: famed.has(account.code), item: famed.get(account.code) ?? null })) };
+        accounts: accounts.rows.map(account => ({ ...account, famed: famed.has(account.code), item: famed.get(account.code) ?? null })),
+        recordedCodes: { units: recordedUnits.rows.map(row => row.code), projects: recordedProjects.rows, accounts: recordedAccounts.rows.map(row => row.code) },
+      };
     }, true);
   }
   /** Lo último registrado para los proveedores que coinciden: sirve para sugerir su RUT y los mismos códigos. */

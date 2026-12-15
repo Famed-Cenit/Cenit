@@ -13,7 +13,7 @@ import { LeaveDocument } from '../components/LeaveDocument.js';
 import { personnelForm } from '../components/FormControls.js';
 import { PdfActions, usePersonnelPdf } from '../components/PdfOutput.js';
 import { BackToPersonnel, DocumentPreview, ReviewSection, StepNav } from '../components/PersonnelLayout.js';
-import { units } from '../model/staff.js';
+import { useStaffUnits } from '../api/history.js';
 import { requestLeavePdf } from '../api/leave.js';
 import { formatRut } from '../model/format.js';
 import { emptyLeave, leaveFileName, leaveStepFields, leaveSteps, leaveTypeLabels, validateLeaveStep, type Errors, type LeaveDraft, type LeaveStep } from '../model/leave.js';
@@ -34,6 +34,7 @@ function DateInputField({ name, label, value, error, onChange }: { name: string;
 
 export function LeaveRequest() {
   const [draft, setDraft] = useState(emptyLeave);
+  const units = useStaffUnits();
   const [step, setStep] = useState<LeaveStep>('funcionario');
   const [errors, setErrors] = useState<Errors>({});
   const serverErrors = useRef<Errors>({});
@@ -143,8 +144,8 @@ export function LeaveRequest() {
         <div className="personnel-card__head"><h2>{current.label}</h2><p>{current.intro}</p></div>
 
         {step === 'funcionario' && <div className="personnel-group">
-          <StaffSearch id={fieldId('name')} label="Nombre del funcionario" value={draft.name} error={errors.name} onChange={name => update({ name })}
-            onPick={person => update({ name: person.name, rut: person.rut, unit: person.unit })} />
+          <StaffSearch id={fieldId('name')} label="Nombre del funcionario" value={draft.name} error={errors.name} onChange={name => update({ name, staffId: undefined })}
+            onPick={person => update({ staffId: person.id, name: person.name, rut: formatRut(person.rut ?? ''), unit: person.unit })} />
           <div className="personnel-grid">
             <Field name="rut" label="RUT" placeholder="Ej.: 12.345.678-5" value={draft.rut} error={errors.rut} onChange={rut => update({ rut: formatRut(rut) })} />
             <DateInputField name="requestDate" label="Fecha de la solicitud" value={draft.requestDate} error={errors.requestDate} onChange={requestDate => update({ requestDate })} />

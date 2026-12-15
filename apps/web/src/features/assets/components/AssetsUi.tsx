@@ -6,8 +6,8 @@ import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimpl
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
-import type { AssetKind, AssetStatus } from '@cenit/contracts/assets';
-import { downloadPdf, getAssetSummary } from '../api/assets.js';
+import type { AssetFormOptions, AssetKind, AssetStatus } from '@cenit/contracts/assets';
+import { downloadPdf, getAssetFormOptions, getAssetSummary } from '../api/assets.js';
 import { initials, statuses } from '../model/labels.js';
 import { assetIcon } from '../model/icons.js';
 import { assetsListPath } from '../model/routes.js';
@@ -22,6 +22,14 @@ import { noAutofill } from '../../../shared/lib/no-autofill.js';
 export const summaryKey = ['assets', 'summary'] as const;
 export function useAssetSummary() {
   return useQuery({ queryKey: summaryKey, queryFn: ({ signal }) => getAssetSummary(signal), refetchOnMount: 'always' });
+}
+
+export function useAssetFormOptions() {
+  return useQuery({ queryKey: ['assets', 'form-options'], queryFn: ({ signal }) => getAssetFormOptions(signal) }).data;
+}
+
+export function assetOptionValues(options: AssetFormOptions | undefined, kind: AssetKind, field: AssetFormOptions['attributes'][number]['field']) {
+  return (options?.attributes ?? []).filter(option => option.kind === kind && option.field === field).map(option => option.value);
 }
 
 // Encabezado común de las cuatro vistas: título, acciones y pestañas. A la derecha de las pestañas va la herramienta de la vista

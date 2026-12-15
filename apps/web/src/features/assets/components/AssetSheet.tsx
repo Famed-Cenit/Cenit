@@ -16,7 +16,7 @@ import { documentPath, getAsset } from '../api/assets.js';
 import { kinds, sheetTones, statuses } from '../model/labels.js';
 import { ConditionChip, conditionOf } from './ValueCondition.js';
 import { amountLabel } from '../../purchases/model/fields.js';
-import { Avatar, PdfButton, StatusChip, useAssetSummary } from './AssetsUi.js';
+import { Avatar, PdfButton, StatusChip, useAssetFormOptions } from './AssetsUi.js';
 import { RelocateButton, ReturnLoanButton } from './Movements.js';
 import { LoanDue, SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
@@ -62,7 +62,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
   const heading = useRef<HTMLHeadingElement>(null);
   const from = (useLocation().state as { from?: { label: string } } | null)?.from;
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: ({ signal }) => getAsset(id, signal) });
-  const locations = useAssetSummary().data?.locations ?? [];
+  const locations = useAssetFormOptions()?.locations ?? [];
   const asset = query.isError ? undefined : query.data;
   const state = query.isError ? 'error' : asset ? 'ready' : 'loading';
   const loan = asset?.loan;

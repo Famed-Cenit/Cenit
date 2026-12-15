@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { assetLoanEntries, assetLoanForm, type AssetListItem, type Person } from '@cenit/contracts/assets';
 import { createLoan, getAsset } from '../api/assets.js';
 import { today } from '../model/labels.js';
-import { BackLink, DateBlock, TextField, focusFirstError, missingMessage, nullable, useAssetSummary } from '../components/AssetsUi.js';
+import { BackLink, DateBlock, TextField, focusFirstError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
 import { AssetPicker, PersonPicker } from '../components/Pickers.js';
 import { FormPreview, ItemsTable, overflowMessage } from '../components/Documents.js';
 import template from '../components/loan-template.png';
@@ -25,7 +25,9 @@ export function LoanCreate() {
   const [authorizer, setAuthorizer] = useState(''), [authorizerUnit, setAuthorizerUnit] = useState('Facultad de Medicina'), [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}), [failure, setFailure] = useState(''), [busy, setBusy] = useState(false), [overflow, setOverflow] = useState<string[]>([]);
   const operation = useRef(crypto.randomUUID()), loaded = useRef(false), preset = params.get('bien');
-  const locations = useAssetSummary().data?.locations ?? [];
+  const options = useAssetFormOptions();
+  const locations = options?.locations ?? [];
+  const authorizers = options?.authorizers ?? [];
   const presetAsset = useQuery({ queryKey: ['assets', 'detail', preset], queryFn: ({ signal }) => getAsset(preset!, signal), enabled: !!preset });
   useEffect(() => { if (!loaded.current && presetAsset.data && !presetAsset.data.loan) { loaded.current = true; setAssets([presetAsset.data]); } }, [presetAsset.data]);
   useGuardChanges((!!borrower || !!authorizer || (!preset && assets.length > 0)) && !busy, busy, useCallback(() => {}, []));
@@ -84,8 +86,9 @@ export function LoanCreate() {
           </fieldset>
           <fieldset><legend>4. Quién autoriza</legend>
             <div className="assets-grid">
-              <TextField id="loan-authorizer" label="Nombre de quien autoriza" value={authorizer} onChange={value => { setAuthorizer(value); setErrors({ ...errors, authorizer: '' }); }} error={errors.authorizer} />
-              <TextField id="loan-authorizer-unit" label="Unidad" optional value={authorizerUnit} onChange={setAuthorizerUnit} />
+              <TextField id="loan-authorizer" label="Nombre de quien autoriza" value={authorizer} onChange={value => { setAuthorizer(value); setErrors({ ...errors, authorizer: '' }); }} error={errors.authorizer} suggestions={[...new Set(authorizers.map(person => person.name))]} />
+              <TextField id="loan-authorizer-unit" label="Unidad" optional value={authorizerUnit} onChange={setAuthorizerUnit}
+                suggestions={[...new Set(authorizers.flatMap(person => person.unit && person.name === authorizer.trim() ? [person.unit] : []))]} />
               <TextField id="loan-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} hint="Accesorios que se prestan junto al bien o su estado al salir. Se escriben en «MÁS DATOS» del documento." />
             </div>
           </fieldset>

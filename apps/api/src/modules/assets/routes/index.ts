@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ErrorResponseSchema } from '@cenit/contracts';
 import {
-  AssetListQuerySchema, AssetListResponseSchema, AssetLocationSchema, AssetParamsSchema, AssetResponseSchema, AssetSummarySchema, CreateAssetSchema, CreateDeliverySchema,
+  AssetFormOptionsResponseSchema, AssetListQuerySchema, AssetListResponseSchema, AssetLocationSchema, AssetParamsSchema, AssetResponseSchema, AssetSummarySchema, CreateAssetSchema, CreateDeliverySchema,
   CreateLoanSchema, DeliveryListResponseSchema, DeliveryResponseSchema, DocumentListQuerySchema, LoanListResponseSchema, LoanResponseSchema, PeopleQuerySchema,
   PeopleResponseSchema, PersonInputSchema, PersonResponseSchema, PersonStatusSchema, ReturnLoanSchema, UfQuerySchema, UfResponseSchema, UpdateAssetSchema,
   type AssetListQuery, type AssetLocation, type CreateAsset, type CreateDelivery, type CreateLoan, type DocumentListQuery, type PeopleQuery, type PersonInput, type ReturnLoan, type UpdateAsset,
@@ -56,6 +56,8 @@ export async function assetRoutes(app: FastifyInstance, options: { repository: A
     .header('Content-Disposition', `attachment; filename="${name}.pdf"`).header('Cache-Control', 'no-store').send(Buffer.from(bytes));
 
   app.get('/summary', { onRequest: access, schema: { response: { 200: AssetSummarySchema, ...errors } } }, async () => ({ data: await repository.summary() }));
+  app.get('/form-options', { onRequest: access, schema: { response: { 200: AssetFormOptionsResponseSchema, ...errors } } },
+    async () => ({ data: await repository.formOptions() }));
   app.get<{ Querystring: AssetListQuery }>('/', { onRequest: access, preValidation: paged(), schema: { querystring: AssetListQuerySchema, response: { 200: AssetListResponseSchema, ...errors } } },
     request => repository.list(request.query));
   app.post<{ Body: CreateAsset }>('/', { onRequest: write, preHandler: checkBody(['registeredOn', 'La fecha de alta']), schema: { body: CreateAssetSchema, response: { 200: AssetResponseSchema, 201: AssetResponseSchema, ...errors } } }, async (request, reply) => {

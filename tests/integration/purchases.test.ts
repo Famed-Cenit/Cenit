@@ -103,6 +103,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
         expect(empty).toMatchObject({ data: { requests: 0, pending: 0, currency: 'CLP', pendingAmount: '0', days: [], overview: { documentTotal: '0', documentTotalThisMonth: '0', registeredThisYear: 0, registeredThisMonth: 0, sourceCounts: { manual: 0, image_capture: 0, contract_example: 0 }, recentRecords: [] } } });
         expect(empty.data.overview!.registrationDays).toHaveLength(30);
         expect(empty.data.overview!.registrationDays.every(day => day.count === 0)).toBe(true);
+        expect((await new PurchaseRepository(pool).catalog()).recordedCodes).toEqual({ units: [], projects: [], accounts: [] });
       }
     }
     const previous = (await pools[1]!.query('SELECT source,example_id,payload_hash FROM cenit.purchase_requests WHERE id=$1', [historicalId])).rows[0];

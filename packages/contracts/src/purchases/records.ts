@@ -135,6 +135,11 @@ export const PurchaseCatalogResponseSchema = object({ data: object({
   units: Type.Array(object({ code: PurchaseCodeSchema, name: catalogName, famed: Type.Boolean() }), { maxItems: 1000 }),
   projects: Type.Array(object({ unitCode: PurchaseCodeSchema, code: PurchaseCodeSchema, name: catalogName }), { maxItems: 5000 }),
   accounts: Type.Array(object({ code: PurchaseCodeSchema, name: catalogName, famed: Type.Boolean(), item: nullable(text) }), { maxItems: 1000 }),
+  recordedCodes: Type.Optional(object({
+    units: Type.Array(PurchaseCodeSchema),
+    projects: Type.Array(object({ unitCode: nullable(PurchaseCodeSchema), code: PurchaseCodeSchema })),
+    accounts: Type.Array(PurchaseCodeSchema),
+  })),
 }) });
 export type PurchaseCatalog = Static<typeof PurchaseCatalogResponseSchema>['data'];
 // Lo último registrado para un proveedor, para sugerir su RUT y los mismos códigos.

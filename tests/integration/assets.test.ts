@@ -99,6 +99,7 @@ afterAll(async () => {
 
 describe('Bienes: préstamos simultáneos', () => {
   it('de dos préstamos del mismo bien sólo uno se acepta y el inventario no lo duplica', async () => {
+    expect((await (await api('/form-options')).json()).data).toEqual({ locations: [], attributes: [], givers: [], authorizers: [] });
     const borrower = await newPerson('Persona ficticia carrera');
     for (let round = 0; round < 5; round++) { // varias rondas: la carrera depende del orden de los bloqueos
       const token = `carrera${randomBytes(4).toString('hex')}`; // palabra única: la búsqueda no distingue «Bien 1» de «Bien 10»

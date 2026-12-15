@@ -1,5 +1,5 @@
 import type {
-  AssetDetail, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan, Delivery, DeliveryListResponse,
+  AssetDetail, AssetFormOptions, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan, Delivery, DeliveryListResponse,
   DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, Uf, UpdateAsset,
 } from '@cenit/contracts/assets';
 import { api, HttpError } from '../../../shared/lib/http.js';
@@ -16,6 +16,7 @@ const send = (method: string, body: unknown) => ({ method, headers: { 'Content-T
 
 export const assetKeys = { all: ['assets'] as const };
 export const getAssetSummary = async (signal?: AbortSignal) => json<AssetSummary>(await api(`${base}/summary`, { signal }));
+export const getAssetFormOptions = async (signal: AbortSignal) => json<AssetFormOptions>(await api(`${base}/form-options`, { signal }));
 export const listAssets = async (filters: Partial<AssetListQuery>, signal?: AbortSignal) => await (await api(`${base}${query(filters)}`, { signal })).json() as AssetListResponse;
 export const getAsset = async (id: string, signal?: AbortSignal) => json<AssetDetail>(await api(`${base}/${id}`, { signal }));
 export const getUf = async (date: string, signal?: AbortSignal) => json<Uf>(await api(`${base}/uf?date=${date}`, { signal }));

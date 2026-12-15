@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Value } from '@sinclair/typebox/value';
 import { PersonnelPdfErrorsSchema } from '@cenit/contracts';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
@@ -23,6 +24,7 @@ export function usePersonnelPdf({ request, fileName, printTitle, onFieldErrors }
   const { status, session } = useAuth();
   useLayoutEffect(() => () => { abortRef.current?.abort(); }, [status, session?.account.id]);
 
+  const client = useQueryClient();
   async function run(next: PdfAction) {
     if (busy.current) return;
     setMessage('');
@@ -31,6 +33,7 @@ export function usePersonnelPdf({ request, fileName, printTitle, onFieldErrors }
     abortRef.current = controller; busy.current = true; setAction(next);
     try {
       const blob = await request(controller.signal);
+      void client.invalidateQueries({ queryKey: ['personnel'] });
       controller.signal.throwIfAborted();
       if (next === 'print') {
         printPdf(blob, printTitle, () => {

@@ -6,7 +6,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { assetDeliveryEntries, assetDeliveryForm, maxDeliveryItems, type AssetKind, type AssetListItem, type DeliveryItemInput, type Person } from '@cenit/contracts/assets';
 import { createDelivery, getAsset, listAssets, listPeople } from '../api/assets.js';
 import { kindOrder, kinds, today } from '../model/labels.js';
-import { BackLink, DateBlock, TextField, focusFirstError, missingMessage, nullable, useAssetSummary } from '../components/AssetsUi.js';
+import { BackLink, DateBlock, TextField, assetOptionValues, focusFirstError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
 import { AssetPicker, PersonPicker } from '../components/Pickers.js';
 import { FormPreview, ItemsTable, overflowMessage, type DocItem } from '../components/Documents.js';
 import template from '../components/delivery-template.png';
@@ -35,7 +35,10 @@ export function DeliveryCreate() {
   const [giver, setGiver] = useState(account?.name ?? ''), [giverPosition, setGiverPosition] = useState(''), [giverUnit, setGiverUnit] = useState('Facultad de Medicina'), [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}), [failure, setFailure] = useState(''), [busy, setBusy] = useState(false), [overflow, setOverflow] = useState<string[]>([]);
   const operation = useRef(crypto.randomUUID()), loaded = useRef(false);
-  const locations = useAssetSummary().data?.locations ?? [];
+  const options = useAssetFormOptions();
+  const locations = options?.locations ?? [];
+  const givers = options?.givers ?? [];
+  const giverDetails = givers.filter(person => person.name === giver.trim());
   const preset = params.get('bien'), from = params.get('desde');
   const presetAsset = useQuery({ queryKey: ['assets', 'detail', preset], queryFn: ({ signal }) => getAsset(preset!, signal), enabled: !!preset });
   const fromAssets = useQuery({ queryKey: ['assets', 'list', { custodianId: from }], queryFn: ({ signal }) => listAssets({ custodianId: from!, page: 1, pageSize: 30 }, signal), enabled: !!from });
@@ -107,9 +110,9 @@ export function DeliveryCreate() {
               <div className="assets-grid assets-grid--3">
                 <div className="assets-field"><span style={{ color: 'var(--color-ink-label)', fontSize: 13, fontWeight: 500 }}>Tipo</span>
                   <Select label="Tipo de bien" className="cenit-select-trigger" value={fresh.kind} onValueChange={kind => setFresh({ ...fresh, kind: kind as AssetKind })} options={kindOrder.map(value => ({ value, label: kinds[value].label }))} /></div>
-                <TextField id="fresh-description" label="Descripción" value={fresh.description} onChange={description => setFresh({ ...fresh, description })} />
+                <TextField id="fresh-description" label="Descripción" value={fresh.description} onChange={description => setFresh({ ...fresh, description })} suggestions={assetOptionValues(options, fresh.kind, 'description')} />
                 <TextField id="fresh-quantity" label="Cantidad" value={fresh.quantity} inputMode="numeric" onChange={quantity => setFresh({ ...fresh, quantity })} />
-                <TextField id="fresh-brand" label="Marca" optional value={fresh.brand} onChange={brand => setFresh({ ...fresh, brand })} />
+                <TextField id="fresh-brand" label="Marca" optional value={fresh.brand} onChange={brand => setFresh({ ...fresh, brand })} suggestions={assetOptionValues(options, fresh.kind, 'brand')} />
                 <TextField id="fresh-serial" label="Número de serie" optional value={fresh.serialNumber} onChange={serialNumber => setFresh({ ...fresh, serialNumber })} />
                 <ValueField id="fresh-value" value={fresh.unitValue} date={date} onChange={unitValue => setFresh({ ...fresh, unitValue })} />
               </div>
@@ -124,9 +127,9 @@ export function DeliveryCreate() {
               <DateBlock id="delivery-date" label="Fecha de entrega" value={date} onChange={value => { setDate(value); setErrors({ ...errors, date: '' }); }} error={errors.date} />
               <TextField id="delivery-destination" label="Nueva ubicación" optional value={destination} onChange={setDestination} suggestions={[...new Set([...(receiver?.unit ? [receiver.unit] : []), ...locations])]}
                 hint={receiver?.unit ? `Si la dejas en blanco, los bienes conservan su ubicación actual. Unidad de quien recibe: ${receiver.unit}.` : 'Si la dejas en blanco, los bienes conservan su ubicación actual.'} />
-              <TextField id="delivery-giver" label="Entrega (nombre)" value={giver} onChange={setGiver} error={errors.giver} />
-              <TextField id="delivery-giver-position" label="Cargo de quien entrega" optional value={giverPosition} onChange={setGiverPosition} />
-              <TextField id="delivery-giver-unit" label="Unidad de quien entrega" optional value={giverUnit} onChange={setGiverUnit} />
+              <TextField id="delivery-giver" label="Entrega (nombre)" value={giver} onChange={setGiver} error={errors.giver} suggestions={[...new Set(givers.map(person => person.name))]} />
+              <TextField id="delivery-giver-position" label="Cargo de quien entrega" optional value={giverPosition} onChange={setGiverPosition} suggestions={[...new Set(giverDetails.flatMap(person => person.position ? [person.position] : []))]} />
+              <TextField id="delivery-giver-unit" label="Unidad de quien entrega" optional value={giverUnit} onChange={setGiverUnit} suggestions={[...new Set(giverDetails.flatMap(person => person.unit ? [person.unit] : []))]} />
               <TextField id="delivery-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} />
             </div>
           </fieldset>

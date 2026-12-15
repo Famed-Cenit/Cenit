@@ -6,9 +6,9 @@ import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { assetAltaEntries, assetAltaForm, type AssetData, type AssetDetail, type AssetKind, type Person } from '@cenit/contracts/assets';
 import { createAsset, getAsset, updateAsset } from '../api/assets.js';
 import { kindOrder, kinds, today, usesSerial } from '../model/labels.js';
-import { assetCatalog, predictCatalog, suggestAssets } from '../model/icons.js';
-import { Combobox } from '../../../shared/components/Combobox.js';
-import { AssetTile, BackLink, DateBlock, LoadState, TextField, focusFirstError, missingMessage, nullable, useAssetSummary } from '../components/AssetsUi.js';
+import { assetIcon, predictCatalog, suggestAssets } from '../model/icons.js';
+import { Combobox, plain } from '../../../shared/components/Combobox.js';
+import { AssetTile, BackLink, DateBlock, LoadState, TextField, assetOptionValues, focusFirstError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
 import { PersonPicker, PurchasePicker, type LinkedPurchase } from '../components/Pickers.js';
 import { FormPreview } from '../components/Documents.js';
 import template from '../components/alta-template.png';
@@ -44,8 +44,23 @@ function Form({ asset }: { asset?: AssetDetail }) {
   const [busy, setBusy] = useState(false), operation = useRef(crypto.randomUUID());
   // El tipo sigue a la descripción mientras no se elija a mano (y nunca al editar un bien ya registrado).
   const [kindChosen, setKindChosen] = useState(!!asset);
-  const describe = (value: string) => { set('description')(value); const item = kindChosen ? undefined : predictCatalog(value); if (item) set('kind')(item.kind); };
-  const locations = useAssetSummary().data?.locations ?? [];
+  const options = useAssetFormOptions();
+  const searchDescription = plain(draft.description.trim());
+  const savedDescriptions = (options?.attributes ?? []).filter(option => option.field === 'description');
+  const inventoryMatches = savedDescriptions.filter(option => searchDescription.length >= 2 && plain(option.value).includes(searchDescription)).slice(0, 8)
+    .map(option => ({ name: option.value, kind: option.kind, icon: assetIcon(option.value, option.kind), group: 'Del inventario' }));
+  const descriptionOptions = new Map(inventoryMatches.map(item => [`${item.kind}:${plain(item.name)}`, item]));
+  for (const item of suggestAssets(draft.description)) {
+    const key = `${item.kind}:${plain(item.name)}`;
+    if (!descriptionOptions.has(key)) descriptionOptions.set(key, { ...item, group: 'Nombres habituales' });
+  }
+  const describe = (value: string) => {
+    set('description')(value);
+    if (kindChosen) return;
+    const exact = savedDescriptions.filter(option => plain(option.value) === plain(value.trim()));
+    const predicted = exact.length === 1 ? exact[0]?.kind : exact.length ? undefined : predictCatalog(value)?.kind;
+    if (predicted) set('kind')(predicted);
+  };
   const [purchase, setPurchase] = useState<LinkedPurchase | null>(asset?.purchase ?? null), [purchaseText, setPurchaseText] = useState('');
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!custodian || !!purchaseText.trim();
   const discard = useCallback(() => {}, []);
@@ -104,8 +119,8 @@ function Form({ asset }: { asset?: AssetDetail }) {
               <label htmlFor="asset-description">Descripción</label>
               <div className="assets-describe"><AssetTile description={draft.description} kind={draft.kind} />
                 <Combobox id="asset-description" className="cenit-input" value={draft.description} onValueChange={describe} filter={false} placeholder="Escribe qué es; por ejemplo: notebook, microscopio, camilla"
-                  options={suggestAssets(draft.description).map(item => { const Icon = item.icon; return { value: item.name, label: kinds[item.kind].short, icon: <span className="assets-icon assets-icon--sm" aria-hidden="true"><Icon size={18} weight="duotone" /></span> }; })}
-                  onPick={option => { const item = assetCatalog.find(candidate => candidate.name === option.value); if (item) set('kind')(item.kind); }}
+                  options={[...descriptionOptions].map(([id, item]) => { const Icon = item.icon; return { value: item.name, id, group: item.group, label: kinds[item.kind].short, icon: <span className="assets-icon assets-icon--sm" aria-hidden="true"><Icon size={18} weight="duotone" /></span> }; })}
+                  onPick={option => { const item = descriptionOptions.get(option.id!); if (item) set('kind')(item.kind); }}
                   aria-invalid={!!errors.description || undefined} aria-describedby={errors.description ? 'asset-description-error' : undefined} />
               </div>
               {errors.description && <p className="assets-error" id="asset-description-error">{errors.description}</p>}
@@ -121,18 +136,18 @@ function Form({ asset }: { asset?: AssetDetail }) {
             <legend>2. Datos del bien</legend>
             <div className="assets-grid">
               {usesSerial(draft.kind) && <>
-                <TextField id="asset-brand" label="Marca" optional value={draft.brand} onChange={set('brand')} />
-                <TextField id="asset-model" label="Modelo" optional value={draft.model} onChange={set('model')} />
+                <TextField id="asset-brand" label="Marca" optional value={draft.brand} onChange={set('brand')} suggestions={assetOptionValues(options, draft.kind, 'brand')} />
+                <TextField id="asset-model" label="Modelo" optional value={draft.model} onChange={set('model')} suggestions={assetOptionValues(options, draft.kind, 'model')} />
                 <TextField id="asset-serial" label="Número de serie" optional value={draft.serialNumber} onChange={set('serialNumber')} hint="Aparece en la etiqueta del equipo o en la factura." />
               </>}
               {draft.kind === 'mueble' && <>
-                <TextField id="asset-furniture" label="Tipo de mueble" optional value={draft.furnitureType} onChange={set('furnitureType')} placeholder="Escritorio, silla, estante…" />
-                <TextField id="asset-material" label="Material" optional value={draft.material} onChange={set('material')} />
+                <TextField id="asset-furniture" label="Tipo de mueble" optional value={draft.furnitureType} onChange={set('furnitureType')} suggestions={assetOptionValues(options, draft.kind, 'furnitureType')} placeholder="Escritorio, silla, estante…" />
+                <TextField id="asset-material" label="Material" optional value={draft.material} onChange={set('material')} suggestions={assetOptionValues(options, draft.kind, 'material')} />
                 <TextField id="asset-dimensions" label="Medidas" optional value={draft.dimensions} onChange={set('dimensions')} placeholder="Ancho × fondo × alto" />
               </>}
               {draft.kind === 'construccion' && <>
                 <TextField id="asset-area" label="Superficie" optional value={draft.area} onChange={set('area')} placeholder="Por ejemplo: 12 m²" />
-                <TextField id="asset-material" label="Materiales" optional value={draft.material} onChange={set('material')} />
+                <TextField id="asset-material" label="Materiales" optional value={draft.material} onChange={set('material')} suggestions={assetOptionValues(options, draft.kind, 'material')} />
               </>}
               <TextField id="asset-quantity" label="Cantidad" value={draft.quantity} onChange={set('quantity')} error={errors.quantity} inputMode="numeric" />
               <ValueField id="asset-value" value={draft.unitValue} onChange={set('unitValue')} date={purchase?.recordDate ?? draft.registeredOn} />
@@ -148,7 +163,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
           {!asset && <fieldset>
             <legend>3. ¿Dónde queda y quién lo tiene?</legend>
             <div className="assets-grid">
-              <TextField id="asset-location" label="Ubicación" value={draft.location} onChange={set('location')} error={errors.location} suggestions={locations} placeholder="Recinto, pabellón o unidad" />
+              <TextField id="asset-location" label="Ubicación" value={draft.location} onChange={set('location')} error={errors.location} suggestions={options?.locations ?? []} placeholder="Recinto, pabellón o unidad" />
               <DateBlock id="asset-date" label="Fecha de alta" value={draft.registeredOn} onChange={set('registeredOn')} error={errors.registeredOn} />
               <div className="assets-wide"><PersonPicker id="asset-custodian" label="Responsable (opcional)" value={custodian} onChange={setCustodian} />
                 <p className="assets-sub" style={{ marginTop: 6 }}>Si todavía no se entrega a nadie, déjalo en blanco. Después puedes usar «Entregar» y se generará el acta.</p></div>

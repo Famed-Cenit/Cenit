@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type {
-  AssetDetail, AssetEvent, AssetListItem, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan,
+  AssetDetail, AssetEvent, AssetFormOptions, AssetListItem, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan,
   Delivery, DeliveryListResponse, DocumentItem, DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, UpdateAsset,
 } from '@cenit/contracts/assets';
 import { assetKinds } from '@cenit/contracts/assets';
@@ -94,6 +94,27 @@ export class AssetRepository {
       return { total: counts.total, onLoan: counts.on_loan, overdue: counts.overdue, dueSoon: other.due_soon, review: counts.review, unassigned: counts.unassigned,
         assigned: counts.assigned, kinds: assetKinds.map(kind => ({ kind, count: byKind.get(kind) ?? 0 })),
         deliveries: other.deliveries, loans: other.loans, people: other.people, peopleReview: other.people_review, locations: locations.map(row => row.location) };
+    }, true);
+  }
+
+  async formOptions(): Promise<AssetFormOptions> {
+    return this.transaction(async db => {
+      const locations = await db.query<{ value: string }>(`SELECT value FROM (
+        SELECT location AS value FROM cenit.assets
+        UNION SELECT location_from FROM cenit.asset_events
+        UNION SELECT location_to FROM cenit.asset_events
+        UNION SELECT location FROM cenit.asset_loans
+        UNION SELECT destination FROM cenit.asset_deliveries
+      ) places WHERE value IS NOT NULL AND value <> 'Sin ubicación informada' ORDER BY value`);
+      const attributes = await db.query<AssetFormOptions['attributes'][number]>(`SELECT DISTINCT a.kind,option.field,option.value
+        FROM cenit.assets a CROSS JOIN LATERAL (VALUES
+          ('description',a.description),('brand',a.brand),('model',a.model),('furnitureType',a.furniture_type),('material',a.material)
+        ) AS option(field,value) WHERE option.value IS NOT NULL ORDER BY option.value,a.kind,option.field`);
+      const givers = await db.query<AssetFormOptions['givers'][number]>(`SELECT DISTINCT giver_name AS name,giver_position AS position,giver_unit AS unit
+        FROM cenit.asset_deliveries ORDER BY name,position,unit`);
+      const authorizers = await db.query<AssetFormOptions['authorizers'][number]>(`SELECT DISTINCT authorizer_name AS name,authorizer_unit AS unit
+        FROM cenit.asset_loans ORDER BY name,unit`);
+      return { locations: locations.rows.map(row => row.value), attributes: attributes.rows, givers: givers.rows, authorizers: authorizers.rows };
     }, true);
   }
 

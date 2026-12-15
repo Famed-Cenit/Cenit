@@ -119,6 +119,22 @@ test('comisión: valida con teclado y descarga el PDF real', async ({ page }) =>
   expect(content).toContain('<4D4152CD4120454A454D504C4F> Tj');
   expect(content).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
   await expect(page.getByText('María Ejemplo', { exact: true }).first()).toBeVisible();
+  const next = await page.context().newPage();
+  await next.goto('/administracion/personal/permiso');
+  await next.getByLabel('Nombre del funcionario', { exact: true }).fill('ejemplo maria');
+  await next.getByRole('option', { name: /^María Ejemplo.*Facultad ficticia/ }).click();
+  await expect(next.getByLabel('Unidad en que trabaja', { exact: true })).toHaveValue('Facultad ficticia');
+  await expect(next.getByLabel('RUT', { exact: true })).toHaveValue('');
+  const nextCommission = await page.context().newPage();
+  await nextCommission.goto('/administracion/personal/comision');
+  await section(nextCommission, 'Financiamiento').click();
+  for (const [code, value] of Object.entries({ institución: '0001', organización: '02', unidad: '000003', proyecto: '00000004' })) {
+    const input = nextCommission.getByLabel(`Fuente 1, ${code}`, { exact: true });
+    await input.click();
+    await nextCommission.getByRole('option', { name: value, exact: true }).click();
+    await expect(input).toHaveValue(value);
+  }
+  await expect(nextCommission.getByLabel('Fuente 1, porcentaje', { exact: true })).toHaveValue('');
 });
 
 const unprintable = /un carácter que no se puede imprimir en el documento\./;
@@ -316,9 +332,8 @@ const leaveEndpoint = '**/api/v1/personnel/leave-requests/pdf';
 async function fillLeave(page: Page) {
   await login(page, 'administrativo');
   await page.goto('/administracion/personal/permiso');
-  await page.getByLabel('Nombre del funcionario', { exact: true }).fill('Camila');
-  await page.getByRole('option', { name: /Camila Soto Araya/ }).click();
-  await expect(page.getByLabel('RUT', { exact: true })).toHaveValue('15.482.903-2');
+  await page.getByLabel('Nombre del funcionario', { exact: true }).fill('Camila Soto Araya');
+  await page.getByLabel('Unidad en que trabaja', { exact: true }).fill('Facultad ficticia');
   await page.getByLabel('RUT', { exact: true }).fill('154829032');
   await expect(page.getByLabel('RUT', { exact: true })).toHaveValue('15.482.903-2');
   await page.getByRole('button', { name: 'Continuar a Permiso' }).click();
@@ -353,6 +368,11 @@ test('permiso: valida con teclado, pide horario sólo por hora y descarga el PDF
   expect(content).toContain('<43414D494C4120534F544F204152415941> Tj');
   expect(content).toContain('<30393A3135> Tj');
   expect(content).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
+  const next = await page.context().newPage();
+  await next.goto('/administracion/personal/comision');
+  await next.getByLabel('Nombre completo', { exact: true }).fill('15482903-2');
+  await next.getByRole('option', { name: /^Camila Soto Araya.*Facultad ficticia/ }).click();
+  await expect(next.getByLabel('Unidad o dependencia', { exact: true })).toHaveValue('Facultad ficticia');
 });
 
 test('permiso: errores del servidor vuelven al campo y conservan los datos', async ({ page }) => {
