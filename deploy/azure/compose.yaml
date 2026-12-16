@@ -71,6 +71,7 @@ services:
     environment:
       NODE_ENV: production
       APP_ENV: demo
+      CENIT_ENV: ${CENIT_ENV:?}
       HOST: 0.0.0.0
       PORT: '3000'
       AUTH_COOKIE_SECURE: 'true'

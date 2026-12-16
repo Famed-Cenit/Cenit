@@ -13,3 +13,22 @@ it('excepciones locales individuales requieren entorno y orígenes loopback, nun
   for(const extra of [{NODE_ENV:'production'},{APP_ENV:'staging'},{APP_ENV:'production'},{AUTH_ALLOWED_ORIGINS:'https://cenit.example'},{AUTH_ALLOWED_ORIGINS:''}]) expect(()=>readGoogleEmailPolicy({...env,...extra})).toThrow();
   expect(()=>readGoogleEmailPolicy({...env,AUTH_GOOGLE_LOCAL_EMAILS:'*@gmail.com,invalid'})).toThrow();
 });
+
+it('staging admite sólo excepciones exactas de su configuración privada', () => {
+  const env = {
+    CENIT_ENV: 'staging', NODE_ENV: 'production', APP_ENV: 'demo',
+    AUTH_GOOGLE_STAGING_EMAILS: ' admin.demo@gmail.com, estudiante.demo@gmail.com, docente.demo@gmail.com ',
+  };
+  const allowed = readGoogleEmailPolicy(env);
+  for (const email of ['ADMIN.DEMO@gmail.com', 'estudiante.demo@gmail.com', 'docente.demo@gmail.com', 'docente@ucn.cl']) {
+    expect(allowed(email)).toBe(true);
+  }
+  for (const email of ['otro@gmail.com', 'admin.demo+otro@gmail.com', 'admin.demo@gmail.com.evil.invalid']) {
+    expect(allowed(email)).toBe(false);
+  }
+  for (const overrides of [{ CENIT_ENV: 'production' }, { CENIT_ENV: undefined }, { NODE_ENV: 'test' }, { APP_ENV: 'test' }]) {
+    expect(() => readGoogleEmailPolicy({ ...env, ...overrides })).toThrow();
+  }
+  expect(() => readGoogleEmailPolicy({ ...env, AUTH_GOOGLE_STAGING_EMAILS: '*@gmail.com' })).toThrow();
+  expect(readGoogleEmailPolicy({ CENIT_ENV: 'production', NODE_ENV: 'production', APP_ENV: 'demo' })('admin.demo@gmail.com')).toBe(false);
+});
