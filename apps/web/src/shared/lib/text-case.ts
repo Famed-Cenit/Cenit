@@ -21,6 +21,9 @@ export const sentenceCase = (text: string) => isAllCaps(text)
 const areaNames = new Map([['CLINICA', 'Clínica'], ['CIENCIAS BIOMEDICAS', 'Ciencias Biomédicas'], ['SALUD PUBLICA', 'Salud Pública']]);
 /** Nombre de unidad de la columna UNIDAD: «SALUD PUBLICA» → «Salud Pública», «FAMED» sigue igual. */
 export const areaName = (area: string) => areaNames.get(area) ?? sentenceCase(area);
+/** Lo contrario de sentenceCase / areaName, para guardar la copia como llega de la planilla: «Salud Pública» → «SALUD PUBLICA». */
+export const storedText = upper;
+export const storedAreaName = (area: string) => [...areaNames].find(([, shown]) => shown === area)?.[0] ?? upper(area);
 
 /** Para nombres de catálogo: una palabra corta o un código en mayúsculas es una sigla («VAEA», «CIMET_UCN») y no se toca. */
 export const catalogName = (name: string) => name.includes(' ') || /^\p{L}{8,}$/u.test(name) ? sentenceCase(name) : name;

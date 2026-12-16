@@ -83,7 +83,8 @@ test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter
   await expect(page.locator('#purchase-record-rut-hint')).toHaveText('Del texto de la solicitud');
   await expect(field(page, 'bi')).toHaveValue('31');
   await expect(field(page, 'documentType')).toHaveValue('Honorarios');
-  await expect(field(page, 'area')).toHaveValue('Salud Pública');
+  // El código de unidad leído en el centro de costos manda sobre el departamento del detalle: el nombre sale del catálogo.
+  await expect(field(page, 'area')).toHaveValue('Decanatura Facultad de Medicina');
   await expect(page.getByRole('img', { name: /^Recorte de la captura: / })).toBeVisible();
   await expect(queue.getByText('Lista para guardar', { exact: true })).toBeVisible();
   expect(saves).toHaveLength(0);
@@ -104,7 +105,7 @@ test('capturas: valida cada archivo, las lee de a una y guarda la cola con Enter
   await page.getByRole('button', { name: /^Guardar y seguir/ }).click();
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]!.origin).toMatchObject({ type: 'image_capture', receipt: 'A'.repeat(43) });
-  expect(saves[0]!.record).toMatchObject({ requestNumber: 'CAP-001', recordDate: '2026-11-20', rut: '76918240-3', bi: '31', documentType: 'HONORARIOS', area: 'SALUD PUBLICA', paymentSituation: 'PENDIENTE' });
+  expect(saves[0]!.record).toMatchObject({ requestNumber: 'CAP-001', recordDate: '2026-11-20', rut: '76918240-3', bi: '31', documentType: 'HONORARIOS', area: 'Decanatura Facultad de Medicina', paymentSituation: 'PENDIENTE' });
   // La segunda no trae RUT: no es un dato necesario, así que no hay aviso y el foco queda en el primer campo.
   await expect(page.locator('#purchase-record-rut-hint')).toHaveCount(0);
   await expect(field(page, 'requestNumber')).toHaveValue('CAP-002');

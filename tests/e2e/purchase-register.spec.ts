@@ -190,7 +190,7 @@ test('registrar a mano: guarda la fila con sugerencias, abre su ficha y muestra 
   await expect(sheet).toContainText(`Solicitud ${number}`);
   const id = new URL(page.url()).pathname.split('/').at(-1)!;
   const saved = (await (await page.request.get(`/api/v1/purchases/${id}`)).json()).data;
-  expect(saved.record).toMatchObject({ requestNumber: number, totalAmount: '9007199254740993', documentType: 'HONORARIOS', bi: '27', rut: '76918240-3', area: 'DECANATURA FACULTAD DE MEDICINA',
+  expect(saved.record).toMatchObject({ requestNumber: number, totalAmount: '9007199254740993', documentType: 'HONORARIOS', bi: '27', rut: '76918240-3', area: 'Decanatura Facultad de Medicina',
     unitCode: '270101', projectCode: '00000000', accountingCode: '410103', paymentSituation: 'PENDIENTE', document: 'SISTEMA DE COMPRAS' });
   const sync = sheet.getByRole('region', { name: 'Sincronización con Google Sheets', exact: true });
   await expect(sync).toContainText('Pendiente de sincronización');

@@ -1,5 +1,5 @@
 import type { PurchaseDraft } from '@cenit/contracts/purchases';
-import { areaName, companyName, isAllCaps, personName, sentenceCase } from '../../../shared/lib/text-case.js';
+import { areaName, companyName, isAllCaps, personName, sentenceCase, storedAreaName, storedText } from '../../../shared/lib/text-case.js';
 import { suggestDescriptionFormat } from './description-format.js';
 
 type Record = PurchaseDraft['record'];
@@ -9,6 +9,19 @@ const keep = <T extends string | null>(value: T, format: (text: string) => strin
 export function normalizeListValues(record: Record): Record {
   return { ...record, document: keep(record.document, sentenceCase), documentType: keep(record.documentType, sentenceCase),
     area: keep(record.area, areaName), item: keep(record.item, sentenceCase) };
+}
+
+// Vuelve a la forma guardada sólo lo que normalizeListValues pudo haber producido; un texto escrito a mano con otra forma se deja como está.
+const stored = <T extends string | null>(value: T, format: (text: string) => string, restore: (text: string) => string) => {
+  if (!value) return value;
+  const original = restore(value);
+  return (format(original) === value ? original : value) as T;
+};
+
+/** La pantalla muestra los valores de lista cerrada en escritura normal, pero la copia guardada conserva las mayúsculas de la planilla. */
+export function restoreListValues(record: Record): Record {
+  return { ...record, document: stored(record.document, sentenceCase, storedText), documentType: stored(record.documentType, sentenceCase, storedText),
+    area: stored(record.area, areaName, storedAreaName), item: stored(record.item, sentenceCase, storedText) };
 }
 
 /**

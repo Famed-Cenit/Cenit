@@ -384,7 +384,7 @@ for (const role of ['docente', 'estudiante']) {
     await expect(sources.getByText('Revisada por el equipo.', { exact: true })).toHaveCount(2);
     await expect(sources.locator('time')).toHaveText(['20/10/2026', '20/10/2026']);
     await expect(detail).not.toContainText('Validada institucionalmente.');
-    await expect(page.getByLabel('Relaciones resaltadas')).toContainText('Directa');
+    await expect(page.getByLabel('Relaciones resaltadas')).toContainText('Directos');
     await expect(page.getByLabel('Relaciones resaltadas')).not.toContainText('Relaciones por confirmar');
     for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -535,7 +535,7 @@ test('estudiante consulta RUT, estados e intentos propios y el docente ve el mis
   await expect(first).toContainText('Aprobada');
   await expect(first).not.toContainText('5,2');
   await expect(first.locator('.academic-course__name')).toHaveText('Cs. alimentos');
-  await expect(first).toHaveAccessibleDescription('Aprobada 7 SCT');
+  await expect(first).toHaveAccessibleDescription('Intento 2. Aprobada 7 SCT');
   await first.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Ciencia de los alimentos', exact: true })).toBeVisible();
