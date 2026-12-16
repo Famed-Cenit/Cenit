@@ -650,7 +650,7 @@ describe('registro histórico y sincronización durable de Sheets', () => {
     remote.unavailable = true;
     await sync.deliver(target, jobs => writer.send(jobs));
     expect((await sync.status(target, saved.record.id)).data.status).toBe('error');
-    const assignment = (await pool.query('SELECT header_row,item_rows FROM cenit.purchase_sheets_delivery WHERE spreadsheet_id=$1 AND purchase_id=$2', [target, saved.record.id])).rows[0];
+    const assignment = (await pool.query('SELECT header_row FROM cenit.purchase_sheets_delivery WHERE spreadsheet_id=$1 AND purchase_id=$2', [target, saved.record.id])).rows[0];
     remote.unavailable = false; remote.loseNextResponse = true;
     await pool.query('UPDATE cenit.purchase_sheets_delivery SET next_attempt_at=now() WHERE spreadsheet_id=$1', [target]);
     await sync.deliver(target, jobs => writer.send(jobs));
@@ -661,7 +661,6 @@ describe('registro histórico y sincronización durable de Sheets', () => {
     await sync.deliver(target, jobs => writer.send(jobs));
     expect((await sync.status(target, saved.record.id)).data.status).toBe('synced');
     expect(remote.sheet('Compras').rows.size).toBe(2);
-    expect(remote.sheet('Ítems').rows.size).toBe(input.lines.length + 1);
     await purchases.validate(saved.record.id, 1, actor);
     await sync.deliver(target, jobs => writer.send(jobs));
     const headers = remote.sheet('Compras').rows.get(1)!;
@@ -676,6 +675,5 @@ describe('registro histórico y sincronización durable de Sheets', () => {
     await sync.deliver(target, jobs => writer.send(jobs));
     expect((await sync.status(target, saved.record.id)).data.status).toBe('synced');
     expect(remote.sheet('Compras').rows.get(assignment.header_row)!.every(value => value === '')).toBe(true);
-    for (const row of assignment.item_rows) expect(remote.sheet('Ítems').rows.get(row)!.every(value => value === '')).toBe(true);
   });
 });

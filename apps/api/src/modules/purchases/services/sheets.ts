@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { GoogleAuth } from 'google-auth-library';
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { administrativeFields, headerFields, lineFields, purchaseFieldLabels } from '@cenit/contracts/purchases';
 import type { SheetsJob, PurchaseSheetsRepository } from '../repositories/sheets.js';
 
 export type SheetsCall = (path: string, body?: unknown) => Promise<unknown>;
@@ -10,20 +9,26 @@ const metaSchema = Type.Object({ sheets: Type.Array(Type.Object({ properties: Ty
   sheetId: Type.Integer(), title: Type.String(), gridProperties: Type.Object({ rowCount: Type.Integer(), columnCount: Type.Integer() }),
 }), protectedRanges: Type.Optional(Type.Array(Type.Object({ description: Type.Optional(Type.String()) }))) })) });
 const valuesSchema = Type.Object({ valueRanges: Type.Array(Type.Object({ values: Type.Optional(Type.Array(Type.Array(Type.Union([Type.String(), Type.Number(), Type.Boolean()])))) })) });
-const headerKeys = Object.keys(headerFields), adminKeys = Object.keys(administrativeFields), lineKeys = Object.keys(lineFields);
+// The first 15 columns follow the client's Excel so it can be imported; Cenit control columns come last.
 const columns = {
-  Compras: ['ID Cenit', ...headerKeys.map(key => purchaseFieldLabels[key]!), ...adminKeys.map(key => purchaseFieldLabels[key]!),
-    'Procedencia', 'Ejemplo', 'Registrado el', 'Registrado por', 'Revisión local', 'Revisado el', 'Revisado por', 'Versión', 'ID extracción', 'Procesador', 'Procesado el'],
-  Ítems: ['ID Cenit', 'Ítem', ...lineKeys.map(key => purchaseFieldLabels[key]!)],
+  Compras: ['Fecha', 'Documento', 'Nº Documento', 'PROVEEDOR', 'DETALLE', 'Monto', 'Tipo documento', 'bi', 'Unidad', 'Código del Proyecto',
+    'Código Contable', 'RUT', 'UNIDAD', 'ITEM', 'Situación de pago',
+    'ID Cenit', 'Procedencia', 'Ejemplo', 'Registrado el', 'Registrado por', 'Revisión local', 'Revisado el', 'Revisado por', 'Versión', 'ID extracción', 'Procesador', 'Procesado el'],
 };
-const titles = ['Compras', 'Ítems'] as const;
+const idColumn = columns.Compras.indexOf('ID Cenit');
+const titles = ['Compras'] as const;
 const protection = 'Cenit: datos administrados';
-const fields = (keys: string[], data: Record<string, string | null>) => keys.map(key => data[key] ?? '');
+// Line values that differ between items are joined so a purchase stays in a single row.
+const joined = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => !!value))].join(' / ');
 
 function headerValues(job: SheetsJob): string[] {
   const r = job.record;
-  return !r ? [] : [job.id, ...fields(headerKeys, r.header), ...fields(adminKeys, r.administrative), r.source, r.exampleId ?? '',
-    r.createdAt, r.createdBy.name, r.reviewStatus, r.reviewedAt ?? '', r.reviewedBy?.name ?? '', String(r.version),
+  if (!r) return [];
+  const lines = (key: 'provider' | 'unitCode' | 'projectCode' | 'accountingCode') => joined(r.lines.map(line => line[key]));
+  return [r.header.sentDate ?? '', r.administrative.document ?? '', r.header.requestNumber ?? '', lines('provider'), r.header.description ?? '',
+    r.header.totalAmount ?? '', r.administrative.documentType ?? '', r.administrative.bi ?? '', lines('unitCode'), lines('projectCode'),
+    lines('accountingCode'), r.administrative.rut ?? '', r.administrative.unitName ?? '', r.administrative.item ?? '', r.administrative.paymentSituation ?? '',
+    job.id, r.source, r.exampleId ?? '', r.createdAt, r.createdBy.name, r.reviewStatus, r.reviewedAt ?? '', r.reviewedBy?.name ?? '', String(r.version),
     r.capture?.extractionId ?? '', r.capture?.processorVersion ?? '', r.capture?.processedAt ?? ''];
 }
 
@@ -34,12 +39,8 @@ export class GoogleSheetsWriter {
     const metadata = await this.call('?fields=sheets(properties,protectedRanges(description))');
     if (!Value.Check(metaSchema, metadata)) throw new Error('SHEETS_INVALID_RESPONSE');
     const requests: unknown[] = [];
-    const updates: { title: typeof titles[number]; row: number; id: string; position?: number; values: string[] }[] = [];
-    for (const job of jobs) {
-      if (job.headerRow) updates.push({ title: 'Compras', row: job.headerRow, id: job.id, values: headerValues(job) });
-      job.itemRows.forEach((row, i) => updates.push({ title: 'Ítems', row, id: job.id, position: i + 1,
-        values: job.record?.lines[i] ? [job.id, String(i + 1), ...fields(lineKeys, job.record.lines[i]!)] : [] }));
-    }
+    const updates: { title: typeof titles[number]; row: number; id: string; values: string[] }[] = [];
+    for (const job of jobs) if (job.headerRow) updates.push({ title: 'Compras', row: job.headerRow, id: job.id, values: headerValues(job) });
     const sheets = new Map<typeof titles[number], number>();
     const reads: { title: typeof titles[number]; start: number; end: number }[] = [];
     for (const [index, title] of titles.entries()) {
@@ -83,8 +84,7 @@ export class GoogleSheetsWriter {
             if (JSON.stringify(current) !== JSON.stringify(columns[range.title])) throw new Error('SHEETS_LAYOUT_CHANGED');
           } else {
             const expected = updates.find(update => update.title === range.title && update.row === row)!;
-            if (current.some(value => value !== '') && (current[0] !== expected.id ||
-              expected.position !== undefined && String(current[1]) !== String(expected.position))) throw new Error('SHEETS_LAYOUT_CHANGED');
+            if (current.some(value => value !== '') && current[idColumn] !== expected.id) throw new Error('SHEETS_LAYOUT_CHANGED');
           }
         }
       }

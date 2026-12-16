@@ -7,7 +7,7 @@ export async function enqueuePurchaseSheets(db: Pick<PoolClient, 'query'>, id: s
     ON CONFLICT(purchase_id) DO UPDATE SET generation=purchase_sheets_outbox.generation+1`, [id]);
 }
 
-export type SheetsJob = { id: string; generation: number; headerRow: number | null; itemRows: number[]; record: PurchaseRecord | null };
+export type SheetsJob = { id: string; generation: number; headerRow: number | null; record: PurchaseRecord | null };
 export class PurchaseSheetsRepository {
   constructor(private readonly pool: Pool, private readonly purchases: PurchaseRepository) {}
 
@@ -31,25 +31,23 @@ export class PurchaseSheetsRepository {
       if (!locked) return;
       // Also includes copies written by a previous image after the migration.
       await db.query('INSERT INTO cenit.purchase_sheets_outbox(purchase_id) SELECT id FROM cenit.purchase_requests ON CONFLICT DO NOTHING');
-      const pending = await db.query(`SELECT q.purchase_id,q.generation,d.header_row,d.item_rows FROM cenit.purchase_sheets_outbox q
+      const pending = await db.query(`SELECT q.purchase_id,q.generation,d.header_row FROM cenit.purchase_sheets_outbox q
         LEFT JOIN cenit.purchase_sheets_delivery d ON d.purchase_id=q.purchase_id AND d.spreadsheet_id=$1
         WHERE q.generation > coalesce(d.synced_generation,0) AND (d.next_attempt_at IS NULL OR d.next_attempt_at <= now())
         ORDER BY q.purchase_id LIMIT 10`, [spreadsheetId]);
       if (!pending.rowCount) return;
       const jobs: SheetsJob[] = [];
       for (const row of pending.rows) jobs.push({ id: row.purchase_id, generation: row.generation,
-        headerRow: row.header_row ?? null, itemRows: row.item_rows ?? [], record: await this.purchases.get(row.purchase_id) });
+        headerRow: row.header_row ?? null, record: await this.purchases.get(row.purchase_id) });
       await db.query('BEGIN');
       try {
-        const maxima = (await db.query(`SELECT coalesce(max(header_row),1)::int AS header_row,
-          coalesce((SELECT max(r) FROM cenit.purchase_sheets_delivery CROSS JOIN LATERAL unnest(item_rows) r WHERE spreadsheet_id=$1),1)::int AS item_row
+        const maxima = (await db.query(`SELECT coalesce(max(header_row),1)::int AS header_row
           FROM cenit.purchase_sheets_delivery WHERE spreadsheet_id=$1`, [spreadsheetId])).rows[0];
-        let header = maxima.header_row, item = maxima.item_row;
+        let header = maxima.header_row;
         for (const job of jobs) {
           if (job.record && !job.headerRow) job.headerRow = ++header;
-          while (job.itemRows.length < (job.record?.lines.length ?? 0)) job.itemRows.push(++item);
-          await db.query(`INSERT INTO cenit.purchase_sheets_delivery(spreadsheet_id,purchase_id,header_row,item_rows) VALUES($1,$2,$3,$4)
-            ON CONFLICT(spreadsheet_id,purchase_id) DO UPDATE SET header_row=excluded.header_row,item_rows=excluded.item_rows`, [spreadsheetId, job.id, job.headerRow, job.itemRows]);
+          await db.query(`INSERT INTO cenit.purchase_sheets_delivery(spreadsheet_id,purchase_id,header_row) VALUES($1,$2,$3)
+            ON CONFLICT(spreadsheet_id,purchase_id) DO UPDATE SET header_row=excluded.header_row`, [spreadsheetId, job.id, job.headerRow]);
         }
         await db.query('COMMIT');
       } catch (error) { await db.query('ROLLBACK'); throw error; }
