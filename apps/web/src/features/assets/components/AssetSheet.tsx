@@ -16,7 +16,8 @@ import { documentPath, getAsset } from '../api/assets.js';
 import { kinds, sheetTones, statuses } from '../model/labels.js';
 import { ConditionChip, conditionOf } from './ValueCondition.js';
 import { amountLabel } from '../../purchases/model/fields.js';
-import { Avatar, PdfButton, StatusChip, useAssetSummary } from './AssetsUi.js';
+import { AssetTile, Avatar, PdfButton, StatusChip, useAssetFormOptions } from './AssetsUi.js';
+import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { RelocateButton, ReturnLoanButton } from './Movements.js';
 import { LoanDue, SheetBodyLoading, SheetError, SheetFooterLoading, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
@@ -62,7 +63,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
   const heading = useRef<HTMLHeadingElement>(null);
   const from = (useLocation().state as { from?: { label: string } } | null)?.from;
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: ({ signal }) => getAsset(id, signal) });
-  const locations = useAssetSummary().data?.locations ?? [];
+  const locations = useAssetFormOptions()?.locations ?? [];
   const asset = query.isError ? undefined : query.data;
   const state = query.isError ? 'error' : asset ? 'ready' : 'loading';
   const loan = asset?.loan;
@@ -71,6 +72,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
     eyebrow={asset && <>{asset.code}{asset.inventoryNumber ? ` · N° inventario ${asset.inventoryNumber}` : ''} · {kinds[asset.kind].label}</>}
     tone={asset && sheetTones[statuses[asset.status].tone]}
     header={<SheetIdentity state={state} titleId="asset-sheet-title" headingRef={heading} loadingTitle="Ficha del bien" title={asset?.description}
+        icon={asset ? <AssetTile description={asset.description} kind={asset.kind} size="lg" late={asset.status === 'vencido'} /> : state === 'loading' ? <Skeleton width="52px" height="52px" /> : undefined}
         subtitle={asset && [asset.kind === 'mueble' || asset.kind === 'construccion' ? null : [asset.brand, asset.model].filter(Boolean).join(' '), asset.quantity > 1 ? `× ${asset.quantity}` : null].filter(Boolean).join(' · ')} />}
     summary={<SheetStatusRow state={state}>{asset && (loan ? <LoanDue dueOn={loan.dueOn} action={<ReturnLoanButton loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} primary />} /> : <>
         <StatusChip status={asset.status} />
@@ -123,7 +125,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
             <span className={`assets-dot assets-dot--${event.kind}`}><EventIcon size={15} aria-hidden="true" /></span>
             <div><strong>{text.title}</strong>{text.detail && <p>{text.detail}</p>}
               {event.document && <Link to={`/administracion/bienes/${event.document.type === 'delivery' ? 'entregas' : 'prestamos'}/${event.document.id}`}>{event.document.type === 'delivery' ? 'Ver entrega' : 'Ver préstamo'}</Link>}</div>
-            <time dateTime={event.occurredOn} title={`Registrado por ${event.createdBy}`}>{displayDate(event.occurredOn)}</time>
+            <time dateTime={event.occurredOn}>{displayDate(event.occurredOn)}</time>
           </li>;
         })}</ol>
       </SheetCard>

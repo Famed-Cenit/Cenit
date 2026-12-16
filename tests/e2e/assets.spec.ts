@@ -5,6 +5,7 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await login(page, 'administrativo');
   const suffix = crypto.randomUUID().slice(0, 8);
   const description = `Proyector ficticio ${suffix}`, borrower = `Persona ficticia ${suffix}`;
+  const loanLocation = `Aula temporal ${suffix}`, authorizer = `Autorización ficticia ${suffix}`;
   const inventory = page.getByRole('navigation', { name: 'Sistemas administrativos' }).getByRole('link', { name: 'Bienes', exact: true });
   await inventory.click();
   await page.locator('.assets-heading').getByRole('link', { name: 'Registrar bien', exact: true }).click();
@@ -30,7 +31,11 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await page.getByRole('option', { name: `Agregar «${borrower}» como persona nueva`, exact: true }).click();
   await page.getByRole('group', { name: 'Persona nueva' }).getByRole('button', { name: 'Agregar persona', exact: true }).click();
   await expect(page.locator('.assets-picked').getByText(borrower, { exact: true })).toBeVisible();
-  await page.getByLabel('Nombre de quien autoriza', { exact: true }).fill('Autorización ficticia');
+  const useLocation = page.getByRole('combobox', { name: /Dónde se usará/ });
+  await useLocation.fill('Laboratorio');
+  await expect(page.getByRole('option', { name: 'Laboratorio ficticio', exact: true })).toBeVisible();
+  await useLocation.fill(loanLocation);
+  await page.getByLabel('Nombre de quien autoriza', { exact: true }).fill(authorizer);
   await page.getByRole('button', { name: 'Guardar préstamo', exact: true }).click();
   const loanSheet = page.getByRole('dialog');
   await expect(loanSheet.getByText(/^Préstamo N° \d+\/\d{4}/)).toBeVisible();
@@ -67,6 +72,12 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await expect(heading).toBeVisible();
   await expect(history.getByText(`Devuelto por ${borrower}`, { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Prestar', exact: true })).toBeVisible();
+  const next = await page.context().newPage();
+  await next.goto(`/administracion/bienes/prestamos/nuevo?bien=${assetPath.split('/').at(-1)}`);
+  await next.getByRole('combobox', { name: /Dónde se usará/ }).fill(suffix);
+  await expect(next.getByRole('option', { name: loanLocation, exact: true })).toBeVisible();
+  await next.getByLabel('Nombre de quien autoriza', { exact: true }).fill(suffix);
+  await expect(next.getByRole('option', { name: authorizer, exact: true })).toBeVisible();
 
   await closeSheet();
   await inventory.click();

@@ -74,7 +74,7 @@ const isoDate = (date: Date) => `${String(date.getFullYear()).padStart(4, '0')}-
 
 export type RecordSource = 'read' | 'suggested';
 export type RecordSources = Partial<Record<keyof PurchaseRecordFields, RecordSource>> & { rutFromPurchase?: string };
-export type CaptureDateSource = 'filename' | 'modified' | 'today';
+export type CaptureDateSource = 'sent' | 'filename' | 'modified' | 'today';
 export const emptyRecord = (): PurchaseDraftRecord => ({ recordDate: null, document: DEFAULT_DOCUMENT, requestNumber: null,
   provider: null, description: null, totalAmount: null, documentType: null, bi: null, unitCode: null, projectCode: null,
   accountingCode: null, rut: null, area: null, item: null, paymentSituation: DEFAULT_PAYMENT_SITUATION });
@@ -96,8 +96,10 @@ export function draftFromExtraction(response: ExtractionResponse, file: { name: 
   read('projectCode', first?.projectCode ?? account?.projectCode);
   read('accountingCode', first?.accountingCode ?? account?.accountingCode);
   const namedDate = recordDateFromFileName(file.name);
-  const dateSource = namedDate ? 'filename' : file.lastModified ? 'modified' : 'today';
-  suggest('recordDate', namedDate ?? isoDate(file.lastModified ? new Date(file.lastModified) : today));
+  // La Fecha del registro es la del «Enviado» de Oracle; sin ella (no se leyó o no existe) se usa la del archivo y, al final, la de hoy.
+  const sent = header.sentDate && validCalendarDate(header.sentDate) ? header.sentDate : null;
+  const dateSource = sent ? 'sent' : namedDate ? 'filename' : file.lastModified ? 'modified' : 'today';
+  suggest('recordDate', sent ?? namedDate ?? isoDate(file.lastModified ? new Date(file.lastModified) : today));
   suggest('rut', rutFromDescription(record.description) ?? rutFromDescription(first?.description ?? null));
   const type = documentTypeFrom(record.description, header.attachmentReference);
   suggest('documentType', type);

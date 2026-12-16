@@ -32,6 +32,6 @@ describe('normalización de montos escritos', () => {
 it('nombra recuadros y errores con las columnas de la planilla', () => {
   expect(purchaseProblemLabel('/record/description')).toBe('Detalle');
   expect(purchaseProblemLabel('/header/totalAmount')).toBe('Monto');
-  expect(purchaseProblemLabel('/header/sender')).toBe('Responsable (Desde)');
+  expect(purchaseProblemLabel('/header/sender')).toBe('Responsable');
   expect(purchaseProblemLabel('/lines/0/chargeAccount')).toBe('Línea 1 · Cuenta de cargo');
 });

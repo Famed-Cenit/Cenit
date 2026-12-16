@@ -99,6 +99,7 @@ afterAll(async () => {
 
 describe('Bienes: préstamos simultáneos', () => {
   it('de dos préstamos del mismo bien sólo uno se acepta y el inventario no lo duplica', async () => {
+    expect((await (await api('/form-options')).json()).data).toEqual({ locations: [], attributes: [], givers: [], authorizers: [] });
     const borrower = await newPerson('Persona ficticia carrera');
     for (let round = 0; round < 5; round++) { // varias rondas: la carrera depende del orden de los bloqueos
       const token = `carrera${randomBytes(4).toString('hex')}`; // palabra única: la búsqueda no distingue «Bien 1» de «Bien 10»
@@ -200,6 +201,19 @@ describe('Bienes: validaciones con mensaje claro', () => {
       items: Array.from({ length: 9 }, () => ({ assetId: randomUUID() })),
     });
     expect(response.status).toBe(400);
+  });
+  it('cuenta las actas por mes con la búsqueda aplicada, más allá de la página pedida', async () => {
+    const receiver = await newPerson('Persona actas por mes');
+    for (const description of ['Bien primer acta', 'Bien segunda acta']) {
+      const asset = await newAsset(description);
+      expect((await api('/deliveries', 'POST', {
+        operationId: randomUUID(), receiverId: receiver.id, deliveredOn: today(), reason: 'Prueba', destination: null, giverName: 'Entrega Ficticio', giverPosition: null, giverUnit: null, notes: null,
+        items: [{ assetId: asset.id }],
+      })).status).toBe(201);
+    }
+    const list = await (await api(`/deliveries?q=${encodeURIComponent('actas por mes')}&page=1&pageSize=1`)).json();
+    expect(list.data).toHaveLength(1);
+    expect(list.months).toEqual([{ month: today().slice(0, 7), count: 2 }]);
   });
   it('presta un solo bien por documento, como el formulario oficial', async () => {
     const borrower = await newPerson('Persona préstamo único');

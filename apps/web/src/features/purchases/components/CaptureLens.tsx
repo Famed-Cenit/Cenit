@@ -7,7 +7,12 @@ import { purchaseProblemLabel } from '../model/fields.js';
 import { useSheetDialog } from '../../../shared/lib/use-sheet-dialog.js';
 import { CapturePreview } from './CapturePreview.js';
 
-const HEIGHT = 88, LINE = 20;
+const LINE = 20;
+// En ventanas bajas (un portátil de 720 px) la lupa se achica para que la fila entre sin desplazar.
+const viewHeight = () => window.innerHeight < 800 ? 76 : window.innerHeight < 960 ? 88 : 104;
+/** Los datos que más se revisan: cada botón lleva la lupa (y el cursor) a su zona de la captura. */
+const jumps: [path: string, name: string][] = [['/header/requestNumber', 'Solicitud'], ['/header/sentDate', 'Fecha'], ['/lines/0/provider', 'Proveedor'], ['/header/totalAmount', 'Monto'],
+  ['/header/description', 'Detalle'], ['/lines/0/chargeAccount', 'Cuenta de cargo']];
 
 /**
  * La lupa: sobre la fila muestra, a tamaño legible, el trozo de la captura del campo que se está revisando (o el título
@@ -16,10 +21,10 @@ const HEIGHT = 88, LINE = 20;
 export function CaptureLens({ capture, regions, activePath, title, onSelect }: {
   capture: SelectedCapture; regions: ExtractionRegion[]; activePath: string; title: string; onSelect: (path: string) => void;
 }) {
-  const view = useRef<HTMLDivElement>(null), [width, setWidth] = useState(0), [open, setOpen] = useState(false);
+  const view = useRef<HTMLDivElement>(null), [width, setWidth] = useState(0), [open, setOpen] = useState(false), [HEIGHT, setHeight] = useState(viewHeight);
   useLayoutEffect(() => {
     const element = view.current!;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    const observer = new ResizeObserver(() => { setWidth(element.clientWidth); setHeight(element.clientHeight || viewHeight()); });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -40,9 +45,13 @@ export function CaptureLens({ capture, regions, activePath, title, onSelect }: {
   return <section className="capture-lens" aria-label="Así aparece en la captura">
     <div className="capture-lens__bar">
       <span>En la captura{label && <>: <strong>{label}</strong></>}</span>
+      <div className="capture-lens__chips" role="group" aria-label="Ir a un dato de la captura">
+        {jumps.filter(([path]) => regions.some(item => item.path === path)).map(([path, name]) =>
+          <button key={path} type="button" className="capture-lens__chip" aria-pressed={region?.path === path} onClick={() => onSelect(path)}>{name}</button>)}
+      </div>
       <button type="button" className="cenit-button capture-lens__open" onClick={() => setOpen(true)}><ArrowsOutIcon size={14} aria-hidden="true" />Ver captura completa</button>
     </div>
-    <div ref={view} className="capture-lens__view" style={{ height: HEIGHT }}>
+    <div ref={view} className="capture-lens__view" style={{ minHeight: viewHeight() }}>
       {crop ? <>
         <img src={capture.url} alt={`Recorte de la captura: ${label}`} style={crop.image} />
         <span className="capture-lens__mark" aria-hidden="true" style={crop.mark} />

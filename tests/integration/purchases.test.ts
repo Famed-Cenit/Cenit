@@ -103,6 +103,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
         expect(empty).toMatchObject({ data: { requests: 0, pending: 0, currency: 'CLP', pendingAmount: '0', days: [], overview: { documentTotal: '0', documentTotalThisMonth: '0', registeredThisYear: 0, registeredThisMonth: 0, sourceCounts: { manual: 0, image_capture: 0, contract_example: 0 }, recentRecords: [] } } });
         expect(empty.data.overview!.registrationDays).toHaveLength(30);
         expect(empty.data.overview!.registrationDays.every(day => day.count === 0)).toBe(true);
+        expect((await new PurchaseRepository(pool).catalog()).recordedCodes).toEqual({ units: [], projects: [], accounts: [] });
       }
     }
     const previous = (await pools[1]!.query('SELECT source,example_id,payload_hash FROM cenit.purchase_requests WHERE id=$1', [historicalId])).rows[0];
@@ -560,7 +561,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     const list = (await request('GET', `${prefix}&unitCode=00A&projectCode=00X&pageSize=1&page=1`)).json();
     const secondPage = (await request('GET', `${prefix}&unitCode=00A&projectCode=00X&pageSize=1&page=2`)).json();
     expect([list.data[0].id, secondPage.data[0].id]).toEqual(expectedIds);
-    for (const page of [list, secondPage]) { expect(page.pagination.total).toBe(2); expect(page.totals).toEqual({ currency: 'CLP', documentTotal: '400000' }); }
+    for (const page of [list, secondPage]) { expect(page.pagination.total).toBe(2); expect(page.totals).toEqual({ currency: 'CLP', documentTotal: '400000', months: [{ month: '2026-10', count: 2, amount: '400000' }] }); }
     input.operationId = randomUUID(); input.record.totalAmount = '50000';
     const third = (await request('POST', '/api/v1/purchases', input)).json().data;
     expect((await pay(third)).statusCode).toBe(200);

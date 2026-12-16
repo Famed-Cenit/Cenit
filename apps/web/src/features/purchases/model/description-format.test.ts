@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { suggestDescriptionFormat as suggest } from './description-format.js';
 
 describe('propuesta de formato de descripción OCR', () => {
-  it('conserva proveedor coincidente, referencias, siglas, acentos y sufijos', () => {
+  it('conserva referencias, siglas, acentos y sufijos, y escribe el proveedor sin RUT en normal', () => {
     expect(suggest('SERVICIOS BOL/31, 44 HRS. APS, SEPTIEMBRE, ANA PÉREZ_00000000', ['ANA PÉREZ']))
-      .toBe('Servicios BOL/31, 44 HRS. APS, septiembre, ANA PÉREZ_00000000');
+      .toBe('Servicios BOL/31, 44 HRS. APS, septiembre, Ana Pérez_00000000');
+    expect(suggest('SERVICIOS PROFESIONALES BOL/533 01H HORA CATEDRA, DEPTO CLINICAS, JESSICA MENDEZ_00000000', ['JESSICA MARIA MENDEZ MENDEZ']))
+      .toBe('Servicios profesionales BOL/533 01H hora catedra, depto clinicas, Jessica Mendez_00000000');
   });
   it('protege frases del proveedor sin asumir que una coma o un mes delimitan nombres', () => {
     expect(suggest('SERVICIO PARA EQUIPO DEL SUR, SEPTIEMBRE Y OCTUBRE', ['EQUIPO DEL SUR']))
@@ -17,6 +19,15 @@ describe('propuesta de formato de descripción OCR', () => {
     expect(suggest(normalized, providers)).toBe(normalized);
     expect(suggest('ASESORÍA, LUCÍA MUÑOZ_123456780', providers)).toBe('Asesoría, lucía MUÑOZ_123456780');
     expect(suggest('ASESORÍA, LUCÍA PÉREZ_123456785', providers)).toBe('Asesoría, lucía PÉREZ_123456785');
+  });
+  it('trata igual el RUT en ceros con un dígito de más que deja la lectura de las líneas', () => {
+    expect(suggest('SERVICIOS, JESSICA MENDEZ_000000000', ['JESSICA MARIA MENDEZ MENDEZ'])).toBe('Servicios, Jessica Mendez_000000000');
+  });
+  it('reconoce el RUT en ceros aunque la lectura haya cambiado el guion bajo por un espacio', () => {
+    expect(suggest('SERVICIOS, MARIA FERNANDA HABERLE 00000000', ['MARIA FERNANDA HABERLE ORREGO'])).toBe('Servicios, Maria Fernanda Haberle 00000000');
+  });
+  it('reconoce el nombre aunque el lector le haya puesto una tilde de más', () => {
+    expect(suggest('SERVICIOS, SEPTIEMBRE, GÓNZALO RIVERA_00000000', ['GONZALO IGNACIO RIVERA TAMAYO'])).toBe('Servicios, septiembre, Gónzalo Rivera_00000000');
   });
   it('capitaliza nombres completos y respeta las partículas de los apellidos', () => {
     expect(suggest('ASESORÍA, lucía DE LA CRUZ_123456785', ['LUCÍA DE LA CRUZ']))

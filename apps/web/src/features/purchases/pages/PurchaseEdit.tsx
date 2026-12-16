@@ -12,6 +12,7 @@ import { PurchaseEditSkeleton } from '../components/PurchaseSkeletons.js';
 import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
 import { purchaseDetailPath, usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload } from '../model/submit.js';
+import { normalizeDraft } from '../model/normalize.js';
 import '../records.css';
 
 export function PurchaseEdit() {
@@ -28,7 +29,7 @@ export function PurchaseEdit() {
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
     if (!record || initial.current) return;
-    initial.current = { draft: { record: { ...record.record }, oracle: { ...record.oracle }, lines: record.lines.map(line => ({ ...line })) }, version: record.version };
+    initial.current = { draft: normalizeDraft({ record: { ...record.record }, oracle: { ...record.oracle }, lines: record.lines.map(line => ({ ...line })) }), version: record.version };
     setDraft(initial.current.draft);
   }, [record]);
   const mutation = useMutation({ mutationFn: (input: Parameters<typeof updatePurchase>[1]) => updatePurchase(id, input), onSuccess: result => {
@@ -55,11 +56,11 @@ export function PurchaseEdit() {
     <Link className="purchase-back-link" to={detailPath} state={{ purchasesReturnTo: returnToList }} onClick={back}><ArrowLeftIcon size={16} aria-hidden="true" />Volver a la compra</Link>
     {query.isError ? <PurchaseReadError error={query.error} returnTo={returnToList} onRetry={() => { void query.refetch(); }} />
       : record?.source === 'contract_example' ? <div className="purchase-state"><p>Este registro no se puede editar.</p><Link className="cenit-button" to={detailPath} state={{ purchasesReturnTo: returnToList }}>Volver a la compra</Link></div> : <>
-        <div className="purchase-page-heading"><div><h1>Editar compra</h1><p>Corrige la copia guardada en Cenit; en Oracle no cambia nada.</p></div>
-          <div className="purchase-heading-actions"><button className="cenit-button cenit-button--primary" type="submit" disabled={!dirty || mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando cambios…' : 'Guardar cambios'}</button></div></div>
+        <div className="purchase-page-heading"><div><h1>Editar compra</h1><p>Corrige la copia guardada en Cenit; en Oracle no cambia nada.</p></div></div>
         {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus cambios siguen aquí.</p>}
         {draft ? <RecordForm purchaseId={id} heading={`Solicitud ${record?.record.requestNumber ?? ''}`} draft={draft} problems={problems} disabled={mutation.isPending} submitted={submitted}
-          onChange={next => { setDraft(next); setProblems([]); mutation.reset(); }} /> : <PurchaseEditSkeleton />}
+          onChange={next => { setDraft(next); setProblems([]); mutation.reset(); }}
+          actions={<button className="cenit-button cenit-button--primary" type="submit" disabled={!dirty || mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando cambios…' : 'Guardar cambios'}</button>} /> : <PurchaseEditSkeleton />}
       </>}
   </form>;
 }

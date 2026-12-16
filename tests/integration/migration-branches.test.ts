@@ -21,7 +21,7 @@ const progress = migrations[7]!;
 const adminUrl = process.env.ACADEMIC_TEST_ADMIN_URL_FILE ? readFileSync(process.env.ACADEMIC_TEST_ADMIN_URL_FILE, 'utf8').trim()
   : process.env.DATABASE_URL ?? (() => { const url = new URL('postgres://cenit_admin@127.0.0.1:55432/cenit_demo'); url.password = readFileSync('.local/secrets/postgres-password', 'utf8').trim(); return url.toString(); })();
 
-for (const source of ['nutricion', 'bienes']) {
+for (const source of ['nutricion', 'rediseño', 'bienes']) {
   test(`integra las migraciones independientes de ${source} conservando su historial`, async () => {
     process.env.APP_ENV = 'test';
     const suffix = randomBytes(6).toString('hex');
@@ -35,7 +35,11 @@ for (const source of ['nutricion', 'bienes']) {
     try {
       await admin.query(`CREATE DATABASE ${database}`);
       await pool.query('CREATE SCHEMA cenit; CREATE TABLE cenit.__drizzle_migrations (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint)');
-      const previous = migrations.filter(m => source === 'nutricion' ? m.folderMillis !== 1797129712488 : m.folderMillis <= 1797129712488);
+      const previous = migrations.filter(({ folderMillis }) => {
+        if (source === 'nutricion') return folderMillis <= 1797300882743;
+        if (source === 'rediseño') return folderMillis !== 1797297406761 && folderMillis !== 1797300882743;
+        return folderMillis <= 1797129712488;
+      });
       for (const migration of previous) {
         for (const sql of migration.sql) if (sql.trim()) await pool.query(sql);
         await pool.query('INSERT INTO cenit.__drizzle_migrations(hash,created_at) VALUES($1,$2)', [migration.hash, migration.folderMillis]);

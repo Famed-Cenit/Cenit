@@ -16,7 +16,7 @@ import { noAutofill } from '../../../shared/lib/no-autofill.js';
 const message = (cause: unknown) => cause instanceof HttpError ? cause.message : 'No pudimos registrar el movimiento.';
 
 /** Registra la devolución de un préstamo; la confirmación se abre junto al botón. */
-export function ReturnLoanButton({ loanId, number, loanedOn, small = false, primary = false }: { loanId: string; number: string; loanedOn: string; small?: boolean; primary?: boolean }) {
+export function ReturnLoanButton({ loanId, number, loanedOn, icon = false, primary = false }: { loanId: string; number: string; loanedOn: string; icon?: boolean; primary?: boolean }) {
   const button = useRef<HTMLButtonElement>(null), client = useQueryClient();
   const [open, setOpen] = useState(false), [date, setDate] = useState(today()), [note, setNote] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -31,8 +31,8 @@ export function ReturnLoanButton({ loanId, number, loanedOn, small = false, prim
     } catch (cause) { setError(message(cause)); } finally { setBusy(false); }
   }
   return <>
-    <button ref={button} type="button" className={`cenit-button${primary ? ' cenit-button--primary' : ''}`} style={small ? { minHeight: 34, padding: '6px 10px', fontSize: 13 } : undefined}
-      onClick={() => { setDate(today()); setNote(''); setError(''); setOpen(true); }}><ArrowUUpLeftIcon size={15} aria-hidden="true" />Registrar devolución</button>
+    <button ref={button} type="button" className={icon ? 'data-action' : `cenit-button${primary ? ' cenit-button--primary' : ''}`} aria-label={icon ? 'Registrar devolución' : undefined} data-hint={icon ? 'Registrar devolución' : undefined}
+      onClick={() => { setDate(today()); setNote(''); setError(''); setOpen(true); }}><ArrowUUpLeftIcon size={15} aria-hidden="true" />{!icon && 'Registrar devolución'}</button>
     <ContextualConfirm open={open} origin={button.current} wide title={`Registrar devolución del préstamo ${number}`} description="El bien queda disponible otra vez con su responsable y ubicación."
       confirmLabel="Registrar" cancelLabel="Cancelar" busy={busy} busyLabel="Registrando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
       <div className="assets-field" style={{ marginTop: 14 }}><label htmlFor={`return-${loanId}`}>Fecha de devolución</label>

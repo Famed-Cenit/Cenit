@@ -3,7 +3,7 @@
 .admin-workspace :is(a, button, select, summary):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .admin-workspace button { -webkit-tap-highlight-color: transparent; }
 .admin-workspace button:disabled { opacity: .5; cursor: default; }
-.admin-breadcrumb { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--color-ink-subtle); font-size: 13px; }
+.admin-breadcrumb { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--color-ink-subtle); font-size: 14px; }
 .admin-breadcrumb a { text-decoration: none; white-space: nowrap; }
 .admin-breadcrumb svg { flex: none; }
 .admin-breadcrumb [aria-current] { color: var(--color-ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -17,7 +17,7 @@
 .admin-content h2 { margin: 0; font-size: 15px; font-weight: 550; line-height: 1.5; }
 .admin-content h3 { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
 .admin-intro { margin: 0; color: var(--admin-muted); line-height: 1.7; }
-.admin-section-label { margin: 0 0 8px !important; color: var(--color-ink-subtle); font-size: 13px !important; font-weight: 400; }
+.admin-section-label { margin: 0 0 8px !important; color: var(--color-ink-subtle); font-size: 14px !important; font-weight: 400; }
 @media (hover: hover) {
   .admin-breadcrumb a:hover { color: var(--admin-ink); }
 }

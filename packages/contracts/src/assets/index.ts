@@ -56,6 +56,16 @@ export const AssetDataSchema = object({
   notes: optional(1000), purchaseId: nullable(uuid), unitValue,
 });
 export type AssetData = Static<typeof AssetDataSchema>;
+export const AssetFormOptionsResponseSchema = object({ data: object({
+  locations: Type.Array(text()),
+  attributes: Type.Array(object({
+    kind: AssetKindSchema, value: text(500),
+    field: Type.Union([Type.Literal('description'), Type.Literal('brand'), Type.Literal('model'), Type.Literal('furnitureType'), Type.Literal('material')]),
+  })),
+  givers: Type.Array(object({ name: text(200), position: optional(), unit: optional() })),
+  authorizers: Type.Array(object({ name: text(200), unit: optional() })),
+}) });
+export type AssetFormOptions = Static<typeof AssetFormOptionsResponseSchema>['data'];
 export const CreateAssetSchema = object({
   operationId: uuid, ...AssetDataSchema.properties, location: text(), custodianId: nullable(uuid), registeredOn: day,
 });
@@ -160,7 +170,9 @@ export const DocumentListQuerySchema = object({
 });
 export type DocumentListQuery = Static<typeof DocumentListQuerySchema>;
 const pagination = object({ page: Type.Integer({ minimum: 1 }), pageSize: Type.Integer({ minimum: 1 }), total: Type.Integer({ minimum: 0 }) });
-export const DeliveryListResponseSchema = object({ data: Type.Array(DeliveryListItemSchema), pagination });
+// `months`: cuántas actas hay en cada mes con la búsqueda aplicada, para los títulos del listado.
+export const DeliveryListResponseSchema = object({ data: Type.Array(DeliveryListItemSchema), pagination,
+  months: Type.Optional(Type.Array(object({ month: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }), count: Type.Integer({ minimum: 0 }) }), { maxItems: 1200 })) });
 export type DeliveryListResponse = Static<typeof DeliveryListResponseSchema>;
 
 export const loanStatuses = ['activo', 'vencido', 'devuelto'] as const;

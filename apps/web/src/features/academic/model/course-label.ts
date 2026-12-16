@@ -90,12 +90,46 @@ const academicLocale = 'es-CL';
 const compactLabels = new Map([...labels, ...sourceLabels].map(([name, label]) => [name.toLocaleLowerCase(academicLocale), label]));
 const academicAbbreviations = /\b(?:aps|sct|ucn|i{1,3}|iv|v|vi{1,3}|ix|x)\b/g;
 
-export function courseLabel(name: string) {
-  const lowercase = name.toLocaleLowerCase(academicLocale);
-  const compact = compactLabels.get(lowercase);
-  if (compact !== undefined) return compact;
-  if (!isAllCaps(name)) return name;
+// Nombres del respaldo que llegan abreviados: en la ficha se escriben completos, con las mismas palabras.
+const sourceTitles = new Map([
+  ['ESTRUCT. Y FUNC. NUTRICIÓN 1', 'Estructura y función de la nutrición 1'],
+  ['ESTRUCT. Y FUNC. NUTRICIÓN 2', 'Estructura y función de la nutrición 2'],
+  ['FUND.BIOLÓGICOS PARA NUTRICIÓN', 'Fundamentos biológicos para nutrición'],
+  ['IDENTIDAD, UNIV. Y EQ. DE GÉN.', 'Identidad, universidad y equidad de género'],
+  ['TECN. Y EVAL. SENSORIAL ALIM.', 'Tecnología y evaluación sensorial de alimentos'],
+  ['ANÁLISIS ALIMENT. Y ANTROPOM.', 'Análisis alimentario y antropometría'],
+  ['BIOEST. APLICADA A NUTRICIÓN', 'Bioestadística aplicada a nutrición'],
+  ['DIAGNÓS. NUTRICIONAL INTEGRADO', 'Diagnóstico nutricional integrado'],
+  ['PROMOCIÓN SALUD INTERDISCIPL.', 'Promoción de salud interdisciplinaria'],
+  ['INNOV. Y CREATIV. EN NUTRICIÓN', 'Innovación y creatividad en nutrición'],
+  ['ECON. Y COMERC. DE ALIMENTOS', 'Economía y comercialización de alimentos'],
+  ['PLAN. ALIMENTARIA NUTRICIONAL', 'Planificación alimentaria nutricional'],
+  ['DIETÉTICA EN CURSO DE LA VIDA', 'Dietética en el curso de la vida'],
+  ['GEST.LIDERAZGO Y TALENT.HUMANO', 'Gestión, liderazgo y talento humano'],
+  ['MODELO INTERVENCIÓN EN SALUD', 'Modelo de intervención en salud'],
+  ['NUT. CLÍN. ADUL. Y PERS. MAY.', 'Nutrición clínica del adulto y personas mayores'],
+  ['MO. INTERDISCIPLINARIO APS', 'Módulo interdisciplinario APS'],
+  ['GEST. ESTRAT. CALIDAD EN SALUD', 'Gestión estratégica y calidad en salud'],
+  ['POLÍT. PÚBL. ASOC. A NUTRICIÓN', 'Políticas públicas asociadas a nutrición'],
+  ['NUT. CLÍN. MAT. INFAN. JUVENIL', 'Nutrición clínica materno infanto juvenil'],
+  ['PR. INNOV. EMPR. NUTR. Y SALUD', 'Proyecto de innovación y emprendimiento en nutrición y salud'],
+  ['GEST. ESTRAT. SIST. ALIMENT.', 'Gestión estratégica de sistemas de alimentación'],
+  ['EDUCAC. Y NUTRIC. COMUNITARIA', 'Educación y nutrición comunitaria'],
+  ['MO. INTERDISCIPLINARIO CLÍNICO', 'Módulo interdisciplinario clínico'],
+  ['MO. INTEGR. PRÁCT. PROFESIONAL', 'Módulo integrador práctico profesional'],
+  ['PROY. INTERVENCIÓN COMUNITARIA', 'Proyecto de intervención comunitaria'],
+  ['INTERN. APS INTERDISCIPLINARIO', 'Internado APS interdisciplinario'],
+]);
 
-  // Argos sends unabridged titles in uppercase. Keep the stored title for the detail.
-  return capitalizeFirst(lowercase.replace(academicAbbreviations, abbreviation => abbreviation.toLocaleUpperCase(academicLocale)));
+function normalCase(name: string) {
+  if (!isAllCaps(name)) return name;
+  return capitalizeFirst(name.toLocaleLowerCase(academicLocale).replace(academicAbbreviations, abbreviation => abbreviation.toLocaleUpperCase(academicLocale)));
+}
+
+/** Nombre completo para leer: sin mayúsculas sostenidas ni abreviaturas del respaldo. */
+export const courseTitle = (name: string) => sourceTitles.get(name) ?? normalCase(name);
+
+/** Nombre corto para las tarjetas de la malla. */
+export function courseLabel(name: string) {
+  return compactLabels.get(name.toLocaleLowerCase(academicLocale)) ?? normalCase(name);
 }

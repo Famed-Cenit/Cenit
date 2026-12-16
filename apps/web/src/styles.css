@@ -119,3 +119,15 @@
 
 /* Con el mouse no queda el recuadro de foco; los campos de texto conservan el suyo (ver shared/lib/focus-ring). */
 :root[data-pointer] :focus-visible:not(input, textarea, [contenteditable="true"]) { outline: none; }
+
+/* Barra de desplazamiento sutil y siempre visible: avisa que la lista trae más filas de las que caben. Sólo aparece
+   cuando hay algo que desplazar. `.admin-content` define `scrollbar-color`, que se hereda y anula ::-webkit-scrollbar:
+   se restablece aquí para que el navegador no la oculte (macOS la deja flotante y escondida). Firefox usa lo estándar. */
+.home-fit__scroll, .home-project-options, .assets-scroll { scrollbar-color: auto; scrollbar-width: auto; }
+.home-fit__scroll::-webkit-scrollbar, .home-project-options::-webkit-scrollbar, .assets-scroll::-webkit-scrollbar { width: 8px; }
+.home-fit__scroll::-webkit-scrollbar-track, .home-project-options::-webkit-scrollbar-track, .assets-scroll::-webkit-scrollbar-track { background: transparent; }
+.home-fit__scroll::-webkit-scrollbar-thumb, .home-project-options::-webkit-scrollbar-thumb, .assets-scroll::-webkit-scrollbar-thumb { border-radius: 4px; background: color-mix(in srgb, var(--color-ink-subtle) 40%, transparent); }
+.home-fit__scroll::-webkit-scrollbar-thumb:hover, .home-project-options::-webkit-scrollbar-thumb:hover, .assets-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-ink-subtle); }
+@supports not selector(::-webkit-scrollbar) {
+  .home-fit__scroll, .home-project-options, .assets-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-ink-subtle) 40%, transparent) transparent; }
+}

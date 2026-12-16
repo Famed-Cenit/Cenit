@@ -37,10 +37,10 @@ function YearSpending({ overview, year, current, picked, onSelect }: { overview:
     <h2 id="spend-title" className="purchase-sr-only">Gasto de {year}</h2>
     <dl className="home-figures">
       <div className="home-figure home-figure--main"><dt>Gasto en {year}</dt>
-        <dd className="home-figure__value" title={overview.documentTotalThisYear ? total : undefined}>{total}</dd>
+        <dd className="home-figure__value">{total}</dd>
         <dd className="home-figure__detail">{yearDetail}</dd></div>
       {month ? <div className="home-figure home-figure--month"><dt>{capitalizeFirst(monthLabel(month.month))}</dt>
-        <dd className="home-figure__value" title={amountLabel(month.amount)}>{amountLabel(month.amount)}</dd>
+        <dd className="home-figure__value">{amountLabel(month.amount)}</dd>
         <dd className="home-figure__detail">{purchasesLabel(month.count)}</dd></div>
         : <div className="home-figure home-figure--month"><dt>Mes de mayor gasto</dt><dd className="home-figure__value">{peak && BigInt(peak.amount) ? amountLabel(peak.amount) : '—'}</dd>
           <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalizeFirst(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
@@ -62,7 +62,7 @@ function RecentPurchases({ title, link, to, rows, loading, error, empty }: { tit
     {loading ? <div className="home-loading-lines" role="status"><span className="purchase-sr-only">Cargando las compras…</span>{[84, 66, 72].map(width => <Skeleton key={width} width={`${width}%`} height="16px" />)}</div>
       : error ? <p className="home-muted" role="alert">{error}</p>
       : <div ref={box} className="home-fit" hidden={!rows.length}><div ref={list} className="home-fit__scroll"><ul className="home-recent">{rows.map(row => <li key={row.id} data-row>
-        <Link id={homePurchaseLinkId(row.id)} to={path(row.id)} state={{ homeSheet: true }} aria-current={row.id === selected || undefined} title={row.description}>
+        <Link id={homePurchaseLinkId(row.id)} to={path(row.id)} state={{ homeSheet: true }} aria-current={row.id === selected || undefined}>
           <strong>{row.description}</strong><b>{amountLabel(row.amount)}</b><small>{row.meta}</small>
         </Link>
       </li>)}</ul></div></div>}

@@ -155,6 +155,20 @@
       "when": 1797300882743,
       "tag": "0020_academic_elective_names",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797307886520,
+      "tag": "0020_personnel_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797308471879,
+      "tag": "0021_personnel_funding_codes",
+      "breakpoints": true
     }
   ]
 }

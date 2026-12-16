@@ -5,12 +5,13 @@ import { daysFromToday } from '../model/labels.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 
 /** Identidad de la ficha (quién o qué es), sobre la franja de color. */
-export function SheetIdentity({ state, titleId, headingRef, loadingTitle, label, title, subtitle }: {
+export function SheetIdentity({ state, titleId, headingRef, loadingTitle, label, title, subtitle, icon }: {
   state: 'loading' | 'ready' | 'error'; titleId: string; headingRef: RefObject<HTMLHeadingElement | null>; loadingTitle: string;
-  label?: string; title: ReactNode; subtitle?: ReactNode;
+  label?: string; title: ReactNode; subtitle?: ReactNode; icon?: ReactNode;
 }) {
   const ready = state === 'ready';
   return <div className="purchase-sheet__identity" hidden={state === 'error'}>
+    {icon}
     <div>
       {ready && label && <p className="purchase-sheet__label">{label}</p>}
       <h2 id={titleId} className={ready ? undefined : 'purchase-sr-only'} ref={headingRef} tabIndex={-1}>{ready ? title : loadingTitle}</h2>

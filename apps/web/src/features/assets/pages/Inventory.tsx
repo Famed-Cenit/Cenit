@@ -11,7 +11,9 @@ import { RowsIcon } from '@phosphor-icons/react/dist/csr/Rows';
 import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour';
 import { assetKinds, assetStatuses, type AssetKind, type AssetListItem, type AssetStatus, type AssetSummary } from '@cenit/contracts/assets';
 import { listAssets, listPeople } from '../api/assets.js';
-import { brandLine, kinds, relativeDue } from '../model/labels.js';
+import { brandLine, daysFromToday, kinds, relativeDue, statuses } from '../model/labels.js';
+import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
+import { groupName, groupRows } from '../../../shared/lib/list-groups.js';
 import { AssetTile, LoadState, StatusChip, useAssetSummary } from '../components/AssetsUi.js';
 import { AssetSheet } from '../components/AssetSheet.js';
 import { assetsBase, useAssetSheet } from '../model/routes.js';
@@ -68,7 +70,7 @@ export function InventorySearch() {
   }, [needle, summary, people.data]);
   return <label className="assets-search" role="search"><span className="assets-sr">Buscar bienes</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
     <Combobox className="cenit-input" type="search" value={text} onValueChange={setText} options={options} filter={false} limit={12} menuClassName="assets-suggest"
-      placeholder="Buscar por código, serie, persona o lugar" title="Código, N° de inventario, serie, descripción, marca, responsable o ubicación"
+      placeholder="Buscar por código, serie, persona o lugar"
       onPick={option => { const param = suggestionParams[option.group as keyof typeof suggestionParams]; if (param && option.id) { update({ [param]: option.id, q: undefined }); setText(''); } }} /></label>;
 }
 
@@ -125,10 +127,30 @@ export function Inventory() {
   const custodian = useQuery({ queryKey: ['assets', 'people', 'all'], queryFn: ({ signal }) => listPeople({}, signal), enabled: !!custodianId });
   const custodianName = custodian.data?.find(person => person.id === custodianId)?.name;
   const data = query.data, filtered = !!(q || kind || status || location || custodianId);
-  function open(event: MouseEvent<HTMLTableRowElement>, id: string) {
+  function open(event: MouseEvent<HTMLElement>, id: string) {
     if (event.button || event.metaKey || event.ctrlKey || (event.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
     navigate(sheet.detail(id));
   }
+  const listColumns: DataColumn<AssetListItem>[] = [
+    { key: 'asset', header: 'Bien', lead: true, track: 'minmax(0, 1.5fr)', rowHeader: true, cell: asset => <span className="data-person">
+      <AssetTile description={asset.description} kind={asset.kind} late={asset.status === 'vencido'} />
+      <TwoLines main={`${asset.description}${asset.quantity > 1 ? ` (× ${asset.quantity})` : ''}`}
+        sub={<><Link id={assetRowId(asset.id)} to={sheet.detail(asset.id)}>{asset.code}</Link>{brandLine(asset) && ` · ${brandLine(asset)}`}{asset.serialNumber && ` · Serie ${asset.serialNumber}`}</>} /></span> },
+    { key: 'holder', header: 'Responsable', cell: asset => asset.custodian ? <TwoLines
+      main={<span className="data-reason">{!asset.custodian.active && <WarningIcon size={14} className="data-warn" aria-label="Ya no pertenece a la institución" />}{asset.custodian.name}</span>}
+      sub={asset.loan ? `Prestado a ${asset.loan.borrowerName}` : asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'} />
+      : <TwoLines main={<span className="data-muted data-reason">Sin responsable</span>} sub={asset.loan && `Prestado a ${asset.loan.borrowerName}`} /> },
+    { key: 'place', header: 'Ubicación', track: 'minmax(0, .9fr)', optional: true, cell: asset => <TwoLines main={<span className="data-reason">{asset.location}</span>} /> },
+    { key: 'status', header: 'Estado', track: 'var(--data-pill)', align: 'center', cell: asset => asset.status === 'asignado' || asset.status === 'sin_responsable' ? <span className="data-list__sr">{statuses[asset.status].label}</span>
+      : asset.status === 'vencido' && asset.loan?.dueOn ? <StatePill tone="late" label={daysFromToday(asset.loan.dueOn) === -1 ? '1 día' : `${-daysFromToday(asset.loan.dueOn)} días`} />
+      : <StatePill tone={asset.status === 'prestamo' ? 'info' : asset.status === 'revisar' ? 'warn' : 'late'} label={statuses[asset.status].label} /> },
+    { key: 'open', header: 'Abrir', headerHidden: true, track: 'var(--data-action)', align: 'center', cell: () => <CaretRightIcon size={16} className="data-muted" aria-hidden="true" /> },
+  ];
+  // Los préstamos vencidos vienen primero desde el servidor y van en su propia sección.
+  const sectionsOf = (list: AssetListItem[]) => groupRows(list, asset => asset.status === 'vencido' ? 'late' : 'rest', () => '').map((section, _, all) => {
+    const late = groupName(section.key) === 'late';
+    return { ...section, title: late ? 'Préstamo vencido' : all.length > 1 ? 'El resto del inventario' : undefined, aside: late && !filtered ? summary?.overdue : undefined };
+  });
   return <>
     <div className="assets-filters">
       <div className="assets-pills" role="group" aria-label="Filtrar por estado">
@@ -142,8 +164,8 @@ export function Inventory() {
           <Select className="cenit-button assets-place__trigger" menuClassName="assets-place__menu" label="Ubicación" placeholder="Ubicación" value={location ?? ''} onValueChange={value => update({ ubicacion: value || undefined })}
             options={[{ value: '', label: 'Todas las ubicaciones' }, ...(location && !summary?.locations.includes(location) ? [location] : []).concat(summary?.locations ?? []).map(value => ({ value, label: value }))]} /></div>
         <div className="assets-view" role="group" aria-label="Vista">
-          <button type="button" aria-label="Lista" title="Lista" aria-pressed={view === 'lista'} onClick={() => update({ vista: 'lista', pagina: params.get('pagina') ?? undefined })}><RowsIcon size={16} aria-hidden="true" /></button>
-          <button type="button" aria-label="Cuadrícula" title="Cuadrícula" aria-pressed={view === 'cuadricula'} onClick={() => update({ vista: undefined, pagina: params.get('pagina') ?? undefined })}><SquaresFourIcon size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Lista" aria-pressed={view === 'lista'} onClick={() => update({ vista: 'lista', pagina: params.get('pagina') ?? undefined })}><RowsIcon size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Cuadrícula" aria-pressed={view === 'cuadricula'} onClick={() => update({ vista: undefined, pagina: params.get('pagina') ?? undefined })}><SquaresFourIcon size={16} aria-hidden="true" /></button>
         </div>
       </div>
     </div>
@@ -171,21 +193,7 @@ export function Inventory() {
               : <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo">Registrar bien</Link>}
           </div> : view === 'cuadricula' ? <ul className="assets-cards" aria-label="Inventario de bienes">
             {data.data.map(asset => <li key={asset.id}><AssetCard asset={asset} to={sheet.detail(asset.id)} selected={asset.id === sheet.selectedId} /></li>)}
-          </ul> : <div className="assets-table-wrap"><table className="assets-table assets-inventory assets-uniform" aria-label="Inventario de bienes">
-            <thead><tr><th scope="col">Bien</th><th scope="col">Responsable</th><th scope="col">Ubicación</th><th scope="col">Estado</th><th aria-hidden="true" className="assets-caret" /></tr></thead>
-            <tbody>{data.data.map(asset => <tr key={asset.id} data-href aria-selected={asset.id === sheet.selectedId || undefined} data-late={asset.status === 'vencido' || undefined} onClick={event => open(event, asset.id)}>
-              <th scope="row" title={[asset.description, brandLine(asset), asset.serialNumber && `N° de serie ${asset.serialNumber}`].filter(Boolean).join('\n')}><span className="assets-thing">
-                <AssetTile description={asset.description} kind={asset.kind} late={asset.status === 'vencido'} />
-                <span><span className="assets-clip">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span>
-                  <span className="assets-sub assets-clip"><Link id={assetRowId(asset.id)} to={sheet.detail(asset.id)} className="assets-num">{asset.code}</Link>{brandLine(asset) && ` · ${brandLine(asset)}`}{asset.serialNumber && <span className="assets-serial-inline"> · Serie {asset.serialNumber}</span>}</span></span>
-              </span></th>
-              <td title={asset.custodian ? `${asset.custodian.name}${asset.custodian.unit ? ` · ${asset.custodian.unit}` : ''}` : undefined}>{asset.custodian ? <><span className="assets-holder assets-clip">{!asset.custodian.active && <WarningIcon size={14} aria-label="Ya no pertenece a la institución" />}{asset.custodian.name}</span>
-                <span className="assets-sub assets-clip">{asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'}</span></> : <span className="assets-muted">Sin responsable</span>}</td>
-              <td title={asset.location}><span className="assets-clip">{asset.location}</span></td>
-              <td title={asset.loan ? `Prestado a ${asset.loan.borrowerName}` : undefined}><StatusChip status={asset.status} />{asset.loan && <span className={`assets-sub assets-clip${asset.status === 'vencido' ? ' assets-due--late' : ''}`}>{asset.status === 'vencido' && asset.loan.dueOn ? relativeDue(asset.loan.dueOn) : `a ${asset.loan.borrowerName}`}</span>}</td>
-              <td aria-hidden="true" className="assets-caret"><CaretRightIcon size={16} /></td>
-            </tr>)}</tbody>
-          </table></div>)}
+          </ul> : <DataList label="Inventario de bienes" columns={listColumns} sections={sectionsOf(data.data)} rowKey={asset => asset.id} selectedKey={sheet.selectedId ?? null} onRowClick={(event, asset) => open(event, asset.id)} />)}
         </div>
         {data && !query.isError && data.data.length > 0 && <PurchasePagination title="Inventario" page={page} pageSize={pageSize} total={data.pagination.total} updating={query.isFetching}
           setPage={value => update({ pagina: String(value) })} sizes={sizes}
@@ -207,10 +215,10 @@ function AssetCard({ asset, to, selected }: { asset: AssetListItem; to: string; 
     <span className="assets-card-item__name">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span>
     <span className="assets-sub"><span className="assets-num">{asset.code}</span> · {kinds[asset.kind].short}</span>
     <span className="assets-card-item__meta">
-      <span className={asset.custodian && !asset.custodian.active ? 'assets-card-item__gone' : undefined} title={asset.custodian && !asset.custodian.active ? 'Ya no pertenece a la institución' : undefined}>
+      <span className={asset.custodian && !asset.custodian.active ? 'assets-card-item__gone' : undefined}>
         {asset.custodian && !asset.custodian.active ? <WarningIcon size={14} aria-hidden="true" /> : <UserIcon size={14} aria-hidden="true" />}
         <span className="assets-clip">{asset.loan ? `Prestado a ${asset.loan.borrowerName}` : asset.custodian?.name ?? 'Sin responsable'}</span></span>
-      <span title={asset.location}><MapPinIcon size={14} aria-hidden="true" /><span className="assets-clip">{asset.location}</span></span>
+      <span><MapPinIcon size={14} aria-hidden="true" /><span className="assets-clip">{asset.location}</span></span>
     </span>
   </Link>;
 }

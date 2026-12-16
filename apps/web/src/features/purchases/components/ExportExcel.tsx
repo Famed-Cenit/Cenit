@@ -42,7 +42,7 @@ export function ExportExcel({ options, sort = 'dateDesc', iconOnly = false, labe
   const text = exporting ? 'Generando Excel…' : label;
   return <>
     <button ref={trigger} className={`cenit-button${iconOnly ? ' cenit-button--icon' : ''}`} type="button" disabled={disabled || exporting} aria-busy={exporting} aria-haspopup="dialog" aria-expanded={open}
-      aria-label={iconOnly ? text : undefined} title={iconOnly ? text : undefined} onClick={() => { setScope({ options, sort }); setChoice(options[0]?.id ?? ''); setOpen(true); }}>
+      aria-label={iconOnly ? text : undefined} onClick={() => { setScope({ options, sort }); setChoice(options[0]?.id ?? ''); setOpen(true); }}>
       <DownloadSimpleIcon size={18} aria-hidden="true" />{!iconOnly && text}
     </button>
     <ContextualConfirm wide open={open} origin={trigger.current} title="Descargar Excel" confirmLabel="Descargar archivo" cancelLabel="Cancelar"

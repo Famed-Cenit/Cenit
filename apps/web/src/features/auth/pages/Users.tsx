@@ -12,6 +12,10 @@ import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.
 import { HttpError } from '../../../shared/lib/http.js';
 import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
 import '../users.css';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
+import { groupName, groupRows, initialLetter } from '../../../shared/lib/list-groups.js';
+import { initials } from '../../../shared/lib/initials.js';
 import { personName } from '../../../shared/lib/text-case.js';
 import { LoadingLabel, TableSkeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
@@ -104,6 +108,18 @@ export function Users() {
     if(user)setEditing(user);
     await client.invalidateQueries({queryKey:['users',account.id]});
   }
+  const columns: DataColumn<ManagedUser>[] = [
+    { key: 'user', header: 'Usuario', lead: true, track: 'minmax(0, 1.4fr)', rowHeader: true, cell: user => <span className="data-person"><span className={`data-avatar${user.active ? '' : ' data-avatar--off'}`} aria-hidden="true">{initials(personName(user.name))}</span>
+      <TwoLines main={personName(user.name)} sub={user.googleEmail} /></span> },
+    { key: 'role', header: 'Rol', track: '150px', cell: user => accountRoleLabels[user.role] },
+    // Sólo se marcan las excepciones: una cuenta activa y vinculada no necesita etiqueta.
+    { key: 'state', header: 'Situación', track: 'var(--data-pill)', align: 'center', cell: user => !user.active ? <StatePill tone="muted" label="Inactivo" />
+      : !user.googleEnabled ? <StatePill tone="warn" label="Sin acceso" /> : !user.googleLinked ? <StatePill tone="info" label="Sin ingresar" /> : <span className="data-list__sr">Activo</span> },
+    { key: 'edit', header: 'Acciones', headerHidden: true, track: 'var(--data-action)', align: 'center', cell: user => <button type="button" className="data-action" aria-label={`Editar a ${personName(user.name)}`} data-hint="Editar"
+      onClick={event => guard.request(() => setEditing(user), event.currentTarget)}><PencilSimpleIcon size={15} aria-hidden="true" /></button> },
+  ];
+  // El servidor ordena por nombre: el riel muestra la inicial.
+  const sections = (list: ManagedUser[]) => groupRows(list, () => 'all', user => initialLetter(personName(user.name))).map(section => ({ ...section, groups: section.groups.map(group => ({ ...group, label: groupName(group.key) })) }));
   return <div className="users-page">
     <header className="users-heading"><div><h1>Usuarios</h1><p>Administra las cuentas y los correos autorizados para ingresar a Cenit.</p></div><button className="cenit-button cenit-button--primary" onClick={event=>guard.request(()=>setEditing(null),event.currentTarget)}><UserPlusIcon size={18} aria-hidden="true" />Nuevo usuario</button></header>
     <div className="users-toolbar"><label className="users-search"><MagnifyingGlassIcon size={18} aria-hidden="true" /><input {...noAutofill('users')} className="cenit-input" type="search" aria-label="Buscar usuarios" placeholder="Buscar por nombre o correo" maxLength={200} value={search} onChange={event=>setSearch(event.target.value)} /></label><Select label="Filtrar rol" value={role ?? ''} options={[{value:'',label:'Todos los roles'},...roles]} onValueChange={value=>filter('role',value)} /><Select label="Filtrar estado" value={status ?? ''} options={[{value:'',label:'Todos los estados'},{value:'active',label:'Activos'},{value:'inactive',label:'Inactivos'}]} onValueChange={value=>filter('status',value)} /></div>
@@ -111,7 +127,7 @@ export function Users() {
       <section className="users-results" aria-label="Listado de usuarios" aria-busy={users.isFetching}>
         {users.isPending && <><LoadingLabel>Consultando usuarios…</LoadingLabel><TableSkeleton className="users-table-frame" columns={[3, 1.5, 1, 1.5, .8]} /></>}
         {users.isError && <div className="users-error"><p role="alert">{users.error.message}</p><button className="cenit-button" onClick={()=>{void users.refetch();}}>Reintentar</button></div>}
-        {users.data && <><div className={`users-table-frame${arrived}`}><table className="users-table"><caption>{users.data.total} usuarios encontrados</caption><thead><tr><th scope="col">Usuario</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Google</th><th scope="col"><span className="users-sr">Acciones</span></th></tr></thead><tbody>{users.data.data.map(user=><tr key={user.id} aria-selected={editing?.id===user.id}><td><strong>{personName(user.name)}</strong><span>{user.googleEmail}</span></td><td>{accountRoleLabels[user.role]}</td><td><span className={`users-status${user.active?' users-status--active':''}`}>{user.active?'Activo':'Inactivo'}</span></td><td>{!user.googleEnabled?'Sin acceso':user.googleLinked?'Vinculado':'Primer ingreso pendiente'}</td><td><button className="cenit-button cenit-button--quiet" aria-label={`Editar a ${personName(user.name)}`} onClick={event=>guard.request(()=>setEditing(user),event.currentTarget)}>Editar</button></td></tr>)}</tbody></table></div>{!users.data.data.length && <p className="users-empty">No hay usuarios que coincidan con estos filtros.</p>}<footer className="users-pagination"><span>Página {page}</span><button className="cenit-button" disabled={page<=1 || users.isFetching} onClick={()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set('page',String(page-1));return next;})}>Anterior</button><button className="cenit-button" disabled={page*20>=users.data.total || users.isFetching} onClick={()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set('page',String(page+1));return next;})}>Siguiente</button></footer></>}
+        {users.data && <><div className={`users-list${arrived}`}><DataList label="Usuarios" rail caption={`${users.data.total} usuarios encontrados`} columns={columns} sections={sections(users.data.data)} rowKey={user => user.id} selectedKey={editing?.id ?? null} /></div>{!users.data.data.length && <p className="users-empty">No hay usuarios que coincidan con estos filtros.</p>}<footer className="users-pagination"><span>Página {page}</span><button className="cenit-button" disabled={page<=1 || users.isFetching} onClick={()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set('page',String(page-1));return next;})}>Anterior</button><button className="cenit-button" disabled={page*20>=users.data.total || users.isFetching} onClick={()=>setParams(previous=>{const next=new URLSearchParams(previous);next.set('page',String(page+1));return next;})}>Siguiente</button></footer></>}
       </section>
       {editing !== undefined && <UserEditor key={editing ? `${editing.id}:${editing.version}` : 'new'} user={editing} onClose={close} onSaved={saved} onReload={reload} />}
     </div>

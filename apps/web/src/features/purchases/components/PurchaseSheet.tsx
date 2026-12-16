@@ -69,7 +69,7 @@ export function PurchaseSheet({ id, neighbours, onNavigate, onClose, returnTo, s
     header={<div className="purchase-sheet__identity" hidden={query.isError}>
       <div>
         <h2 id="purchase-sheet-title" className={!record ? 'purchase-sr-only' : undefined} ref={heading} tabIndex={-1}>{record ? record.record.provider ? companyName(record.record.provider) : 'Proveedor sin dato' : 'Ficha de compra'}</h2>
-        {record ? <p className="purchase-sheet__rut">{record.record.rut ? `RUT ${formatRut(record.record.rut)}` : 'RUT sin dato'}</p>
+        {record ? record.record.rut && <p className="purchase-sheet__rut">RUT {formatRut(record.record.rut)}</p>
           : loading && <div className="purchase-sheet__identity-placeholder"><Skeleton width="16rem" height="23px" /><Skeleton width="8rem" /></div>}
       </div>
     </div>}

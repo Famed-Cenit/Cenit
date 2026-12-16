@@ -2,10 +2,12 @@ import { Link, useNavigate } from 'react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
-import type { LoanStatus } from '@cenit/contracts/assets';
+import type { LoanListItem, LoanStatus } from '@cenit/contracts/assets';
 import { listLoans } from '../api/assets.js';
 import { relativeDue, daysFromToday } from '../model/labels.js';
-import { LoadState, LoanChip } from '../components/AssetsUi.js';
+import { LoadState } from '../components/AssetsUi.js';
+import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
+import { groupName, groupRows, shortDay } from '../../../shared/lib/list-groups.js';
 import { LoanSheet } from '../components/LoanSheet.js';
 import { ReturnLoanButton } from '../components/Movements.js';
 import { assetsBase, useAssetSheet } from '../model/routes.js';
@@ -20,6 +22,14 @@ const tabs: { value: LoanStatus | 'all' | 'abierto'; label: string }[] = [{ valu
 
 const loanRowId = (id: string) => `loan-row-${id}`;
 
+function loanState(row: LoanListItem) {
+  if (row.status === 'devuelto') return <StatePill tone="ok" ok label="Devuelto" />;
+  if (!row.dueOn) return <StatePill tone="muted" label="Sin fecha" />;
+  const days = daysFromToday(row.dueOn);
+  return days < 0 ? <StatePill tone="late" label={days === -1 ? '1 día' : `${-days} días`} />
+    : <StatePill tone="info" label={relativeDue(row.dueOn)} />;
+}
+
 export function Loans() {
   const list = useListParams(), navigate = useNavigate(), open = rowOpener(navigate);
   const sheet = useAssetSheet(`${assetsBase}/prestamos`, loanRowId, 'loans-search');
@@ -29,6 +39,22 @@ export function Loans() {
   const query = useQuery({ queryKey: ['assets', 'loans', filters], queryFn: ({ signal }) => listLoans(filters, signal), placeholderData: keepPreviousData });
   const data = query.data, rows = data?.data ?? [];
   const counts = data?.counts, count = (value: typeof view) => !counts ? undefined : value === 'abierto' ? counts.activo + counts.vencido : value === 'all' ? counts.activo + counts.vencido + counts.devuelto : counts[value];
+  const columns: DataColumn<LoanListItem>[] = [
+    { key: 'due', header: 'Vence', inRail: true, cell: row => row.dueOn ? displayDate(row.dueOn) : 'Sin fecha' },
+    { key: 'item', header: 'Bien', track: 'minmax(0, 1.3fr)', cell: row => <TwoLines main={`${row.items[0]?.description ?? ''}${row.items.length > 1 ? ` y ${row.items.length - 1} más` : ''}`}
+      sub={[row.items[0]?.code, row.items[0]?.brand, row.items[0]?.model].filter(Boolean).join(' · ')} /> },
+    { key: 'borrower', header: 'Prestado a', cell: row => <TwoLines main={row.borrowerName} sub={row.borrowerUnit ?? 'Sin unidad'} /> },
+    { key: 'since', header: 'Desde', track: '150px', optional: true, cell: row => <span className="data-two"><span>{displayDate(row.loanedOn)}</span>{row.returnedOn && <span className="data-two__sub">Devuelto el {displayDate(row.returnedOn)}</span>}</span> },
+    { key: 'state', header: 'Estado', track: 'var(--data-pill)', align: 'center', cell: row => loanState(row) },
+    { key: 'number', header: 'N°', track: '96px', rowHeader: true, cell: row => <Link id={loanRowId(row.id)} className="data-muted" to={sheet.detail(row.id)}>{row.number}</Link> },
+    { key: 'actions', header: 'Acciones', headerHidden: true, track: 'var(--data-action)', align: 'center', cell: row => row.status !== 'devuelto' && <ReturnLoanButton icon loanId={row.id} number={row.number} loanedOn={row.loanedOn} /> },
+  ];
+  // El servidor entrega primero lo atrasado, luego lo que está por vencer y al final lo devuelto.
+  const sections = groupRows(rows, row => row.status, row => row.dueOn ?? '').map(section => {
+    const status = groupName(section.key) as LoanStatus;
+    return { ...section, title: { vencido: 'Atrasados', activo: 'Por vencer', devuelto: 'Devueltos' }[status], aside: counts?.[status],
+      groups: section.groups.map(group => ({ ...group, label: groupName(group.key) ? shortDay(groupName(group.key)) : 'Sin fecha', tone: status === 'vencido' ? 'late' as const : status === 'activo' ? 'due' as const : undefined })) };
+  });
   return <>
     <div className="assets-toolbar">
       <div className="assets-segmented" role="group" aria-label="Mostrar préstamos">{tabs.map(tab => <button key={tab.value} type="button" aria-pressed={view === tab.value}
@@ -40,17 +66,7 @@ export function Loans() {
     {data && !query.isError && (!rows.length ? <div className="cenit-empty cenit-empty--bordered"><span className="cenit-empty__icon"><ArrowsLeftRightIcon size={26} aria-hidden="true" /></span>
       <h3>{list.q ? 'No encontramos préstamos con esa búsqueda' : view === 'vencido' ? 'No hay préstamos vencidos' : view === 'abierto' ? 'No hay préstamos por devolver' : 'Aún no hay préstamos'}</h3>
       <p>{view === 'vencido' || view === 'abierto' ? 'Todo lo prestado ya fue devuelto.' : 'Cuando prestes un bien, aparecerá aquí hasta su devolución.'}</p></div> : <>
-      <div className="assets-table-wrap"><table className="assets-table assets-loans assets-uniform"><caption className="assets-sr">Préstamos</caption>
-        <thead><tr><th scope="col">N°</th><th scope="col">Bien</th><th scope="col">Prestado a</th><th scope="col">Desde</th><th scope="col">Devolución</th><th scope="col">Estado</th><th scope="col"><span className="assets-sr">Acciones</span></th></tr></thead>
-        <tbody>{rows.map(row => <tr key={row.id} data-href aria-selected={row.id === sheet.selectedId || undefined} onClick={event => open(event, sheet.detail(row.id))}>
-          <th scope="row"><Link id={loanRowId(row.id)} className="assets-num" to={sheet.detail(row.id)}>{row.number}</Link></th>
-          <td title={row.items.map(item => `${item.code} · ${item.description}`).join('\n')}><span className="assets-clip">{row.items[0]?.description}{row.items.length > 1 && ` y ${row.items.length - 1} más`}</span><span className="assets-sub assets-clip">{[row.items[0]?.code, row.items[0]?.brand, row.items[0]?.model].filter(Boolean).join(' · ')}</span></td>
-          <td title={[row.borrowerName, row.borrowerUnit].filter(Boolean).join(' · ')}><span className="assets-clip">{row.borrowerName}</span><span className="assets-sub assets-clip"><span className="assets-narrow-hide">{row.borrowerUnit ?? 'Sin unidad'}</span><span className="assets-narrow-only">Desde el {displayDate(row.loanedOn)}</span></span></td>
-          <td className="assets-num">{displayDate(row.loanedOn)}</td>
-          <td className="assets-num">{row.returnedOn ? <>Devuelto el {displayDate(row.returnedOn)}</> : row.dueOn ? <>{displayDate(row.dueOn)}<span className={`assets-sub${daysFromToday(row.dueOn) < 0 ? ' assets-due--late' : ''}`}>{relativeDue(row.dueOn)}</span></> : <span className="assets-muted">Sin fecha</span>}</td>
-          <td><LoanChip status={row.status} /></td>
-          <td className="assets-actions-cell">{row.status !== 'devuelto' && <ReturnLoanButton small loanId={row.id} number={row.number} loanedOn={row.loanedOn} />}</td>
-        </tr>)}</tbody></table></div>
+      <DataList label="Préstamos" rail columns={columns} sections={sections} rowKey={row => row.id} selectedKey={sheet.selectedId ?? null} onRowClick={(event, row) => open(event, sheet.detail(row.id))} />
       <PurchasePagination title="Préstamos" page={list.page} pageSize={list.pageSize} total={data.pagination.total} updating={query.isFetching}
         setPage={value => list.update({ pagina: String(value) })} setPageSize={value => list.update({ porPagina: String(value) })} />
     </>)}

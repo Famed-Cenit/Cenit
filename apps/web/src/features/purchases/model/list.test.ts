@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { paginationPages, periodRange, selectedPeriod } from './list.js';
+import { periodRange, selectedPeriod } from './list.js';
+import { pageRange } from './page-ranges.js';
 
 describe('consulta del historial de compras', () => {
   it('convierte año/mes en fechas civiles inclusivas, con años bisiestos y cambio de año', () => {
@@ -15,11 +16,12 @@ describe('consulta del historial de compras', () => {
     expect(selectedPeriod({})).toEqual({ year: '', month: '' });
   });
 
-  it('mantiene accesos al inicio/final sin dibujar cuarenta botones', () => {
-    expect(paginationPages(1, 40)).toEqual([1, 2, 'ellipsis', 40]);
-    expect(paginationPages(20, 40)).toEqual([1, 'ellipsis', 19, 20, 21, 'ellipsis', 40]);
-    expect(paginationPages(40, 40)).toEqual([1, 'ellipsis', 39, 40]);
-    expect(paginationPages(3, 5)).toEqual([1, 2, 3, 4, 5]);
-    expect(paginationPages(1, 1)).toEqual([1]);
+  it('nombra cada página por las fechas que cubre, en cualquier orden', () => {
+    const dates = ['2026-12-09', '2026-11-21', '2026-11-08', '2026-11-08', '2025-12-30'];
+    expect(pageRange(dates, 1, 2, 5, '2026')).toBe('21 nov – 9 dic');
+    expect(pageRange(dates, 2, 2, 5, '2026')).toBe('8 nov');
+    expect(pageRange(dates, 3, 2, 5, '2026')).toBe('30 dic 25');
+    expect(pageRange([...dates].reverse(), 1, 5, 5, '2026')).toBe('30 dic 25 – 9 dic 26');
+    expect(pageRange([], 1, 20, 157, '2026')).toBeUndefined();
   });
 });

@@ -4,8 +4,12 @@ const abbreviations = new Set(['BOL', 'HRS', 'APS', 'UCN', 'CLP', 'IVA', 'RUT', 
 const nameParticles = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
 const companySuffix = /\s(?:SpA|Ltda\.?|Limitada|S\.?A\.?|E\.?I\.?R\.?L\.?)$/iu;
 
-function matchesProviderName(words: string[], provider: string): boolean {
-  const providerWords = provider.trim().normalize('NFC').toLocaleLowerCase('es').split(/\s+/u);
+// Sin tildes: el lector de capturas a veces agrega una («GÓNZALO») y el nombre sigue siendo el del proveedor.
+const bare = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+
+function matchesProviderName(nameWords: string[], provider: string): boolean {
+  const words = nameWords.map(bare);
+  const providerWords = bare(provider.trim()).split(/\s+/u);
   if (words.length > providerWords.length || words[0] !== providerWords[0]) return false;
   let index = 0;
   return words.slice(1).every(word => (index = providerWords.indexOf(word, index + 1)) !== -1);
@@ -14,11 +18,12 @@ function matchesProviderName(words: string[], provider: string): boolean {
 function providerNamesWithRut(text: string, providers: string[]) {
   const names: { start: number; end: number; company: boolean }[] = [];
   // Oracle puede abreviar el nombre antes del sufijo con el RUT.
-  for (const match of text.matchAll(/(?:^|[,;]| \/ )\s*([\p{L}\p{M}]+(?:[ \t]+[\p{L}\p{M}]+)+)_\d{7,8}[0-9Kk](?=\s*(?:[,;]| \/ |$))/gmu)) {
+  for (const match of text.matchAll(/(?:^|[,;]| \/ )\s*([\p{L}\p{M}]+(?:[ \t]+[\p{L}\p{M}]+)+)(?:_\d{7,8}[0-9Kk]|[ \t]0{8,9})(?=\s*(?:[,;]| \/ |$))/gmu)) {
     const name = match[1]!;
     const words = name.normalize('NFC').toLocaleLowerCase('es').split(/\s+/u);
     const matches = providers.filter(provider => matchesProviderName(words, provider));
-    if (!matches.length || !rutFromDescription(match[0])) continue;
+    // «_00000000» es el RUT que Oracle deja cuando el proveedor no tiene (la lectura a veces cambia el guion bajo por un espacio): el nombre se escribe igual en normal.
+    if (!matches.length || !(rutFromDescription(match[0]) || /[_ \t]0{8,9}$/.test(match[0]))) continue;
     const start = match.index + match[0].indexOf(name);
     names.push({ start, end: start + name.length, company: matches.some(provider => companySuffix.test(provider.trim())) });
   }

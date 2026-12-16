@@ -35,7 +35,7 @@ export function AssetPeek({ id, label, backTo, backLabel, closing, onClose, onEx
   // Al abrirse sólo se mueve la tarjeta, como la ficha; el fundido del contenido y el alto son para el cambio de bien.
   const firstId = useRef(id), switched = useRef(false);
   if (id !== firstId.current) switched.current = true;
-  const fade = switched.current ? 'side-peek__fade' : undefined, waiting = switched.current ? undefined : 'purchase-sheet__placeholder';
+  const fade = switched.current ? 'cenit-swap' : undefined, waiting = switched.current ? undefined : 'purchase-sheet__placeholder';
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: ({ signal }) => getAsset(id, signal) });
   const switching = shownId !== id;
   const asset = switching || query.isError ? undefined : query.data;

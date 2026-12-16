@@ -5,9 +5,15 @@ import { toast } from 'sonner';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users';
 import { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus';
+import { UserMinusIcon } from '@phosphor-icons/react/dist/csr/UserMinus';
+import { UserCheckIcon } from '@phosphor-icons/react/dist/csr/UserCheck';
+import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import type { PeopleQuery, Person } from '@cenit/contracts/assets';
 import { createPerson, listPeople, setPersonStatus } from '../api/assets.js';
-import { Avatar, LoadState, TextField, nullable } from '../components/AssetsUi.js';
+import { LoadState, TextField, nullable } from '../components/AssetsUi.js';
+import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
+import { groupName, groupRows, initialLetter } from '../../../shared/lib/list-groups.js';
+import { initials } from '../../../shared/lib/initials.js';
 import { useListParams } from './Deliveries.js';
 import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
 import { HttpError } from '../../../shared/lib/http.js';
@@ -32,7 +38,8 @@ function StatusButton({ person }: { person: Person }) {
     } catch (cause) { setError(cause instanceof HttpError ? cause.message : 'No pudimos guardar el cambio.'); } finally { setBusy(false); }
   }
   return <>
-    <button ref={button} type="button" className="cenit-button" onClick={() => { setError(''); setOpen(true); }}>{person.active ? 'Ya no pertenece' : <><span className="assets-long">Volver a vigente</span><span className="assets-short">Reactivar</span></>}</button>
+    <button ref={button} type="button" className="data-action" aria-label={person.active ? 'Ya no pertenece' : 'Volver a vigente'} data-hint={person.active ? 'Ya no pertenece' : 'Volver a vigente'} onClick={() => { setError(''); setOpen(true); }}>
+      {person.active ? <UserMinusIcon size={16} aria-hidden="true" /> : <UserCheckIcon size={16} aria-hidden="true" />}</button>
     <ContextualConfirm open={open} origin={button.current} caution={person.active} title={person.active ? `¿${person.name} ya no pertenece a la institución?` : `¿${person.name} vuelve a estar vigente?`}
       description={person.active ? (person.assetCount ? `Sus ${person.assetCount} bienes quedarán «por revisar» hasta que los entregues a otra persona.` : 'No podrá recibir nuevas entregas ni préstamos.') : 'Podrá volver a recibir entregas y préstamos.'}
       confirmLabel={person.active ? 'Sí, ya no pertenece' : 'Sí, está vigente'} cancelLabel="Cancelar" busy={busy} busyLabel="Guardando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
@@ -73,6 +80,25 @@ export function People() {
   const view = views.some(item => item.value === list.params.get('estado')) ? list.params.get('estado') as View : 'all';
   const query = useQuery({ queryKey: ['assets', 'people', 'list', list.q, view], queryFn: ({ signal }) => listPeople({ q: list.q || undefined, status: view }, signal) });
   const people = query.data;
+  const columns: DataColumn<Person>[] = [
+    { key: 'person', header: 'Persona', lead: true, track: 'minmax(0, 1.3fr)', rowHeader: true, cell: person => <span className="data-person"><span className={`data-avatar${person.active ? '' : ' data-avatar--off'}`} aria-hidden="true">{initials(person.name)}</span>
+      <TwoLines main={person.name} sub={[person.rut ?? 'Sin RUT', person.inactiveSince && `desde el ${displayDate(person.inactiveSince)}`].filter(Boolean).join(' · ')} /></span> },
+    { key: 'unit', header: 'Unidad y cargo', cell: person => <TwoLines main={<span className="data-reason">{person.unit ?? 'Sin unidad'}</span>} sub={person.position ?? 'Sin cargo'} /> },
+    { key: 'goods', header: 'Bienes a cargo', track: '112px', align: 'center', cell: person => person.assetCount ? <Link className="data-link" to={`/administracion/bienes?responsable=${person.id}`}>{person.assetCount} {person.assetCount === 1 ? 'bien' : 'bienes'}</Link> : <span className="data-muted">Ninguno</span> },
+    // Sólo se marcan las excepciones: quien está vigente no necesita etiqueta.
+    { key: 'status', header: 'Situación', track: 'var(--data-pill)', align: 'center', cell: person => person.active ? <span className="data-list__sr">Vigente</span> : <StatePill tone={person.assetCount ? 'warn' : 'muted'} label="Ya no pertenece" /> },
+    { key: 'actions', header: 'Acciones', headerHidden: true, track: '72px', align: 'center', cell: person => <span className="data-actions">
+      {!person.active && person.assetCount > 0 ? <Link className="data-action" aria-label="Entregar sus bienes" data-hint="Entregar sus bienes" to={`/administracion/bienes/entregas/nueva?desde=${person.id}`}><HandArrowDownIcon size={16} aria-hidden="true" /></Link> : <span />}
+      <StatusButton person={person} />
+    </span> },
+  ];
+  // Primero lo que hay que resolver; los vigentes van por inicial.
+  const sectionsOf = (list: Person[]) => {
+    const part = (key: string, title: string, rows: Person[]) => rows.length ? [{ key, title, aside: rows.length,
+      groups: key === 'active' ? groupRows(rows, () => key, person => initialLetter(person.name))[0]!.groups.map(group => ({ ...group, label: groupName(group.key) })) : [{ key, rows }] }] : [];
+    return [...part('review', 'Por revisar', list.filter(person => !person.active && person.assetCount > 0)), ...part('active', 'Vigentes', list.filter(person => person.active)),
+      ...part('inactive', 'Ya no pertenecen', list.filter(person => !person.active && !person.assetCount))];
+  };
   return <>
     <div className="assets-toolbar">
       <div className="assets-segmented" role="group" aria-label="Mostrar personas">{views.map(item => <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => list.update({ estado: item.value === 'all' ? undefined : item.value })}>{item.label}</button>)}</div>
@@ -83,19 +109,6 @@ export function People() {
     <LoadState query={query} label="las personas" columns={[2, 1.5, 1, 1, 1]} />
     {people && !query.isError && (!people.length ? <div className="cenit-empty cenit-empty--bordered"><span className="cenit-empty__icon"><UsersIcon size={26} aria-hidden="true" /></span>
       <h3>{view === 'review' ? 'No hay responsables por revisar' : 'No encontramos personas'}</h3><p>{view === 'review' ? 'Todos los bienes tienen un responsable vigente.' : 'Agrega a una persona o prueba con otra búsqueda.'}</p></div>
-      : <div className="assets-table-wrap"><table className="assets-table assets-people"><caption className="assets-sr">Responsables</caption>
-        <colgroup><col className="assets-col-person" /><col /><col className="assets-col-count" /><col className="assets-col-status" /><col className="assets-col-actions" /></colgroup>
-        <thead><tr><th scope="col">Persona</th><th scope="col">Unidad y cargo</th><th scope="col">Bienes a cargo</th><th scope="col">Situación</th><th scope="col"><span className="assets-sr">Acciones</span></th></tr></thead>
-        <tbody>{people.map(person => <tr key={person.id}>
-          <th scope="row" title={person.name}><span className="assets-person"><Avatar name={person.name} inactive={!person.active} /><span style={{ minWidth: 0 }}><strong className="assets-clip">{person.name}</strong><span className="assets-sub assets-num">{person.rut ?? 'Sin RUT'}</span></span></span></th>
-          <td title={[person.unit, person.position].filter(Boolean).join(' · ')}><span className="assets-clip">{person.unit ?? <span className="assets-muted">Sin unidad</span>}</span><span className="assets-sub assets-clip">{person.position ?? 'Sin cargo'}</span></td>
-          <td>{person.assetCount ? <Link to={`/administracion/bienes?responsable=${person.id}`}>{person.assetCount} {person.assetCount === 1 ? 'bien' : 'bienes'}</Link> : <span className="assets-muted">Ninguno</span>}</td>
-          <td>{person.active ? <span className="assets-chip assets-chip--ok">Vigente</span> : <span className={`assets-chip ${person.assetCount ? 'assets-chip--review' : 'assets-chip--none'}`}>Ya no pertenece</span>}
-            <span className="assets-sub">{person.inactiveSince ? `Desde el ${displayDate(person.inactiveSince)}` : '\u00a0'}</span></td>
-          <td className="assets-actions-cell"><div className="assets-row-actions">
-            {!person.active && person.assetCount > 0 && <Link className="cenit-button" to={`/administracion/bienes/entregas/nueva?desde=${person.id}`}><span className="assets-long">Entregar sus bienes</span><span className="assets-short">Entregar</span></Link>}
-            <StatusButton person={person} />
-          </div></td>
-        </tr>)}</tbody></table></div>)}
+      : <DataList label="Responsables" rail columns={columns} sections={sectionsOf(people)} rowKey={person => person.id} />)}
   </>;
 }

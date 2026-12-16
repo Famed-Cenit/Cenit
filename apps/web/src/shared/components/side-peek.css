@@ -17,11 +17,11 @@
 }
 .side-peek__header { flex: none; padding: 16px 14px 60px 26px; border-bottom: 1px solid var(--tone-line); background: var(--tone-bg); transition: background-color 180ms ease-out; }
 .side-peek__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
-.side-peek__bar p { margin: 0; color: var(--tone-ink); font-size: 13px; }
+.side-peek__bar p { margin: 0; color: var(--tone-ink); font-size: 14px; }
 .side-peek__bar .cenit-button { color: var(--color-ink-secondary); background: transparent; box-shadow: none; }
 .side-peek__identity { display: flex; align-items: flex-start; gap: 14px; margin-top: 14px; padding-right: 12px; }
 .side-peek__identity > div { flex: 1; min-width: 0; }
-.side-peek__identity p { margin: 0 0 6px; color: var(--tone-ink); font-size: 13px; line-height: 1.4; }
+.side-peek__identity p { margin: 0 0 6px; color: var(--tone-ink); font-size: 14px; line-height: 1.4; }
 .side-peek__identity > div > span:not(.cenit-skeleton) { display: block; margin-top: 6px; color: var(--color-ink-secondary); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .side-peek__identity > div > .cenit-skeleton { display: block; margin-top: 10px; }
 .purchase-sheet .side-peek__identity h3 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3; letter-spacing: -.3px; overflow-wrap: anywhere; }
@@ -32,7 +32,3 @@
 .side-peek__body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px 8px; }
 .side-peek__footer { flex: none; display: flex; align-items: center; padding: 12px; border-top: 1px solid var(--color-line); }
 .side-peek__footer .cenit-button { width: 100%; }
-/* Al pasar de un bien a otro, el contenido entra con un fundido corto desde el costado. */
-.side-peek__fade { transition: opacity 200ms ease-out, translate 200ms ease-out; }
-@starting-style { .side-peek__fade { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) { @starting-style { .side-peek__fade { translate: 10px 0; } } }

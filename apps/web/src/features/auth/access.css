@@ -6,7 +6,7 @@
 .cenit-access__shell { --access-inset: clamp(64px, 10vw, 240px); --access-content-width: 336px; position: relative; isolation: isolate; min-height: calc(100svh - 32px); border: 1px solid var(--color-shell-line); border-radius: 18px; background: var(--color-surface); overflow: clip; box-shadow: 0 2px 4px #20212403; }
 .cenit-access__landscape { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .cenit-access__topography { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; user-select: none; }
-.cenit-access__location { position: absolute; right: 32px; bottom: 28px; z-index: 2; color: var(--color-place); font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: .01em; padding: 7px 11px; border: 1px solid var(--color-place-line); border-radius: 6px; background: var(--color-place-soft); box-shadow: 0 1px 3px #5b3e2410; }
+.cenit-access__location { position: absolute; right: 32px; bottom: 28px; z-index: 2; color: var(--color-place); font-size: 14px; font-weight: 600; line-height: 1.5; letter-spacing: .01em; padding: 7px 11px; border: 1px solid var(--color-place-line); border-radius: 6px; background: var(--color-place-soft); box-shadow: 0 1px 3px #5b3e2410; }
 .cenit-access__access { position: relative; z-index: 1; display: flex; align-items: center; min-height: calc(100svh - 34px); padding: 64px var(--access-inset); }
 .cenit-access__content { width: 100%; max-width: var(--access-content-width); }
 .cenit-access__brand { display: flex; align-items: center; gap: 6px; font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -1.15px; margin: 0 0 50px; }
@@ -21,7 +21,7 @@
 .cenit-access__field label { display: block; color: var(--color-ink); font-size: 14px; line-height: 1.5; font-weight: 500; margin-bottom: 8px; }
 .cenit-access__password { position: relative; }
 .cenit-access__password input { padding-right: 60px; }
-.cenit-access__reveal { display: grid; place-items: center; position: absolute; right: 1px; top: 1px; min-width: 40px; height: 40px; padding: 0; background: transparent; color: var(--color-ink-muted); border: 0; border-radius: 7px; font-size: 12px; }
+.cenit-access__reveal { display: grid; place-items: center; position: absolute; right: 1px; top: 1px; min-width: 40px; height: 40px; padding: 0; background: transparent; color: var(--color-ink-muted); border: 0; border-radius: 7px; font-size: 14px; }
 .cenit-access__eye { grid-area: 1 / 1; display: grid; place-items: center; opacity: 0; transition: opacity 300ms cubic-bezier(0.2, 0, 0, 1); pointer-events: none; }
 .cenit-access__eye[data-visible="true"] { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
@@ -31,8 +31,8 @@
 .cenit-button.cenit-access__primary { width: 100%; margin-top: 4px; font-weight: 500; }
 .cenit-button.cenit-access__primary:disabled { opacity: 1; border-color: var(--color-primary-hover); background: var(--color-primary-hover); }
 .cenit-access button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.cenit-access__error { margin: 0; color: var(--color-danger-icon); font-size: 13px; line-height: 18px; }
-.cenit-access__feedback .cenit-access__error { font-size: 13px; }
+.cenit-access__error { margin: 0; color: var(--color-danger-icon); font-size: 14px; line-height: 18px; }
+.cenit-access__feedback .cenit-access__error { font-size: 14px; }
 .cenit-access__institution { display: flex; align-items: center; gap: 24px; margin-top: 44px; }
 .cenit-access__institution img { flex: none; object-fit: contain; }
 /* Keep the form and logos anchored while Google resolves and replaces its control. */
@@ -66,5 +66,5 @@
   .cenit-access__reveal:hover:not(:disabled) { color: var(--color-ink); background: var(--color-canvas-access); }
 }
 
-.cenit-access__account { display: grid; gap: 4px; margin: 24px 0; color: var(--color-ink-subtle); font-size: 13px; line-height: 1.6; }
+.cenit-access__account { display: grid; gap: 4px; margin: 24px 0; color: var(--color-ink-subtle); font-size: 14px; line-height: 1.6; }
 

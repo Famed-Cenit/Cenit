@@ -6,6 +6,7 @@ import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
 import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { GlobeHemisphereWestIcon } from '@phosphor-icons/react/dist/csr/GlobeHemisphereWest';
 import { DateField } from '../../../shared/components/DateField.js';
+import { Combobox } from '../../../shared/components/Combobox.js';
 import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 import { useGuardChanges } from '../../purchases/model/guard.js';
@@ -14,7 +15,7 @@ import { CommissionDocument } from '../components/CommissionDocument.js';
 import { personnelForm } from '../components/FormControls.js';
 import { PdfActions, usePersonnelPdf } from '../components/PdfOutput.js';
 import { BackToPersonnel, DocumentPreview, ReviewSection, StepNav } from '../components/PersonnelLayout.js';
-import { units } from '../model/staff.js';
+import { useFundingCodes, useStaffUnits } from '../api/history.js';
 import { requestCommissionPdf } from '../api/commission.js';
 import { formatAmount } from '../model/format.js';
 import { categoryLabels, emptyCommission, fileName, plantLabels, stepFields, steps, validateStep, type CommissionDraft, type Errors, type Step } from '../model/commission.js';
@@ -23,9 +24,12 @@ import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const { fieldId, Field, Choice } = personnelForm('commission');
 const formSteps = ['funcionario', 'comision', 'financiamiento', 'actividad'] as const;
+const fundingKeys = ['institution', 'organization', 'unit', 'project'] as const;
 
 export function ServiceCommission() {
   const [draft, setDraft] = useState(emptyCommission);
+  const units = useStaffUnits();
+  const fundingCodes = useFundingCodes();
   const [step, setStep] = useState<Step>('funcionario');
   const [errors, setErrors] = useState<Errors>({});
   const serverErrors = useRef<Errors>({});
@@ -152,8 +156,12 @@ export function ServiceCommission() {
         <div className="personnel-card__head"><h2>{current.label}</h2><p>{current.intro}</p></div>
 
         {step === 'funcionario' && <div className="personnel-group">
-          <StaffSearch id={fieldId('name')} value={draft.name} error={errors.name} onChange={name => update({ name })}
-            onPick={person => update({ name: person.name, position: person.position, unit: person.unit, plant: person.plant, category: person.category, categoryOther: '' })} />
+          <StaffSearch id={fieldId('name')} value={draft.name} error={errors.name} onChange={name => update({ name, staffId: undefined })}
+            onPick={person => update({
+              staffId: person.id, name: person.name, unit: person.unit,
+              position: person.commission?.position ?? '', group: person.commission?.group ?? '',
+              plant: person.commission?.plant ?? '', category: person.commission?.category ?? '', categoryOther: person.commission?.categoryOther ?? '',
+            })} />
           <div className="personnel-group">
             <Field name="position" label="Cargo" value={draft.position} error={errors.position} onChange={position => update({ position })} />
             <Field name="unit" label="Unidad o dependencia" value={draft.unit} error={errors.unit} list="commission-units" onChange={unit => update({ unit })} />
@@ -198,12 +206,18 @@ export function ServiceCommission() {
           <thead><tr><th scope="col"><span className="personnel-sr">Fuente</span></th><th scope="col">Institución</th><th scope="col">Organización</th><th scope="col">Unidad</th><th scope="col">Proyecto</th><th scope="col">% financ.</th></tr></thead>
           <tbody>{draft.funding.map((row, rowIndex) => <tr key={rowIndex}>
             <th scope="row">{rowIndex === 0 ? 'Fuente 1' : <>Fuente 2<small>Opcional</small></>}</th>
-            {(['institution', 'organization', 'unit', 'project', 'percent'] as const).map(key => {
+            {([...fundingKeys, 'percent'] as const).map((key, column) => {
               const path = `funding.${rowIndex}.${key}`, id = fieldId(path);
               const label = { institution: 'Institución', organization: 'Organización', unit: 'Unidad', project: 'Proyecto', percent: '% financ.' }[key];
+              const input = { ...noAutofill(id), id, className: 'cenit-input', inputMode: 'numeric' as const, value: row[key],
+                'aria-label': `Fuente ${rowIndex + 1}, ${key === 'percent' ? 'porcentaje' : label.toLocaleLowerCase('es')}`,
+                'aria-invalid': !!errors[path], 'aria-describedby': errors[path] ? `${id}-error` : undefined };
+              const available = key === 'percent' ? [] : fundingCodes
+                .filter(code => fundingKeys.slice(0, column).every(previous => !row[previous].trim() || code[previous] === row[previous].trim()))
+                .map(code => code[key]);
               return <td key={key} data-label={label}>
-                <input {...noAutofill(id)} id={id} className="cenit-input" inputMode="numeric" value={row[key]} aria-label={`Fuente ${rowIndex + 1}, ${{ institution: 'institución', organization: 'organización', unit: 'unidad', project: 'proyecto', percent: 'porcentaje' }[key]}`}
-                  aria-invalid={!!errors[path]} aria-describedby={errors[path] ? `${id}-error` : undefined} onChange={event => setFunding(rowIndex, key, event.target.value)} />
+                {key === 'percent' ? <input {...input} onChange={event => setFunding(rowIndex, key, event.target.value)} />
+                  : <Combobox {...input} options={[...new Set(available)].map(value => ({ value }))} onValueChange={value => setFunding(rowIndex, key, value)} />}
                 {errors[path] && <p className="personnel-error" id={`${id}-error`}>{errors[path]}</p>}
               </td>;
             })}

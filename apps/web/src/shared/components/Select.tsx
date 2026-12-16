@@ -40,7 +40,7 @@ export function Select({ label, value, options, onValueChange, disabled = false,
     </button></Popover.Trigger>
     <Popover.Portal><Popover.Content ref={content} role="listbox" aria-label={label} inert={closing} className={`cenit-popover cenit-select-menu${menuClassName ? ` ${menuClassName}` : ''}${closing ? ' cenit-closing' : ''}`}
       align="start" sideOffset={6} collisionPadding={16} onOpenAutoFocus={event => { event.preventDefault(); focusSelected(); }} onKeyDown={navigate}>
-      {options.map(option => <button key={option.value} type="button" role="option" title={option.label} aria-selected={option.value === value} disabled={option.disabled}
+      {options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} disabled={option.disabled}
         tabIndex={option.value === value ? 0 : -1} onClick={() => { onValueChange(option.value); setOpen(false); }}>
         <span>{option.label}</span>{option.value === value && <CheckIcon size={15} aria-hidden="true" />}
       </button>)}

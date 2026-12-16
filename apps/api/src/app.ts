@@ -14,6 +14,7 @@ import { PurchaseRepository } from './modules/purchases/repositories/purchases.j
 import { PurchaseService } from './modules/purchases/services/purchases.js';
 import { purchaseRoutes } from './modules/purchases/routes/index.js';
 import { personnelRoutes } from './modules/personnel/routes/index.js';
+import type { PersonnelRepository } from './modules/personnel/repository.js';
 import { assetRoutes } from './modules/assets/routes/index.js';
 import type { AssetRepository } from './modules/assets/repositories/assets.js';
 import { registerFrontend } from './infrastructure/plugins/frontend.js';
@@ -27,7 +28,7 @@ import type { CaptureReceipts } from './modules/purchases/services/capture-recei
 
 const normalizeAddress = (address: string) => address.toLowerCase().replace(/^::ffff:/, '');
 
-export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; users?: UsersRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
+export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; personnel?: PersonnelRepository; users?: UsersRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
   if (options.auth && options.authenticate) throw new Error('No combinar sesión real con adaptador de identidad de prueba.');
   const trustedProxyAddresses = new Set((options.trustedProxyAddresses ?? []).map(address => {
     if (isIP(address) === 0) throw new Error('CENIT_TRUSTED_PROXY_IP inválida.');
@@ -65,7 +66,7 @@ export function buildAcademicApp(options: { repository: AcademicReadRepository; 
   } : options.authenticate ?? (async () => null);
   if (options.users) app.register(usersRoutes, { prefix: '/api/v1/users', repository: options.users, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   app.register(academicRoutes, { prefix: '/api/v1/academic', service: new AcademicService(options.repository), authenticate });
-  app.register(personnelRoutes, { prefix: '/api/v1/personnel', authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
+  app.register(personnelRoutes, { prefix: '/api/v1/personnel', authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [], repository: options.personnel });
   if (options.assets) app.register(assetRoutes, { prefix: '/api/v1/assets', repository: options.assets, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   if (options.purchases) app.register(purchaseRoutes, { prefix: '/api/v1/purchases', service: new PurchaseService(options.purchases, options.captureReceipts), capabilities: options.purchaseCapabilities ?? defaultPurchaseCapabilities, sheets: options.sheets, extraction: options.extraction, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   return app;

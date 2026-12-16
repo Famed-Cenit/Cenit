@@ -46,8 +46,8 @@ const time = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Reglas provisionales (preguntas PER-02 y PER-03 pendientes); el servidor aplica las mismas.
 export function validateLeaveStep(draft: LeaveDraft, step: LeaveStep): Errors {
   const errors: Errors = {};
-  const required = (key: keyof LeaveDraft, message: string) => { if (!draft[key].trim()) errors[key] = message; };
-  const date = (key: keyof LeaveDraft, empty: string, invalid: string) => {
+  const required = (key: 'name' | 'unit', message: string) => { if (!draft[key].trim()) errors[key] = message; };
+  const date = (key: 'requestDate' | 'from' | 'to' | 'recoveryDate', empty: string, invalid: string) => {
     if (!draft[key]) errors[key] = empty; else if (!calendarDate(draft[key])) errors[key] = invalid;
   };
   if (step === 'funcionario') {
@@ -76,7 +76,8 @@ export function validateLeaveStep(draft: LeaveDraft, step: LeaveStep): Errors {
   const limits: Partial<Record<keyof LeaveDraft, number>> = { name: 500, rut: 12, unit: 500, totalDays: 16, notes: 500 };
   for (const key of leaveStepFields[step as Exclude<LeaveStep, 'revision'>] ?? []) {
     const limit = limits[key as keyof LeaveDraft];
-    if (limit && [...draft[key as keyof LeaveDraft]].length > limit) errors[key] = `Usa como máximo ${limit} caracteres.`;
+    const value = draft[key as keyof LeaveDraft];
+    if (limit && typeof value === 'string' && [...value].length > limit) errors[key] = `Usa como máximo ${limit} caracteres.`;
   }
   return errors;
 }
