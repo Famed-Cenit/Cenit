@@ -99,7 +99,7 @@ El primer ingreso ya no requiere una sesión local previa. Desde el login, GIS o
 
 Para comprobarlo en pantalla, autorizar una cuenta, cerrar cualquier sesión y pulsar **Iniciar sesión con Google** sin haberla vinculado antes. Verificar identidad, rol y foto; cerrar sesión y repetir el ingreso. Probar también correo no autorizado, conflicto, cancelación y vencimiento. Los dominios permitidos son `ucn.cl`, `ce.ucn.cl` y `alumnos.ucn.cl`; el dominio no reemplaza la autorización individual.
 
-Para correos personales de prueba, configurar en el `.env` privado `AUTH_GOOGLE_LOCAL_EMAILS` con correos exactos separados por coma y reiniciar `npm run dev`. Sólo se admite con APP_ENV de desarrollo/test/demo, todos los orígenes en loopback y NODE_ENV distinto de producción. No trasladar esta variable a Azure ni a una imagen de producción; una configuración de excepciones fuera de esas condiciones impide el arranque. No habilita Gmail en general.
+Para correos personales de prueba, configurar en el `.env` privado `AUTH_GOOGLE_LOCAL_EMAILS` con correos exactos separados por coma y reiniciar `npm run dev`. Sólo se admite con APP_ENV de desarrollo/test/demo, todos los orígenes en loopback y NODE_ENV distinto de producción. Una configuración de excepciones fuera de esas condiciones impide el arranque. Para el staging desplegado se usa su [configuración privada de acceso Google](azure/README.md#habilitar-google-en-un-entorno).
 
 ### Administrador inicial y gestión de usuarios
 
