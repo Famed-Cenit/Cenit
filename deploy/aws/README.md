@@ -96,3 +96,7 @@ El [diagnóstico acotado del host](../azure/README.md#diagnóstico-acotado-en-la
 El operador debe aportar además la configuración efectiva de EC2/EBS y sus grupos de seguridad. Contrastar discos adjuntos, cifrado EBS y referencia de clave KMS, IMDSv2, entrada de 80/443 y ausencia de exposición pública de PostgreSQL/OCR. El disco cifrado declarado en `provision.sh` requiere cotejo con el volumen instalado. El run 46098529629 sobre `974b405` registró ejecución correcta de Systems Manager y omitió HTTPS público. Quedan pendientes los digests instalados, el respaldo externo y la restauración de SCRUM-130/131.
 
 La [custodia de secretos compartidos](../azure/README.md#custodia-y-cambios-de-secretos) cubre PostgreSQL, procedencia, Google y Sheets. Para AWS, registrar responsables y referencias de las credenciales de entorno y de la clave privada de respaldo por el canal privado de operación.
+
+## Importar Nutrición en staging
+
+La [operación académica compartida](../azure/README.md#carga-académica-en-staging) incorpora ambos catálogos y sus electivos desde el respaldo autorizado, con vista previa y confirmación. Se ejecuta después de la entrega normal, bajo el lock del nodo, usando el secreto migrador de `cenit-staging`. No carga producción, no copia la base del piloto ni ejecuta semillas desde CD. Consultar allí los requisitos, comandos y verificaciones; no omitir el respaldo previo.

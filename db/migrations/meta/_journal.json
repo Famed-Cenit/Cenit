@@ -145,12 +145,26 @@
     {
       "idx": 20,
       "version": "7",
+      "when": 1797297406761,
+      "tag": "0019_academic_import_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797300882743,
+      "tag": "0020_academic_elective_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
       "when": 1797307886520,
       "tag": "0020_personnel_staff",
       "breakpoints": true
     },
     {
-      "idx": 21,
+      "idx": 23,
       "version": "7",
       "when": 1797308471879,
       "tag": "0021_personnel_funding_codes",

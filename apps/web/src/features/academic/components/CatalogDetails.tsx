@@ -63,8 +63,9 @@ export function CatalogDetails({ course, plan, progress, student, statuses = new
   }}>
     <div className="academic-detail__surface">
       <header className={`academic-detail__header${progress ? ' academic-detail__header--summary' : ''}`}>
-        <div key={course.code} className={swap}><p className="academic-detail__eyebrow">{range} · {creditsText(course)}</p>
-          <h2 id="academic-detail-title">{courseTitle(course.name)}</h2></div>
+        <div key={course.code} className={swap}><p className="academic-detail__eyebrow">{range} · {creditsText(course, plan.version === 'argos-201810' ? 'créditos de origen' : 'SCT')}</p>
+          <h2 id="academic-detail-title">{courseTitle(progress?.selectedCourse?.name ?? course.name)}</h2>
+          {progress?.selectedCourse && <p className="academic-detail__explanation">Bloque: {courseTitle(course.name)} · Curso {progress.selectedCourse.code}</p>}</div>
         <button type="button" className="cenit-button cenit-button--icon" aria-label="Cerrar detalle" autoFocus onClick={() => setClosing(true)}><XIcon size={18} aria-hidden="true" /></button>
       </header>
       {progress && <div className="academic-detail__summary">
@@ -83,7 +84,7 @@ export function CatalogDetails({ course, plan, progress, student, statuses = new
           </section>}
           <details className="academic-detail__section academic-disclosure academic-plan-info">
             <summary><CaretRightIcon className="academic-disclosure__caret" size={12} aria-hidden="true" />Información del plan</summary>
-            <dl className="academic-facts"><div><dt>Plan</dt><dd>{plan.name}</dd></div><div><dt>Créditos</dt><dd>{creditsText(course)}</dd></div>{course.officialCode && <div><dt>Código oficial</dt><dd>{course.officialCode}</dd></div>}</dl>
+            <dl className="academic-facts"><div><dt>Plan</dt><dd>{plan.name}</dd></div><div><dt>Créditos</dt><dd>{creditsText(course, plan.version === 'argos-201810' ? 'créditos de origen' : 'SCT')}</dd></div>{course.officialCode && <div><dt>Código oficial</dt><dd>{course.officialCode}</dd></div>}</dl>
             <dl className="academic-facts academic-plan-sources" aria-label="Fuentes del catálogo">{plan.sources.map(source => <div key={source.sourceId}>
               <dt>{source.title}</dt><dd>{sourceStatusLabels[source.validationStatus]}</dd>
               {source.reviewedAt && <dd>Revisada el <time dateTime={source.reviewedAt}>{displayDate(source.reviewedAt)}</time></dd>}

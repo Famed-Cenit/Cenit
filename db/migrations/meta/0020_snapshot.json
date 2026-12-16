@@ -1,5 +1,5 @@
 {
-  "id": "2573e1cd-a1d1-4f1a-aace-33804f8ccf03",
+  "id": "41146d6a-d709-4713-bb73-3fb6d6723298",
   "prevId": "6857eaed-e3df-4b15-89c2-8f2b6f101afb",
   "version": "7",
   "dialect": "postgresql",
@@ -2182,11 +2182,13 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "academic_import_batches_source_hash_unique": {
-          "name": "academic_import_batches_source_hash_unique",
+        "academic_import_batch_scope": {
+          "name": "academic_import_batch_scope",
           "nullsNotDistinct": false,
           "columns": [
-            "source_hash"
+            "source_hash",
+            "source_career",
+            "source_catalog"
           ]
         }
       },
@@ -3732,59 +3734,6 @@
           "value": "\"cenit\".\"assets\".\"dimensions\" IS NULL OR (length(\"cenit\".\"assets\".\"dimensions\") BETWEEN 1 AND 255 AND \"cenit\".\"assets\".\"dimensions\" ~ '[^[:space:]]')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "cenit.personnel_staff": {
-      "name": "personnel_staff",
-      "schema": "cenit",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit": {
-          "name": "unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rut": {
-          "name": "rut",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "commission": {
-          "name": "commission",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "search_text": {
-          "name": "search_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "generated": {
-            "as": "cenit.normalize_purchase_search(name || ' ' || unit || ' ' || coalesce(commission->>'position', '') || ' ' || coalesce(translate(rut, '.-', ''), ''))",
-            "type": "stored"
-          }
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

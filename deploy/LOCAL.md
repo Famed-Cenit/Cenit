@@ -226,6 +226,29 @@ if ($archiveHash -ne '748dcf96ee1c806a3dea2ed9c216c70eb7adab39c4545eccf5a102b099
 }
 ```
 
+### Importar ambos programas con sus electivos
+
+El comando conjunto prepara Nutrición `202610` y `201810` desde el mismo `.archive`, valida ambas selecciones antes de conectar y aplica automáticamente el cotejo de cursos elegidos y sus nombres. Conserva las fechas y transformaciones de los lotes anteriores. No hace falta ejecutar aparte `academic:review-options`. Los comandos por catálogo `academic:import-pilot` también incluyen ahora esa revisión.
+
+Primero validar sin escribir:
+
+```powershell
+npm run academic:import-nutrition -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive
+```
+
+Con las migraciones vigentes y la conexión privada del piloto:
+
+```powershell
+$env:DATABASE_URL_FILE = '.local/academic/pilot/migration-url'
+npm run academic:import-nutrition -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --database-name cenit_academic_pilot --apply
+```
+
+El alcance revisado contiene 56 estudiantes nuevos y 108 antiguos, con dos identidades antiguas omitidas por falta de correo. El cotejador reconoce 52 intentos del programa nuevo y 603 del antiguo, incluidos 528 casos antiguos adicionales de bloque con una única opción. Estos últimos requieren que el avance no proyectado muestre el mismo código cursado y que coincida un único intento no excluido por curso, período, NRC, estado y nota. Un código compartido por bloques sigue requiriendo el bloque explícito de Argos. No se deduce una asignación por nombre.
+
+La carga de cuentas/historial base y el cotejo son etapas idempotentes por catálogo. Si falla la segunda, la primera puede estar confirmada; repetir el mismo comando completa lo pendiente sin reemplazar datos. Las dos cohortes no forman una transacción global. Los conteos `projectedAttempts` y `dispositions` describen la extracción base; `electives` informa la revisión posterior. Tras aplicar todo el cotejo se esperan 664 intentos nuevos y 4258 antiguos, 4922 en total; 141 y 67 registros sin correspondencia, respectivamente. Las opciones ambiguas, los excluidos y las notas incompatibles permanecen pendientes.
+
+Para un despliegue de staging se usa la [operación dedicada](azure/README.md#carga-académica-en-staging), no la conexión del piloto ni un cambio de sus protecciones.
+
 ### Validar e importar sólo los 56 estudiantes
 
 El extractor ETL es `deploy/scripts/extract_argos.py`, invocado por `npm run academic:import-pilot` mediante `db/import/cli-argos.ts`. Al ejecutarse comprueba y crea, si faltan, `.local/academic/argos/original/` y `.local/academic/argos/extracted/`, incluidos sus directorios superiores. Rechaza enlaces en esas carpetas; no sobrescribe archivos ni crea un respaldo vacío. Si falta el `.archive`, informa dónde colocarlo. La descompresión del `.gz` sigue siendo el paso explícito anterior; crear carpetas no descomprime ni importa datos automáticamente.
@@ -248,7 +271,7 @@ Resultado esperado de esa validación:
 | Registros sin correspondencia directa | 193 |
 | Registros en conflicto | 2 |
 
-Si difieren los conteos o falla la validación, no ejecutar `--apply`. Los 193 registros sin correspondencia incluyen opciones de electivos pendientes de asignar al bloque correspondiente; no se imputan automáticamente a Electiva I/II ni se cuentan dos veces.
+Si difieren los conteos o falla la validación, no ejecutar `--apply`. Los 193 registros sin correspondencia describen la extracción base. El mismo comando aplica después las opciones cuyo bloque se comprueba en Argos; no se imputan ambiguamente a Electiva I/II ni se cuentan dos veces.
 
 Con la base y el esquema preparados por el operador, aplicar las migraciones mediante el migrador separado. Luego la importación exige conexión local y nombre de base coincidente:
 
@@ -258,7 +281,41 @@ npm run db:migrate
 npm run academic:import-pilot -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --career "NUTRICION Y DIETETICA" --catalog 202610 --expected-students 56 --reviewed-at 2026-11-29 --database-name cenit_academic_pilot --apply
 ```
 
-El resultado sólo imprime conteos: `status: loaded` en la primera carga y `status: unchanged` al repetir los mismos argumentos. Prepara las 56 cuentas activas con rol estudiante, autorización Google por correo institucional exacto, perfil académico e historial. No genera contraseñas locales ni copia identidades Google del respaldo: la identidad se verifica al ingresar por primera vez con Google. Repetir conserva el lote; no cambia identidades existentes ni rehace el historial. Una transformación incompatible requiere revisión, nunca borrar la base para forzarla. El catálogo del respaldo se publica separado antes de la transacción de estudiantes. Los historiales parciales conservan registros excluidos, sin correspondencia o conflictivos como evidencia, sin convertirlos en intentos válidos ni inventar equivalencias.
+El resultado sólo imprime conteos: `status: loaded` en la primera carga base y `status: unchanged` al repetir los mismos argumentos; `electives` informa las asignaciones y los nombres aplicados automáticamente después. Prepara las 56 cuentas activas con rol estudiante, autorización Google por correo institucional exacto, perfil académico e historial. No genera contraseñas locales ni copia identidades Google del respaldo: la identidad se verifica al ingresar por primera vez con Google. Repetir conserva el lote; no cambia identidades existentes ni rehace el historial. Una transformación incompatible requiere revisión, nunca borrar la base para forzarla. El catálogo del respaldo se publica separado antes de la transacción de estudiantes. Los historiales parciales conservan registros excluidos, sin correspondencia o conflictivos como evidencia, sin convertirlos en intentos válidos ni inventar equivalencias.
+
+### Añadir el catálogo antiguo 201810 al mismo piloto
+
+El mismo respaldo contiene 110 estudiantes de Nutrición adscritos a `201810`, 55 asignaturas o bloques y 301 créditos de origen. El [catastro y comparación por semestre](../Docs/NUTRICION-CATALOGO-201810.md) distingue esos bloques de sus 112 códigos de opción. No reemplazar ni trasladar las matrículas del catálogo `202610`.
+
+Dos de los 110 estudiantes no tienen correo institucional en la fuente. La selección sigue exigiendo 110 registros, pero `--skip-missing-email` permite omitir esos dos explícitamente: se preparan 108 cuentas estudiantiles autorizadas por su correo exacto, sin contraseña local. Los pendientes no reciben cuenta ni un correo inventado; confirmar sus correos institucionales y revisar una carga complementaria antes de intentar incorporarlos. No cambiar la transformación de un lote ya aplicado para forzar esa incorporación.
+
+Primero validar sin conexión ni escritura en PostgreSQL:
+
+```powershell
+npm run academic:import-pilot -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --career "NUTRICION Y DIETETICA" --catalog 201810 --expected-students 110 --reviewed-at 2026-12-14 --skip-missing-email
+```
+
+La preparación cotejada devuelve 108 estudiantes, 55 asignaturas, 5000 filas de historial: 3655 incluidas, 664 excluidas por la fuente, 670 sin correspondencia y 11 en conflicto; `skippedMissingEmail: 2`. Los once conflictos contienen una nota 10 asociada a estado aprobado: se conserva el valor como evidencia, sin convertirlo a la escala 1–7 ni proyectarlo. Los prerrequisitos del plan antiguo permanecen pendientes; no se le aplica el cotejo de `202610`.
+
+Antes de aplicar, detenerse si cambian los conteos. Verificar el destino local existente y usar su conexión migradora privada:
+
+```powershell
+$env:DATABASE_URL_FILE = '.local/academic/pilot/migration-url'
+npm run db:migrate
+npm run academic:import-pilot -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --career "NUTRICION Y DIETETICA" --catalog 201810 --expected-students 110 --reviewed-at 2026-12-14 --skip-missing-email --database-name cenit_academic_pilot --apply
+```
+
+La migración `0019_academic_import_scopes` cambia la unicidad del lote a respaldo/carrera/catálogo y conserva los lotes anteriores. No reescribe SQL aplicado, matrículas, cuentas ni intentos. Repetir exactamente la carga antigua devuelve `unchanged`; usar el mismo respaldo para otro catálogo no se considera una repetición de la carga nueva. Una identidad incompatible sigue revirtiendo el lote completo.
+
+Para cotejar opciones del plan antiguo, usar el mismo alcance de identidad:
+
+```powershell
+npm run academic:review-options -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --database-name cenit_academic_pilot --catalog 201810 --skip-missing-email
+```
+
+Revisar `added`, `alreadyApplied` y `blocked`; agregar `--apply` sólo para aplicar esa revisión. El cotejo ampliado encuentra 603 candidatos del catálogo antiguo: 75 de la revisión inicial y 528 adicionales de bloque/opción únicos, todos comprobados también contra el avance. Tras aplicarlos se esperan 4258 intentos antiguos y 67 registros sin correspondencia. Repetir devuelve `added: 0` y `alreadyApplied: 603`. Los bloques ocupados o con varios candidatos quedan pendientes. El cotejador exige que el intento no esté excluido, tenga escala válida y coincida con el avance no proyectado de Argos; no asigna las opciones compartidas por su código solamente. Mantiene las opciones `ECIN-00904` y `ECIN-01330` sin definición como pendientes, no inventa asignaturas.
+
+En una base que ya contenía los 56 estudiantes de `202610`, la carga antigua añade 108, para 164 cuentas estudiantiles en total. Comprobar las matrículas agrupadas por `academic_versions.version`, los lotes por `source_catalog` y las autorizaciones exactas; el catálogo nuevo y sus intentos deben conservarse. La consulta docente encuentra ambos grupos y cada cuenta estudiantil usa la versión de su matrícula. El acceso sigue siendo sólo al piloto local y requiere comprobar el origen OAuth y el ingreso Google real con una cuenta autorizada.
 
 ### Aplicar el cotejo de prerrequisitos
 
@@ -282,7 +339,7 @@ $env:DATABASE_URL_FILE = '.local/academic/pilot/migration-url'
 npm run academic:review-options -- --archive .local/academic/argos/extracted/bi_salud-20261126.archive --database-name cenit_academic_pilot
 ```
 
-La revisión exige coincidencia en estudiante, código cursado, período, NRC, estado y nota con un intento observado en el avance de Argos. Sólo usa bloques vigentes de la malla donde ese código figura como electiva. Si un bloque ya tiene un intento o hay varios candidatos al mismo bloque, los registros quedan pendientes. La operación conserva código y nota originales, registra el bloque de destino y se puede repetir sin duplicar intentos.
+La revisión exige coincidencia en estudiante, código cursado, período, NRC, estado y nota con un intento observado en el avance de Argos. Sólo usa bloques vigentes de la malla donde ese código figura como electiva. Si un bloque ya tiene un intento o hay varios candidatos al mismo bloque, los registros quedan pendientes. La operación conserva código y nota originales, registra el bloque de destino y se puede repetir sin duplicar intentos. Con la migración `0020_academic_elective_names` también conserva el nombre del curso elegido desde la colección curricular. El mismo comando completa los nombres de asignaciones anteriores: `namesUpdated` informa esas actualizaciones, sin sumar intentos ni cambiar sus notas. Un segundo reintento devuelve cero. El nombre se presenta en la tarjeta y en el detalle, con el bloque curricular como referencia.
 
 ### Comprobar el resultado y abrir Cenit
 
@@ -311,11 +368,13 @@ npm run start:academic-pilot
 
 Acceso en `http://127.0.0.1:5173`, usando la cuenta operadora local preparada explícitamente para el piloto. En esta instalación conserva las credenciales administrativas privadas de `.local/secrets/auth-demo.json`; sólo en el piloto tiene rol de administrador del sistema. Para consultar académico se preparó por separado la cuenta docente local del mismo archivo; el administrador no tiene acceso académico. Las 56 cuentas estudiantiles usan su correo institucional autorizado con Google. El ingreso real requiere el origen exacto en el cliente OAuth y las autorizaciones correspondientes en Google Cloud; la prueba local del API no acredita ese recorrido.
 
+Después de recompilar la web, detener el piloto con `Ctrl+C` y volver a ejecutar `npm run start:academic-pilot`: el servidor registra los archivos disponibles al arrancar y una compilación nueva cambia sus nombres. Mantener el proceso anterior puede dejar la página en «Cargando Cenit…» por un JavaScript con respuesta 404.
+
 El iniciador no migra, importa ni siembra; mantiene el acceso en loopback, usa exclusivamente la conexión piloto y deja OCR/Sheets desconectados. Reutiliza sólo la configuración pública `AUTH_GOOGLE_ENABLED` y `AUTH_GOOGLE_CLIENT_ID` de `.env`. No compartir capturas de estudiantes reales como evidencia de QA; las pruebas usan datos ficticios.
 
-### Límite de esta guía: Azure
+### Límite de esta guía: despliegue
 
-Este procedimiento acredita la reproducción del **piloto local separado**. El importador y el cotejador rechazan destinos ajenos a la base piloto y conexiones que no sean locales. La imagen de operación de Azure no incluye este procedimiento completo ni acredita por sí sola sus requisitos de Python/respaldo. No retirar esas comprobaciones ni apuntar la aplicación desplegada a estos datos como parte de un PR habitual. Para cargar en staging/producción hace falta preparar y autorizar una operación específica para el destino, con respaldo previo y verificación posterior; esa operación todavía no está implementada. Consultar [la guía Azure](azure/README.md).
+Los comandos anteriores siguen protegidos para el piloto local. Para staging existe una [operación específica](azure/README.md#carga-académica-en-staging), preparada para la imagen revisada y ejecutada por el operador después de la entrega normal. Usa vista previa, confirmación por huella, respaldo previo y el migrador separado del entorno. No se ejecuta desde CD ni durante un merge, no siembra la demo y no admite producción. La prueba local con datos ficticios no acredita que se haya ejecutado en el servidor real.
 
 ## Trabajar en desarrollo
 

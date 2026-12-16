@@ -1,0 +1,2 @@
+ALTER TABLE "cenit"."academic_import_records" ADD COLUMN "source_course_name" text;--> statement-breakpoint
+ALTER TABLE "cenit"."academic_import_records" ADD CONSTRAINT "academic_import_source_course_name" CHECK ("cenit"."academic_import_records"."source_course_name" IS NULL OR ("cenit"."academic_import_records"."option_course" IS NOT NULL AND length("cenit"."academic_import_records"."source_course_name") BETWEEN 1 AND 200));

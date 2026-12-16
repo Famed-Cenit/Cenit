@@ -4,14 +4,16 @@ import { mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createTestPool, closeTestPool } from './support/postgres.js';
-import { loadArgosPilot, type ArgosImport } from '../../db/import/argos.js';
+import { loadArgosPilot, loadArgosWithElectives, type ArgosImport } from '../../db/import/argos.js';
 import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
 import { readCatalog } from '../../db/seeds/load-academic.js';
 import { Value } from '@sinclair/typebox/value';
-import { ProgressResponseSchema } from '@cenit/contracts/academic';
+import { ProgressResponseSchema,formatRutInput } from '@cenit/contracts/academic';
+import { previewNutritionStaging,applyNutritionStaging,stagingImportTarget } from '../../db/import/argos-staging.js';
 import { applyArgosReview, reviewedArgosCatalog } from '../../db/import/argos-review.js';
 import { reviewArgosOptions } from '../../db/import/argos-options.js';
 import { loadCatalog } from '../../db/seeds/load-academic.js';
+import { AuthRepository } from '../../apps/api/src/modules/auth/repositories/auth.js';
 
 const suffix=randomBytes(6).toString('hex');
 const database=`cenit_academic_pilot_test_${suffix}`;
@@ -46,6 +48,48 @@ beforeAll(async()=>{
   try{execFileSync(process.execPath,['deploy/migrate.cjs'],{env:{...process.env,DATABASE_URL_FILE:file},stdio:'pipe'});}
   finally{unlinkSync(file);}
 });
+
+it.skipIf(!process.env.ACADEMIC_TEST_ADMIN_URL_FILE&&!process.env.DATABASE_URL)('staging previews both cohorts without writes, requires confirmation and repeats safely',async()=>{
+  stagingImportTarget({CENIT_ENV:'staging'},new URL('postgres://cenit_migrator@db/cenit_demo'));
+  expect(()=>stagingImportTarget({CENIT_ENV:'production'},new URL('postgres://cenit_migrator@db/cenit_demo'))).toThrow();
+  expect(()=>stagingImportTarget({CENIT_ENV:'staging'},new URL('postgres://cenit_migrator@production/cenit_demo'))).toThrow();
+  const exists=await admin.query("SELECT 1 FROM pg_database WHERE datname='cenit_demo'");
+  if(exists.rowCount)throw new Error('La base ficticia de staging ya existe: no reutilizar ni eliminar.');
+  await admin.query('CREATE DATABASE cenit_demo');
+  const stagingUrl=new URL(adminUrl);stagingUrl.pathname='/cenit_demo';
+  const staging=createTestPool({connectionString:stagingUrl.href});
+  try{
+    await staging.query('CREATE SCHEMA cenit');
+    const file=resolve('tmp/argos-tests',suffix,'staging-url');writeFileSync(file,stagingUrl.href,{mode:0o600});
+    try{execFileSync(process.execPath,['deploy/migrate.cjs'],{env:{...process.env,DATABASE_URL_FILE:file},stdio:'pipe'});}finally{unlinkSync(file);}
+    const datasets=[['202610',56,52],['201810',108,75]].map(([catalog,count,matched],group)=>{
+      const data=structuredClone(payload);data.sourceCatalog=String(catalog);data.sourceHash='748dcf96ee1c806a3dea2ed9c216c70eb7adab39c4545eccf5a102b099814e5b';
+      data.plan.version=`argos-${catalog}`;data.plan.source.sha256=data.sourceHash;data.plan.sources=[data.plan.source];
+      if(catalog==='201810')for(let i=53;i<=55;i++)data.plan.courses.push({...structuredClone(data.plan.courses[0]!),code:`OLD-${i}`,officialCode:`OLD-${i}`,name:`Asignatura ficticia ${i}`,displayOrder:i,prerequisites:{kind:'pending',description:'Pendiente'}});
+      const students=Array.from({length:Number(count)},(_,index)=>{
+        const n=20010000+group*1000+index;let total=0;
+        for(const [i,digit] of [...String(n)].reverse().entries())total+=Number(digit)*(2+i%6);
+        const dv=11-total%11;const rut=formatRutInput(`${n}${dv===11?'0':dv===10?'K':dv}`);
+        const student=structuredClone(payload.students[0]!);student.sourceId=n.toString(16).padStart(24,'0');student.name=`Estudiante ficticio ${n}`;student.email=`staging.ficticio.${n}@alumnos.ucn.cl`;student.rut=rut;
+        student.records.forEach((r,i)=>r.sourceId=(n*4+i).toString(16).padStart(24,'0'));
+        return student;
+      });
+      data.students=students;data.summary={students:students.length,courses:data.plan.courses.length,records:students.length*3,projectedAttempts:students.length,dispositions:{included:students.length,excluded:students.length,unmapped:students.length}};
+      return {data,electives:{sourceHash:data.sourceHash,catalog:String(catalog),matches:students.slice(0,Number(matched)).map(s=>({sourceId:s.records[2]!.sourceId,sourceCourse:'SIN-MAPA',period:'202610',sourceStatus:'INSCRITO',grade:null,optionCourse:'FICT-02',sourceName:'Electivo ficticio confirmado'}))}};
+    });
+    const bundle={format:1,datasets};
+    const preview=await previewNutritionStaging(staging,bundle);
+    expect(preview.catalogs.map(c=>c.students)).toEqual([56,108]);
+    expect((await staging.query('SELECT count(*)::int n FROM cenit.accounts')).rows[0].n).toBe(0);
+    await expect(applyNutritionStaging(staging,bundle,'0'.repeat(64),'a'.repeat(64))).rejects.toThrow('confirmación');
+    expect((await staging.query('SELECT count(*)::int n FROM cenit.accounts')).rows[0].n).toBe(0);
+    expect(await applyNutritionStaging(staging,bundle,preview.confirmation,'a'.repeat(64))).toMatchObject({status:'completed',catalogs:[{electives:{added:52}},{electives:{added:75}}]});
+    expect((await staging.query('SELECT count(*)::int n FROM cenit.accounts')).rows[0].n).toBe(164);
+    expect((await staging.query('SELECT count(*)::int n FROM cenit.academic_import_records WHERE source_course_name IS NOT NULL')).rows[0].n).toBe(127);
+    expect(await applyNutritionStaging(staging,bundle,preview.confirmation,'a'.repeat(64))).toMatchObject({catalogs:[{status:'unchanged',electives:{added:0}},{status:'unchanged',electives:{added:0}}]});
+    await expect(loadArgosPilot(staging,datasets[0]!.data,'cenit_demo')).rejects.toThrow('piloto');
+  }finally{await closeTestPool(staging);await admin.query('DROP DATABASE cenit_demo');}
+},60000);
 afterAll(async()=>{
   await closeTestPool(pool);
   // Only the uniquely generated disposable test database is removed.
@@ -139,4 +183,54 @@ it('adds only confirmed electives in free slots and safely repeats the review', 
   expect(updated.courses[1]!.attempts[0]).toMatchObject({ status: 'inProgress', grade: null });
   const { rows } = await pool.query('SELECT source_course, option_course FROM cenit.academic_import_records WHERE option_course IS NOT NULL');
   expect(rows).toEqual([{ source_course: 'SIN-MAPA', option_course: 'FICT-02' }]);
+  expect((await progress()).courses[1]!.selectedCourse).toBeUndefined();
+  const names={...report,matches:report.matches.map(match=>({...match,sourceName:'Electivo ficticio de pensamiento crítico'}))};
+  const beforeNames=(await pool.query('SELECT * FROM cenit.academic_attempts ORDER BY id')).rows;
+  expect(await reviewArgosOptions(pool,names,database)).toMatchObject({added:0,namesUpdated:1});
+  expect((await progress()).courses[1]!.selectedCourse).toBeUndefined();
+  expect(await reviewArgosOptions(pool,names,database,true)).toMatchObject({added:0,namesUpdated:1});
+  expect(await reviewArgosOptions(pool,names,database,true)).toMatchObject({status:'unchanged',namesUpdated:0});
+  expect((await progress()).courses[1]!.selectedCourse).toEqual({code:'SIN-MAPA',name:'Electivo ficticio de pensamiento crítico'});
+  expect((await pool.query('SELECT * FROM cenit.academic_attempts ORDER BY id')).rows).toEqual(beforeNames);
+  expect((await repository.plan(plan.planId,'argos-202610-r2'))!.courses[1]!.name).toBe(plan.courses[1]!.name);
+  const renamed={...names,matches:names.matches.map(match=>({...match,sourceName:'Otra denominación'}))};
+  await expect(reviewArgosOptions(pool,renamed,database,true)).rejects.toThrow('nombre de origen cambió');
+});
+
+it('loads another catalog from the same archive without altering existing students or grants', async () => {
+  const legacy = structuredClone(payload);
+  legacy.sourceCatalog = '201810'; legacy.plan.version = 'argos-201810';
+  legacy.students[0]!.sourceId = '8'.repeat(24);
+  legacy.students[0]!.email = 'antiguo.ficticio@alumnos.ucn.cl';
+  legacy.students[0]!.rut = '21.123.456-3';
+  const before = (await pool.query('SELECT id,email,role FROM cenit.accounts ORDER BY id')).rows;
+  const beforeAttempts = (await pool.query('SELECT * FROM cenit.academic_attempts ORDER BY id')).rows;
+  const options={sourceHash:legacy.sourceHash,catalog:'201810',matches:[{sourceId:'4'.repeat(24),sourceCourse:'SIN-MAPA',period:'202610',sourceStatus:'INSCRITO',grade:null,optionCourse:'FICT-02',sourceName:'Electivo antiguo ficticio'}]};
+  await expect(loadArgosWithElectives(pool,legacy,{...options,sourceHash:'d'.repeat(64)},database)).rejects.toThrow('mismo respaldo');
+  expect((await pool.query('SELECT count(*)::int n FROM cenit.academic_import_batches')).rows[0].n).toBe(1);
+  // A failed elective stage keeps the confirmed base; rerunning the same command completes it.
+  const invalid={...options,matches:options.matches.map(m=>({...m,optionCourse:'SIN-BLOQUE'}))};
+  await expect(loadArgosWithElectives(pool,legacy,invalid,database)).rejects.toThrow('no coincide');
+  expect(await loadArgosWithElectives(pool,legacy,options,database)).toMatchObject({status:'unchanged',students:1,electives:{added:1}});
+  expect(await loadArgosWithElectives(pool,legacy,options,database)).toMatchObject({status:'unchanged',electives:{added:0,alreadyApplied:1}});
+  expect((await pool.query('SELECT count(*)::int n FROM cenit.academic_import_batches')).rows[0].n).toBe(2);
+  expect((await pool.query('SELECT id,email,role FROM cenit.accounts WHERE id=ANY($1::uuid[]) ORDER BY id',[before.map(a=>a.id)])).rows).toEqual(before);
+  expect((await pool.query('SELECT * FROM cenit.academic_attempts WHERE id=ANY($1::uuid[]) ORDER BY id',[beforeAttempts.map(a=>a.id)])).rows).toEqual(beforeAttempts);
+  const account = (await pool.query('SELECT id FROM cenit.accounts WHERE email=$1',[legacy.students[0]!.email])).rows[0];
+  const repository = new AcademicRepository(pool);
+  const progress = await repository.progress((await repository.ownStudentId(account.id))!);
+  expect(progress!.data.plan.version).toBe('argos-201810');
+  expect(progress!.data.importSummary!.catalog).toBe('201810');
+  expect((await pool.query('SELECT email FROM cenit.google_authorizations WHERE account_id=$1',[account.id])).rows[0].email).toBe(legacy.students[0]!.email);
+  const auth=new AuthRepository(pool), now=new Date();
+  const tokenHash='e'.repeat(64);
+  const logged=await auth.loginGoogle({sub:'legacy-fictional-google-sub',email:legacy.students[0]!.email},tokenHash,null,now,new Date(now.getTime()+7200000));
+  expect(logged.id).toBe(account.id);
+  expect(logged.role).toBe('estudiante');
+  expect((await auth.session(tokenHash,now))!.account.id).toBe(account.id);
+  expect(await reviewArgosOptions(pool, options, database, true)).toMatchObject({added:0, blocked:0});
+  expect(await reviewArgosOptions(pool, options, database, true)).toMatchObject({added:0, alreadyApplied:1});
+  expect((await repository.progress((await repository.ownStudentId(account.id))!))!.data.courses[1]!.selectedCourse).toEqual({code:'SIN-MAPA',name:'Electivo antiguo ficticio'});
+  const changed=structuredClone(legacy); changed.students[0]!.name='Cambio incompatible';
+  await expect(loadArgosPilot(pool,changed,database)).rejects.toThrow('transformación');
 });

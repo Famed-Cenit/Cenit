@@ -69,10 +69,19 @@ export class AcademicRepository {
       const { rows: courses } = await db.query<{ code: string }>('SELECT code FROM cenit.academic_courses WHERE version_id=$1 ORDER BY display_order', [student.version_id]);
       const { rows: attempts } = await db.query<{ course_code: string; attempt_number: number; status: Attempt['status']; grade: string | null }>('SELECT course_code,attempt_number,status,grade FROM cenit.academic_attempts WHERE enrollment_id=$1 ORDER BY course_code,attempt_number', [student.enrollment_id]);
       const progress=buildProgress(courses, attempts.map(a => ({ code: a.course_code, attempt: { attemptNumber: a.attempt_number, status: a.status, grade: formatAcademicGrade(a.grade) } as Attempt })));
+      const selectedCourses=imported ? (await db.query<{code:string;source_code:string;source_name:string}>(`SELECT c.code,min(r.source_course) AS source_code,min(r.source_course_name) AS source_name
+        FROM cenit.academic_import_records r
+        JOIN cenit.academic_import_students i ON i.student_id=r.student_id AND i.batch_id=r.batch_id
+        JOIN cenit.academic_courses c ON c.version_id=$3 AND c.official_code=r.option_course
+        WHERE i.student_id=$1 AND i.enrollment_id=$2 AND NOT r.excluded AND r.disposition='included'
+          AND r.option_course IS NOT NULL AND r.source_course_name IS NOT NULL
+        GROUP BY c.code HAVING count(*)=1`,[student.id,student.enrollment_id,student.version_id])).rows : [];
+      const choices=new Map(selectedCourses.map(c=>[c.code,{code:c.source_code,name:c.source_name}]));
       return { data: { student: { id: student.id, name: student.name, rut: student.rut }, plan: { planId: student.plan_id, version: student.version },
         origin: imported ? 'imported' : 'demo',
         ...(imported ? {importSummary:{catalog:imported.source_catalog,status:'partial' as const,totalRows:Number(imported.total),projectedAttempts:Number(imported.included),excludedRows:Number(imported.excluded),unmappedRows:Number(imported.unmapped),conflictRows:Number(imported.conflicts)}} : {}),
-        courses: imported ? progress.map(course=>course.status==='notTaken'?{...course,status:'unknown' as const}:course) : progress } };
+        courses: imported ? progress.map(course=>({...course,...(course.status==='notTaken'?{status:'unknown' as const}:{}),
+          ...(course.attemptCount>0 && choices.has(course.code)?{selectedCourse:choices.get(course.code)!}:{})})) : progress } };
     });
   }
 }

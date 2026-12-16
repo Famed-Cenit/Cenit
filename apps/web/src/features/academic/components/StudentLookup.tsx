@@ -14,7 +14,7 @@ const pageSize = 6;
 const marked = (parts: Segment[]) => parts.map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : part.text);
 
 /** La ficha del estudiante vive fuera del buscador y necesita poder quitar la selección. */
-export type StudentLookupHandle = { drop: () => void };
+export type StudentLookupHandle = { drop: (focus?: boolean) => void };
 
 export function StudentLookup({ accountId, selected, onSelect, ref }: { accountId: string; selected: Student | null; onSelect: (student: Student | null) => void; ref?: Ref<StudentLookupHandle> }) {
   const [term, setTerm] = useState(() => selected?.rut ?? '');
@@ -72,7 +72,7 @@ export function StudentLookup({ accountId, selected, onSelect, ref }: { accountI
     setOpen(false);
     if (student.id !== selected?.id) onSelect(student);
   };
-  const dropStudent = () => { setTerm(''); setSearch({ page: 1, pageSize }); setOpen(false); setActive(0); onSelect(null); nameInput.current?.focus(); };
+  const dropStudent = (focus = true) => { setTerm(''); setSearch({ page: 1, pageSize }); setOpen(false); setActive(0); onSelect(null); if (focus) nameInput.current?.focus(); };
   useImperativeHandle(ref, () => ({ drop: dropStudent }));
   // Escribir sólo busca: el estudiante en pantalla cambia cuando se elige otro, o con «Ver sólo catálogo».
   const changeSearch = (event: ChangeEvent<HTMLInputElement>) => {
@@ -118,13 +118,13 @@ export function StudentLookup({ accountId, selected, onSelect, ref }: { accountI
         <div className="academic-students__field">
           <MagnifyingGlassIcon size={16} aria-hidden="true" />
           <input id="academic-student-field" className="cenit-input" type="search" name="cenit-student-search" ref={nameInput}
-            value={selected && !open ? '' : term} onChange={changeSearch} onClick={() => setOpen(true)} onKeyDown={keys}
+            value={selected && !open ? selected.rut : term} onChange={changeSearch} onClick={() => setOpen(true)} onKeyDown={keys}
             maxLength={200} autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" placeholder="Busca por nombre o RUT"
             role="combobox" aria-autocomplete="list" aria-expanded={showList} aria-controls={showList ? 'academic-student-options' : undefined}
             aria-activedescendant={showList ? `academic-student-option-${current}` : undefined}
             aria-invalid={rutInvalid || nameInvalid} aria-describedby={validation ? 'academic-students-error' : undefined} />
         </div>
-        <button type="button" className={`cenit-button${selected ? ' cenit-button--quiet' : ''}`} disabled={!hasSearch && !selected} onClick={dropStudent}>{selected ? 'Ver sólo catálogo' : 'Limpiar'}</button>
+        <button type="button" className={`cenit-button${selected ? ' cenit-button--quiet' : ''}`} disabled={!hasSearch && !selected} onClick={() => dropStudent()}>{selected ? 'Ver sólo catálogo' : 'Limpiar'}</button>
       </div>
       {validation && <p id="academic-students-error" className="academic-students__error" role="alert">{validation}</p>}
       {/* Pulsar dentro del panel no debe quitar el foco del campo. */}
