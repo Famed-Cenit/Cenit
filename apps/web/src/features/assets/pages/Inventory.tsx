@@ -70,7 +70,7 @@ export function InventorySearch() {
   }, [needle, summary, people.data]);
   return <label className="assets-search" role="search"><span className="assets-sr">Buscar bienes</span><MagnifyingGlassIcon size={16} aria-hidden="true" />
     <Combobox className="cenit-input" type="search" value={text} onValueChange={setText} options={options} filter={false} limit={12} menuClassName="assets-suggest"
-      placeholder="Buscar por código, serie, persona o lugar" title="Código, N° de inventario, serie, descripción, marca, responsable o ubicación"
+      placeholder="Buscar por código, serie, persona o lugar"
       onPick={option => { const param = suggestionParams[option.group as keyof typeof suggestionParams]; if (param && option.id) { update({ [param]: option.id, q: undefined }); setText(''); } }} /></label>;
 }
 
@@ -132,15 +132,15 @@ export function Inventory() {
     navigate(sheet.detail(id));
   }
   const listColumns: DataColumn<AssetListItem>[] = [
-    { key: 'asset', header: 'Bien', lead: true, track: 'minmax(0, 1.5fr)', rowHeader: true, cell: asset => <span className="data-person" title={[asset.description, brandLine(asset), asset.serialNumber && `N° de serie ${asset.serialNumber}`].filter(Boolean).join('\n')}>
+    { key: 'asset', header: 'Bien', lead: true, track: 'minmax(0, 1.5fr)', rowHeader: true, cell: asset => <span className="data-person">
       <AssetTile description={asset.description} kind={asset.kind} late={asset.status === 'vencido'} />
       <TwoLines main={`${asset.description}${asset.quantity > 1 ? ` (× ${asset.quantity})` : ''}`}
         sub={<><Link id={assetRowId(asset.id)} to={sheet.detail(asset.id)}>{asset.code}</Link>{brandLine(asset) && ` · ${brandLine(asset)}`}{asset.serialNumber && ` · Serie ${asset.serialNumber}`}</>} /></span> },
     { key: 'holder', header: 'Responsable', cell: asset => asset.custodian ? <TwoLines
       main={<span className="data-reason">{!asset.custodian.active && <WarningIcon size={14} className="data-warn" aria-label="Ya no pertenece a la institución" />}{asset.custodian.name}</span>}
-      sub={asset.loan ? `Prestado a ${asset.loan.borrowerName}` : asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'} title={[asset.custodian.name, asset.custodian.unit].filter(Boolean).join(' · ')} />
+      sub={asset.loan ? `Prestado a ${asset.loan.borrowerName}` : asset.custodian.active ? asset.custodian.unit ?? 'Sin unidad' : 'Ya no pertenece'} />
       : <TwoLines main={<span className="data-muted data-reason">Sin responsable</span>} sub={asset.loan && `Prestado a ${asset.loan.borrowerName}`} /> },
-    { key: 'place', header: 'Ubicación', track: 'minmax(0, .9fr)', optional: true, cell: asset => <TwoLines main={<span className="data-reason">{asset.location}</span>} title={asset.location} /> },
+    { key: 'place', header: 'Ubicación', track: 'minmax(0, .9fr)', optional: true, cell: asset => <TwoLines main={<span className="data-reason">{asset.location}</span>} /> },
     { key: 'status', header: 'Estado', track: 'var(--data-pill)', align: 'center', cell: asset => asset.status === 'asignado' || asset.status === 'sin_responsable' ? <span className="data-list__sr">{statuses[asset.status].label}</span>
       : asset.status === 'vencido' && asset.loan?.dueOn ? <StatePill tone="late" label={daysFromToday(asset.loan.dueOn) === -1 ? '1 día' : `${-daysFromToday(asset.loan.dueOn)} días`} />
       : <StatePill tone={asset.status === 'prestamo' ? 'info' : asset.status === 'revisar' ? 'warn' : 'late'} label={statuses[asset.status].label} /> },
@@ -164,8 +164,8 @@ export function Inventory() {
           <Select className="cenit-button assets-place__trigger" menuClassName="assets-place__menu" label="Ubicación" placeholder="Ubicación" value={location ?? ''} onValueChange={value => update({ ubicacion: value || undefined })}
             options={[{ value: '', label: 'Todas las ubicaciones' }, ...(location && !summary?.locations.includes(location) ? [location] : []).concat(summary?.locations ?? []).map(value => ({ value, label: value }))]} /></div>
         <div className="assets-view" role="group" aria-label="Vista">
-          <button type="button" aria-label="Lista" title="Lista" aria-pressed={view === 'lista'} onClick={() => update({ vista: 'lista', pagina: params.get('pagina') ?? undefined })}><RowsIcon size={16} aria-hidden="true" /></button>
-          <button type="button" aria-label="Cuadrícula" title="Cuadrícula" aria-pressed={view === 'cuadricula'} onClick={() => update({ vista: undefined, pagina: params.get('pagina') ?? undefined })}><SquaresFourIcon size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Lista" aria-pressed={view === 'lista'} onClick={() => update({ vista: 'lista', pagina: params.get('pagina') ?? undefined })}><RowsIcon size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Cuadrícula" aria-pressed={view === 'cuadricula'} onClick={() => update({ vista: undefined, pagina: params.get('pagina') ?? undefined })}><SquaresFourIcon size={16} aria-hidden="true" /></button>
         </div>
       </div>
     </div>
@@ -215,10 +215,10 @@ function AssetCard({ asset, to, selected }: { asset: AssetListItem; to: string; 
     <span className="assets-card-item__name">{asset.description}{asset.quantity > 1 && ` (× ${asset.quantity})`}</span>
     <span className="assets-sub"><span className="assets-num">{asset.code}</span> · {kinds[asset.kind].short}</span>
     <span className="assets-card-item__meta">
-      <span className={asset.custodian && !asset.custodian.active ? 'assets-card-item__gone' : undefined} title={asset.custodian && !asset.custodian.active ? 'Ya no pertenece a la institución' : undefined}>
+      <span className={asset.custodian && !asset.custodian.active ? 'assets-card-item__gone' : undefined}>
         {asset.custodian && !asset.custodian.active ? <WarningIcon size={14} aria-hidden="true" /> : <UserIcon size={14} aria-hidden="true" />}
         <span className="assets-clip">{asset.loan ? `Prestado a ${asset.loan.borrowerName}` : asset.custodian?.name ?? 'Sin responsable'}</span></span>
-      <span title={asset.location}><MapPinIcon size={14} aria-hidden="true" /><span className="assets-clip">{asset.location}</span></span>
+      <span><MapPinIcon size={14} aria-hidden="true" /><span className="assets-clip">{asset.location}</span></span>
     </span>
   </Link>;
 }

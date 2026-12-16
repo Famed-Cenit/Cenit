@@ -45,8 +45,8 @@ export function CapturePreview({ selected, regions, activePath, onSelect }: {
           const key = `${region.path}-${index}`, label = purchaseProblemLabel(region.path);
           const style = { left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.width * 100}%`, height: `${region.height * 100}%` };
           return editablePaths.has(region.path)
-            ? <button key={key} type="button" className="capture-region" data-active={activePath === region.path} aria-label={`Ver campo: ${label}`} title={label} style={style} onClick={() => onSelect(region.path)} />
-            : <span key={key} className="capture-region capture-region--reference" aria-hidden="true" title={label} style={style} />;
+            ? <button key={key} type="button" className="capture-region" data-active={activePath === region.path} aria-label={`Ver campo: ${label}`} style={style} onClick={() => onSelect(region.path)} />
+            : <span key={key} className="capture-region capture-region--reference" aria-hidden="true" data-label={label} style={style} />;
         })}
       </div>
       </div>

@@ -20,7 +20,7 @@ export function StudentProgressSummary({ plan, progress, onClear }: { plan: Acad
   return <section className="academic-student-summary" aria-label={`Avance de ${progress.student.name}`}>
     <div className="academic-student-card">
       <div className="academic-student-summary__person"><span aria-hidden="true">{initials(progress.student.name)}</span><div><strong>{progress.student.name}</strong><small>RUT {progress.student.rut}</small></div></div>
-      {onClear && <button type="button" className="cenit-button cenit-button--icon academic-student-summary__clear" aria-label="Ver sólo catálogo" title="Ver sólo catálogo" onClick={onClear}><XIcon size={14} aria-hidden="true" /></button>}
+      {onClear && <button type="button" className="cenit-button cenit-button--icon academic-student-summary__clear" aria-label="Ver sólo catálogo" onClick={onClear}><XIcon size={14} aria-hidden="true" /></button>}
     </div>
     <div className="academic-student-card academic-student-summary__credits">
       {imported ? <>

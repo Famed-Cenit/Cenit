@@ -236,7 +236,7 @@ test('capturas: la lupa sigue al campo y la captura completa lleva de un recuadr
   await inspectSlowPanel(sheet, 'tmp/purchase-capture-viewer-slow.png');
   await expect(region).toHaveAttribute('data-active', 'false');
   await expect(sheet.getByRole('button', { name: /Centro de costos/ })).toHaveCount(0);
-  const reference = sheet.locator('.capture-region--reference[title="Línea 1 · Centro de costos"]');
+  const reference = sheet.locator('.capture-region--reference[data-label="Línea 1 · Centro de costos"]');
   await expect(reference).toHaveCSS('border-style', 'dashed');
   const box = (await reference.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

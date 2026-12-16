@@ -89,10 +89,10 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
     const action = paid ? 'Volver a pendiente' : 'Marcar como pagado';
     if (record.source === 'contract_example') {
       const label = sentenceCase(record.paymentSituation);
-      return <span className="data-pill data-pill--muted purchase-pill purchase-pill--muted"><span className="purchase-pill__label" title={label}>{label}</span></span>;
+      return <span className="data-pill data-pill--muted purchase-pill purchase-pill--muted"><span className="purchase-pill__label">{label}</span></span>;
     }
     const label = busy ? 'Guardando…' : paid ? 'Pagado' : unpaidLabel(record.paymentSituation);
-    return <div className="purchase-pay-action"><button type="button" className={`data-pill data-pill--${paid ? 'ok' : 'warn'} purchase-pill purchase-pill--${paid ? 'paid' : 'pending'}`} title={paid && !busy ? label : undefined} aria-disabled={updating || busy} aria-busy={busy}
+    return <div className="purchase-pay-action"><button type="button" className={`data-pill data-pill--${paid ? 'ok' : 'warn'} purchase-pill purchase-pill--${paid ? 'paid' : 'pending'}`} aria-disabled={updating || busy} aria-busy={busy}
       aria-label={`Situación de pago de ${record.requestNumber}: ${busy ? label : `${label.toLocaleLowerCase('es-CL')}. ${action}`}`}
       onClick={event => {
         if (updating || busy) return;
@@ -100,17 +100,17 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
         toggle.mutate({ id: record.id, version: record.version, paymentSituation: record.paymentSituation, requestNumber: record.requestNumber });
       }}>
       {paid && !busy ? <><CheckIcon size={15} weight="bold" aria-hidden="true" /><span className="data-list__sr">{label}</span></>
-        : <span className="purchase-pill__label" title={busy || record.paymentSituation === 'PENDIENTE' ? undefined : label}>{label}</span>}
+        : <span className="purchase-pill__label">{label}</span>}
     </button>{!busy && <span className="purchase-pay-action__hint" aria-hidden="true">{action}</span>}</div>;
   };
   const columns: DataColumn<PurchaseListItem>[] = [
     { key: 'date', inRail: true, sort: view.sort === 'dateAsc' ? 'ascending' : 'descending', cell: record => dateLabel(record.recordDate),
       header: <button type="button" className="purchase-sort-header" disabled={updating} aria-label={`Fecha: ${view.sort === 'dateAsc' ? 'más antiguas primero' : 'más recientes primero'}. Cambiar el orden`} onClick={() => setSort(view.sort === 'dateAsc' ? 'dateDesc' : 'dateAsc')}>
         Fecha{view.sort === 'dateAsc' ? <ArrowUpIcon size={13} weight="bold" aria-hidden="true" /> : <ArrowDownIcon size={13} weight="bold" aria-hidden="true" />}</button> },
-    { key: 'provider', header: 'Proveedor y detalle', cell: record => <TwoLines main={record.provider ? companyName(record.provider) : 'Sin proveedor'} sub={sentenceCase(record.description)} title={sentenceCase(record.description)} /> },
+    { key: 'provider', header: 'Proveedor y detalle', cell: record => <TwoLines main={record.provider ? companyName(record.provider) : 'Sin proveedor'} sub={sentenceCase(record.description)} /> },
     { key: 'type', header: 'Tipo', track: 'var(--data-pill)', align: 'center', optional: true, cell: record => {
       const type = record.documentType ? sentenceCase(record.documentType) : 'Sin dato';
-      return <span className="data-pill data-pill--muted data-pill--plain" title={type}><span className="data-pill__label">{type}</span></span>;
+      return <span className="data-pill data-pill--muted data-pill--plain"><span className="data-pill__label">{type}</span></span>;
     } },
     { key: 'number', header: 'Nº Documento', track: '112px', rowHeader: true, className: 'purchase-request-number', cell: record => <Link id={`purchase-row-${record.id}`} to={detail(record.id)} aria-disabled={updating} onClick={event => { if (updating) event.preventDefault(); }} state={{ purchasesReturnTo: returnTo }} aria-label={`Abrir la ficha de la compra ${record.requestNumber}`}>{record.requestNumber}</Link> },
     { key: 'amount', header: 'Monto', track: '128px', align: 'end', cell: record => <span className="data-strong">{amountLabel(record.totalAmount)}</span> },

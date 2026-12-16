@@ -110,7 +110,7 @@ export function Users() {
   }
   const columns: DataColumn<ManagedUser>[] = [
     { key: 'user', header: 'Usuario', lead: true, track: 'minmax(0, 1.4fr)', rowHeader: true, cell: user => <span className="data-person"><span className={`data-avatar${user.active ? '' : ' data-avatar--off'}`} aria-hidden="true">{initials(personName(user.name))}</span>
-      <TwoLines main={personName(user.name)} sub={user.googleEmail} title={user.googleEmail} /></span> },
+      <TwoLines main={personName(user.name)} sub={user.googleEmail} /></span> },
     { key: 'role', header: 'Rol', track: '150px', cell: user => accountRoleLabels[user.role] },
     // Sólo se marcan las excepciones: una cuenta activa y vinculada no necesita etiqueta.
     { key: 'state', header: 'Situación', track: 'var(--data-pill)', align: 'center', cell: user => !user.active ? <StatePill tone="muted" label="Inactivo" />

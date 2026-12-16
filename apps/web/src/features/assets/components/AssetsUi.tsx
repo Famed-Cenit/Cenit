@@ -72,7 +72,7 @@ export function AssetTile({ description, kind, size = 'md', late = false }: { de
 }
 
 export function StatusChip({ status }: { status: AssetStatus }) {
-  return <span className={`assets-chip assets-chip--${statuses[status].tone}`} title={statuses[status].help}>{statuses[status].label}</span>;
+  return <span className={`assets-chip assets-chip--${statuses[status].tone}`}>{statuses[status].label}</span>;
 }
 export function Avatar({ name, inactive = false }: { name: string; inactive?: boolean }) {
   return <span className={`assets-avatar${inactive ? ' assets-avatar--inactive' : ''}`} aria-hidden="true">{initials(name)}</span>;

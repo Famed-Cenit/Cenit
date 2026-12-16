@@ -69,8 +69,8 @@ export function ProjectOverview({ data, currentMonth, suggestions, projectHref, 
 
 function Figure({ label, value, detail, children }: { label: string; value: string; detail: string; children?: ReactNode }) {
   return <div className="home-figure home-card"><dt>{label}</dt>
-    <dd className="home-figure__value" title={value}><span>{value}</span>{children}</dd>
-    <dd className="home-figure__detail" title={detail}>{detail}</dd>
+    <dd className="home-figure__value"><span>{value}</span>{children}</dd>
+    <dd className="home-figure__detail">{detail}</dd>
   </div>;
 }
 
@@ -113,7 +113,7 @@ function OtherProjects({ year, projects, projectHref }: { year: string; projects
     </div>
     <div ref={ref} id="other-projects" className={`home-project-scroll${scrollable ? ' is-scrollable' : ''}${dragging ? ' is-dragging' : ''}`} {...handlers}>
       <ul className="cenit-panel__cards">{projects.map(project => <li key={project.code}><Link className="home-card" to={projectHref(project.code)}>
-        <span title={project.name ? catalogName(project.name) : undefined}>{project.name ? catalogName(project.name) : `Proyecto ${project.code}`}</span>
+        <span>{project.name ? catalogName(project.name) : `Proyecto ${project.code}`}</span>
         <b>{amountLabel(project.amount)}</b>
         <small>{purchasesLabel(project.count)}</small>
       </Link></li>)}</ul>
@@ -151,9 +151,9 @@ function PurchaseRows({ data }: { data: PurchaseProjectSummary }) {
   const providerName = (purchase: Purchase) => purchase.provider ? companyName(purchase.provider) : null;
   const columns: DataColumn<Purchase>[] = [
     { key: 'provider', header: 'Proveedor', cell: purchase => <TwoLines main={providerName(purchase) ?? 'Sin proveedor'} sub={sentenceCase(purchase.description)}
-      title={`${purchase.documentType ? `${sentenceCase(purchase.documentType)} · ` : ''}${sentenceCase(purchase.description)}`} /> },
-    { key: 'account', header: 'Cuenta', track: '64px', optional: true, cell: purchase => <span className="data-muted" title={purchase.accountName ?? undefined}>{purchase.accountingCode ?? '—'}</span> },
-    { key: 'number', header: 'Documento', track: '96px', rowHeader: true, cell: purchase => <span className="data-reason" title={purchase.requestNumber}><Link className="data-muted" id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${providerName(purchase) ? ` de ${providerName(purchase)}` : ''}`}>{purchase.requestNumber}</Link></span> },
+      /> },
+    { key: 'account', header: 'Cuenta', track: '64px', optional: true, cell: purchase => <span className="data-muted">{purchase.accountingCode ?? '—'}</span> },
+    { key: 'number', header: 'Documento', track: '96px', rowHeader: true, cell: purchase => <span className="data-reason"><Link className="data-muted" id={homePurchaseLinkId(purchase.id)} to={path(purchase.id)} state={{ homeSheet: true }} aria-current={purchase.id === selected || undefined} aria-label={`Abrir la compra ${purchase.requestNumber}${providerName(purchase) ? ` de ${providerName(purchase)}` : ''}`}>{purchase.requestNumber}</Link></span> },
     { key: 'amount', header: 'Monto', track: '112px', align: 'end', cell: purchase => <span className="data-strong">{amountLabel(purchase.amount)}</span> },
   ];
   // En la tarjeta no hay espacio para mes ni fecha: van sólo las compras, ya ordenadas de la más reciente.

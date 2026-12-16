@@ -198,12 +198,12 @@ export function Academic() {
                       }}>
                         <span className="academic-course__origin-ring" aria-hidden="true" />
                         {record && record.attemptCount > 1 && <span className="academic-course__attempt" aria-hidden="true">{record.attemptCount}</span>}
-                        <span className="academic-course__name" title={label !== courseTitle(course.name) ? courseTitle(course.name) : undefined}>{label}</span>
+                        <span className="academic-course__name">{label}</span>
                         <span id={`academic-course-meta-${course.code}`} className="academic-course__footer">
                           {record && record.attemptCount > 1 && <span className="academic-sr-only">Intento {record.attemptCount}. </span>}
                           {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : `Ligado ${link === 'direct' ? 'directamente' : 'indirectamente'} ${relation === 'before' ? 'antes' : 'después'}`}. Relación de referencia.</span>}
                           {record && <span className={record.status==='unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`}>{progressLabels[record.status]}</span>}
-                          <span title={course.credits === null ? 'Créditos no informados' : undefined}>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
+                          <span>{course.credits === null ? '—' : `${new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(course.credits)} SCT`}</span>
                         </span>
                       </button></li>;
                     })}</ul>

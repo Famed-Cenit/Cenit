@@ -127,7 +127,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
             </div>
             <div className="assets-kindpick" role="radiogroup" aria-labelledby="asset-kind-title">
               <p id="asset-kind-title">Tipo de bien</p>
-              <div>{kindOrder.map(value => { const Icon = kinds[value].icon; return <label key={value} title={kinds[value].label}>
+              <div>{kindOrder.map(value => { const Icon = kinds[value].icon; return <label key={value}>
                 <input type="radio" name="asset-kind" value={value} checked={draft.kind === value} onChange={() => { set('kind')(value); setKindChosen(true); }} aria-label={kinds[value].label} />
                 <Icon size={22} weight={draft.kind === value ? 'duotone' : 'regular'} aria-hidden="true" /><span>{kinds[value].short}</span></label>; })}</div>
             </div>

@@ -113,7 +113,7 @@ export function AccountsBoard({ accounts, total, scope, month, onClearMonth, sel
         const shade = account.code ? accountTone(accounts, index) : null;
         const tone = !shade ? 'home-shade-muted' : shade.dark ? 'home-shade-dark' : 'home-shade-light';
         const match = !needle ? '' : index === target ? ' is-match is-target' : found.includes(index) ? ' is-match' : ' is-dim';
-        return <li key={account.key} className="home-map__cell" title={description} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+        return <li key={account.key} className="home-map__cell" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
           <button type="button" id={accountTileId(account.key)} className={`home-map__tile ${tone}${match}`} aria-label={`Abrir ${description}`}
             aria-current={account.key === selected || undefined} onClick={() => onOpen(account.key)}
             style={shade ? { '--tile': shade.color } as CSSProperties : undefined}>

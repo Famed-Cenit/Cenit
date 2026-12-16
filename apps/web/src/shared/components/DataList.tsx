@@ -54,11 +54,11 @@ export function DataList<Row>({ label, columns, sections, rowKey, rail = false, 
 }
 
 /** Dos líneas de una celda: lo principal y un dato de apoyo. */
-export function TwoLines({ main, sub, title }: { main: ReactNode; sub?: ReactNode; title?: string }) {
-  return <span className="data-two" title={title}><span className="data-two__main">{main}</span>{sub && <span className="data-two__sub">{sub}</span>}</span>;
+export function TwoLines({ main, sub }: { main: ReactNode; sub?: ReactNode }) {
+  return <span className="data-two"><span className="data-two__main">{main}</span>{sub && <span className="data-two__sub">{sub}</span>}</span>;
 }
 
 /** Estado de una fila. Todos miden lo mismo; lo que está en regla se muestra sólo con el visto. */
 export function StatePill({ tone, label, ok = false }: { tone: 'ok' | 'warn' | 'late' | 'info' | 'muted'; label: string; ok?: boolean }) {
-  return <span className={`data-pill data-pill--${tone}`} title={label}>{ok ? <><span aria-hidden="true">✓</span><span className="data-list__sr">{label}</span></> : <span className="data-pill__label">{label}</span>}</span>;
+  return <span className={`data-pill data-pill--${tone}`}>{ok ? <><span aria-hidden="true">✓</span><span className="data-list__sr">{label}</span></> : <span className="data-pill__label">{label}</span>}</span>;
 }

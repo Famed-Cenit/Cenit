@@ -206,7 +206,7 @@ export function PurchaseCapture() {
     <div className="capture-queue" ref={workspace}>
       <nav className="capture-queue__list" aria-label="Capturas por revisar" {...dropProps} data-dragging={dragging || undefined}>
         {items.map((item, index) => <div key={item.key} className="capture-queue__item" aria-current={item.key === selected ? 'true' : undefined} data-status={item.status === 'failed' && item.manual ? 'ready' : item.status}>
-          <button type="button" className="capture-queue__open" onClick={() => choose(item.key)} disabled={mutation.isPending} title={item.file.name}>
+          <button type="button" className="capture-queue__open" onClick={() => choose(item.key)} disabled={mutation.isPending}>
             <strong>{item.draft.record.requestNumber ?? `Captura ${index + 1}`}</strong>
             {item.draft.record.requestNumber && <span className="capture-queue__provider">{item.draft.record.provider ? companyName(item.draft.record.provider) : 'Sin proveedor'}</span>}
               <span className="capture-queue__status">{item.status === 'reading' ? <CircleNotchIcon className="capture-spin" size={14} aria-hidden="true" /> : item.status === 'saved' || item.status === 'ready' ? <CheckIcon size={14} weight="bold" aria-hidden="true" /> : item.status === 'failed' && !item.manual ? <WarningCircleIcon size={14} aria-hidden="true" /> : null}<span className="capture-queue__status-text">{statusText(item)}</span></span>

@@ -26,7 +26,7 @@ export type BarItem = { key: string; code?: string | null; showCode?: boolean; l
 /** Ranking compacto: nombre arriba, barra y monto debajo. Para la columna lateral (cuentas, proveedores). */
 export function BarList({ items, label }: { items: BarItem[]; label: string }) {
   const [box, list] = useWholeRows<HTMLDivElement, HTMLDivElement>(items.length, true);
-  return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll" role="region" aria-label={label}><ul className="home-bars" style={{ '--rows': items.length } as CSSProperties}>{items.map(item => <li key={item.key} data-row title={item.code ? `${item.label} · ${item.code}` : item.label}>
+  return <div ref={box} className="home-fit"><div ref={list} className="home-fit__scroll" role="region" aria-label={label}><ul className="home-bars" style={{ '--rows': items.length } as CSSProperties}>{items.map(item => <li key={item.key} data-row>
     <span className="home-bars__name"><span>{item.label}</span>{item.showCode && item.code && <small>{item.code}</small>}</span>
     <span className="home-bars__track" aria-hidden="true"><i className={item.muted ? 'is-muted' : undefined} style={{ width: `${item.length > 0 ? Math.max(item.length * 100, 2) : 0}%` }} /></span>
     <span className="home-bars__value"><b>{amountLabel(item.amount)}</b><small>{item.detail}</small></span>

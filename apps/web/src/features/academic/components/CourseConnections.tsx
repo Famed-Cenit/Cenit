@@ -64,8 +64,8 @@ export function CourseConnections({ course, plan, statuses, onSelect }: { course
       <span className={`academic-step__meta${known ? ` academic-progress-badge academic-progress-badge--${status}` : ''}`}>{known ? progressLabels[status] : creditsText(item)}</span>
     </>;
     const label = `${title}${status ? `, ${progressLabels[status]}` : ''}`;
-    if (!side) return <div ref={centerRef} tabIndex={-1} role="group" aria-label={label} title={title} className="academic-step__card academic-step__card--center" data-status={status}>{content}</div>;
-    return <button type="button" className="academic-step__card" data-status={status} title={title} aria-label={`Ver ficha de ${label}`} onClick={() => { moved.current = true; onSelect(item, side); }}>{content}</button>;
+    if (!side) return <div ref={centerRef} tabIndex={-1} role="group" aria-label={label} className="academic-step__card academic-step__card--center" data-status={status}>{content}</div>;
+    return <button type="button" className="academic-step__card" data-status={status} aria-label={`Ver ficha de ${label}`} onClick={() => { moved.current = true; onSelect(item, side); }}>{content}</button>;
   }
   function column(side: 'before' | 'after', title: string, codes: string[], empty: string) {
     return <div className={`academic-step__column academic-step__column--${side}`}>

@@ -42,8 +42,8 @@ export function Loans() {
   const columns: DataColumn<LoanListItem>[] = [
     { key: 'due', header: 'Vence', inRail: true, cell: row => row.dueOn ? displayDate(row.dueOn) : 'Sin fecha' },
     { key: 'item', header: 'Bien', track: 'minmax(0, 1.3fr)', cell: row => <TwoLines main={`${row.items[0]?.description ?? ''}${row.items.length > 1 ? ` y ${row.items.length - 1} más` : ''}`}
-      sub={[row.items[0]?.code, row.items[0]?.brand, row.items[0]?.model].filter(Boolean).join(' · ')} title={row.items.map(item => `${item.code} · ${item.description}`).join('\n')} /> },
-    { key: 'borrower', header: 'Prestado a', cell: row => <TwoLines main={row.borrowerName} sub={row.borrowerUnit ?? 'Sin unidad'} title={[row.borrowerName, row.borrowerUnit].filter(Boolean).join(' · ')} /> },
+      sub={[row.items[0]?.code, row.items[0]?.brand, row.items[0]?.model].filter(Boolean).join(' · ')} /> },
+    { key: 'borrower', header: 'Prestado a', cell: row => <TwoLines main={row.borrowerName} sub={row.borrowerUnit ?? 'Sin unidad'} /> },
     { key: 'since', header: 'Desde', track: '150px', optional: true, cell: row => <span className="data-two"><span>{displayDate(row.loanedOn)}</span>{row.returnedOn && <span className="data-two__sub">Devuelto el {displayDate(row.returnedOn)}</span>}</span> },
     { key: 'state', header: 'Estado', track: 'var(--data-pill)', align: 'center', cell: row => loanState(row) },
     { key: 'number', header: 'N°', track: '96px', rowHeader: true, cell: row => <Link id={loanRowId(row.id)} className="data-muted" to={sheet.detail(row.id)}>{row.number}</Link> },

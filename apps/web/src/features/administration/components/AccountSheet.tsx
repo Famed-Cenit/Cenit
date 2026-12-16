@@ -78,7 +78,7 @@ export function AccountSheet({ account, shade, neighbours, total, year, month, r
       {months && <SheetCard title="Mes a mes" aside={year}>
         <ol className="home-account__months">{months.map((value, index) => {
           const name = monthLabel(`${year}-${String(index + 1).padStart(2, '0')}`), amount = Number(value);
-          return <li key={index} className={index + 1 === month ? 'is-selected' : undefined} title={`${capitalizeFirst(name)}: ${amountLabel(value)}`}>
+          return <li key={index} className={index + 1 === month ? 'is-selected' : undefined}>
             <span aria-hidden="true">{amount ? compactAmount(amount) : ''}</span>
             <i aria-hidden="true" style={{ height: amount ? `${Math.max(4, amount / peak * 100)}%` : 0 }} />
             <small aria-hidden="true">{name.slice(0, 3)}</small>

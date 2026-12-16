@@ -79,12 +79,12 @@ export function Home() {
   return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
     <header className="admin-home-heading">
       <div key={project} className={`admin-home-title${enter}`}>{project ? <>
-        <BackTitle to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} label="Volver a Inicio" tooltip={projectName ?? undefined}
+        <BackTitle to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} label="Volver a Inicio"
           title={projectName ?? (detail.isPending ? <Skeleton width="22rem" height="30px" /> : `Proyecto ${project}`)}>
           <div className="admin-home-subtitle"><span>Proyecto <b>{project}</b></span>
             {!!projectData?.units.length && <ul aria-label="Unidades del proyecto">
               {projectData.units.map(unit => { const name = unit.name ?? 'Unidad sin nombre en el catálogo';
-                return <li key={unit.code ?? 'none'} title={`${unit.code ?? 'Sin código'} ${name}`}>{unit.code ?? 'Sin código'} {name}</li>; })}</ul>}
+                return <li key={unit.code ?? 'none'}>{unit.code ?? 'Sin código'} {name}</li>; })}</ul>}
           </div>
         </BackTitle>
       </> : <h1>Inicio</h1>}</div>

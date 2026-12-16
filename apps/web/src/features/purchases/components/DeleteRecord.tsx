@@ -35,7 +35,7 @@ export function DeleteRecord({ id, version, requestNumber, fallbackFocus, onDele
     await new Promise(resolve => window.setTimeout(resolve, 150));
     if (active.current) { mutation.reset(); await client.invalidateQueries({ queryKey: ['purchases'] }); }
   }
-  return <><button type="button" className="cenit-button cenit-button--icon cenit-button--quiet" ref={trigger} disabled={mutation.isPending} aria-label="Eliminar" title="Eliminar registro" aria-haspopup="dialog" aria-expanded={confirming} onClick={event => {
+  return <><button type="button" className="cenit-button cenit-button--icon cenit-button--quiet" ref={trigger} disabled={mutation.isPending} aria-label="Eliminar" aria-haspopup="dialog" aria-expanded={confirming} onClick={event => {
     event.currentTarget.focus({ preventScroll: true }); selected.current = { id, version }; mutation.reset(); setConfirming(true);
   }}><TrashIcon size={16} aria-hidden="true" /></button>
     <ContextualConfirm wide open={confirming} origin={trigger.current} fallbackFocus={fallbackFocus} title="¿Eliminar este registro?"

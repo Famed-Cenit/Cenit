@@ -113,7 +113,7 @@ test('eliminar confirma, permite cancelar y conserva el registro ante conflicto 
   await list(page).getByRole('link', { name: /^Abrir la ficha de la compra / }).click();
   const trigger = sheet(page).getByRole('button', { name: 'Eliminar', exact: true });
   await expect(trigger).toHaveText('');
-  await expect(trigger).toHaveAttribute('title', 'Eliminar registro');
+  await expect(trigger).not.toHaveAttribute('title');
   let deletes = 0; page.on('request', request => { if (request.method() === 'DELETE') deletes++; });
   await trigger.click(); await insideViewport(page, dialog(page));
   await expect(dialog(page)).toHaveCSS('opacity', '1');

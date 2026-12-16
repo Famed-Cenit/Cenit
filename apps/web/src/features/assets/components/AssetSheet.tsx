@@ -125,7 +125,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
             <span className={`assets-dot assets-dot--${event.kind}`}><EventIcon size={15} aria-hidden="true" /></span>
             <div><strong>{text.title}</strong>{text.detail && <p>{text.detail}</p>}
               {event.document && <Link to={`/administracion/bienes/${event.document.type === 'delivery' ? 'entregas' : 'prestamos'}/${event.document.id}`}>{event.document.type === 'delivery' ? 'Ver entrega' : 'Ver préstamo'}</Link>}</div>
-            <time dateTime={event.occurredOn} title={`Registrado por ${event.createdBy}`}>{displayDate(event.occurredOn)}</time>
+            <time dateTime={event.occurredOn}>{displayDate(event.occurredOn)}</time>
           </li>;
         })}</ol>
       </SheetCard>

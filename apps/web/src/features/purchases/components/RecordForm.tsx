@@ -133,7 +133,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
       <label htmlFor={id} className="purchase-cell__label">{recordLabels[key]}{required.has(key) ? ' *' : ''}
       </label>
       {control(props)}
-      {text && <span id={`${id}-hint`} className={`purchase-cell__hint${text.tone ? ` purchase-cell__hint--${text.tone}` : ''}`} title={text.tone === 'suggested' ? `Sugerido por Cenit: ${text.text.toLocaleLowerCase('es')}` : text.text}>{text.text}</span>}
+      {text && <span id={`${id}-hint`} className={`purchase-cell__hint${text.tone ? ` purchase-cell__hint--${text.tone}` : ''}`}>{text.text}</span>}
       {error && <span id={`${id}-error`} className="purchase-cell__error">{error}</span>}
       {extra && <span id={`${id}-note`} className="purchase-cell__note">{extra}</span>}
     </div>;
@@ -225,7 +225,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
             onClick={() => update({ paymentSituation: value })}>{value === 'PAGADO' ? 'Pagado' : 'Pendiente'}</button>)}
         </div>, 1.5)}
         <fieldset className="purchase-account">
-          <legend>Cuenta de cargo{readAccount ? <span className="purchase-account__read" title="Leída de la captura">{readAccount}</span>
+          <legend>Cuenta de cargo{readAccount ? <span className="purchase-account__read">{readAccount}</span>
             : <span className="purchase-account__tip">Puedes pegar la cuenta completa en cualquiera de los códigos</span>}</legend>
           <div className="purchase-row-grid">
           {known && (known.unitCode || known.projectCode || known.accountingCode) && (known.unitCode !== record.unitCode || known.projectCode !== record.projectCode || known.accountingCode !== record.accountingCode) &&
