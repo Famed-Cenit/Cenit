@@ -4,7 +4,7 @@ import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { isValidRut } from '@cenit/contracts';
 import {
-  AREAS, DOCUMENT_TYPES, FAMED_ACCOUNTS, PAYMENT_SITUATIONS, areaFrom, biFromText, documentTypeFrom, formatRut, itemFromAccount, lineFieldLabels, normalizeRut,
+  DOCUMENT_TYPES, FAMED_ACCOUNTS, PAYMENT_SITUATIONS, areaFrom, biFromText, documentTypeFrom, formatRut, itemFromAccount, lineFieldLabels, normalizeRut,
   rutFromDescription, splitChargeAccount, type CaptureDateSource, type ContractProblem, type ExtractionResponse, type PurchaseDraft, type RecordSources,
 } from '@cenit/contracts/purchases';
 import { DateField } from '../../../shared/components/DateField.js';
