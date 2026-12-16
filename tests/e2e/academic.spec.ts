@@ -594,6 +594,9 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   // Escribir sólo busca: el estudiante en pantalla se mantiene hasta elegir otro.
   await expect(page.locator('.academic-student-summary__person')).toContainText('Camila Demo');
   await expectLatestGrade(page, '6,5');
+  // Abrir y cerrar la ficha del ramo cierra la lista de resultados: se vuelve a buscar para elegir.
+  await page.getByLabel('Buscar estudiante', { exact: true }).fill('');
+  await page.getByLabel('Buscar estudiante', { exact: true }).fill('Estudiante');
   await results.getByRole('option').click();
   await expect(page.locator('.academic-student-summary__person')).toContainText('Estudiante Demo');
   await page.getByRole('button', { name: 'Ver sólo catálogo', exact: true }).click();

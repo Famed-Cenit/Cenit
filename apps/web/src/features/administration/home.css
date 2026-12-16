@@ -378,7 +378,7 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
      desplazan. Las filas resaltan 10 px hacia los lados: ese margen queda dentro de la lista. */
   .home-rail, .home-rail__card { min-height: 0; }
   .home-rail__card { overflow: hidden; }
-  .home-rail__section { display: flex; flex-direction: column; min-height: 0; padding: 14px 0; }
+  .home-rail__section { display: flex; flex-direction: column; min-height: 0; padding: 12px 0; }
   .home-rail__section:first-child { flex: 1 1 0; }
   .home-rail .home-fit { position: relative; flex: 1 1 0; }
   .home-rail .home-fit[hidden] { display: none; }
