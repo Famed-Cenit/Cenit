@@ -100,9 +100,9 @@ export function Academic() {
   const fallbackVersion=currentVersion ?? previewVersions[0];
   const requestedPreview=params.get('malla');
   const previewVersion=account.role==='docente' && requestedPreview && previewVersions.includes(requestedPreview) ? requestedPreview : fallbackVersion;
-  const enrolledPlan = hasStudent ? progress.data?.plan : undefined;
-  const enrolledVersion = enrolledPlan?.planId === available?.planId ? enrolledPlan?.version : undefined;
-  const version=enrolledVersion ?? previewVersion;
+  const importedProgress = hasStudent && progress.data?.origin === 'imported' ? progress.data : undefined;
+  const importedVersion = importedProgress?.plan.planId === available?.planId ? importedProgress?.plan.version : undefined;
+  const version = importedVersion ?? previewVersion;
   const catalog = useQuery({
     queryKey: ['academic', account.id, available?.planId, version],
     queryFn: ({ signal }) => getPlan(available!.planId, version!, signal), enabled: Boolean(available && version), retry: retryAcademicRead,
