@@ -19,18 +19,18 @@
 .academic-board-actions { display: flex; align-items: center; gap: 6px; }
 .academic-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .academic-board { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #c8c8d0 #f5f5f7; scrollbar-width: thin; padding: 3px 2px 12px; }
-.academic-columns { display: grid; grid-template-columns: repeat(var(--semester-count), minmax(134px, 1fr)); gap: 6px; min-width: calc(var(--semester-count) * 140px - 6px); align-items: start; }
+.academic-columns { display: grid; grid-template-columns: repeat(var(--semester-count), minmax(118px, 1fr)); gap: 6px; min-width: calc(var(--semester-count) * 124px - 6px); align-items: start; }
 .academic-semester { min-width: 0; }
-.academic-semester__header { display: grid; place-items: center; height: 28px; margin-bottom: 8px; border-bottom: 1px solid var(--color-course-line); }
+.academic-semester__header { display: grid; place-items: center; height: 24px; margin-bottom: 6px; border-bottom: 1px solid var(--color-course-line); }
 .academic-semester h2 { color: var(--color-course-meta); font-size: 14px; font-weight: 600; line-height: 1.5; }
 .academic-semester > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; list-style: none; padding: 0; }
-.academic-course { --course-tint: var(--color-course-tint); --course-surface: var(--color-course-surface); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-width: 0; gap: 4px; width: 100%; min-height: 76px; padding: 6px 5px; border: 1px solid var(--course-stroke); border-radius: 7px; background: linear-gradient(145deg, color-mix(in srgb, var(--course-accent) 65%, var(--course-surface)), var(--course-surface)); color: var(--color-course-ink); text-align: left; box-shadow: 0 2px 6px color-mix(in srgb, var(--course-accent) 24%, transparent); cursor: pointer; }
+.academic-course { --course-tint: var(--color-course-tint); --course-surface: var(--color-course-surface); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-width: 0; gap: 4px; width: 100%; height: 72px; padding: 6px 5px; border: 1px solid var(--course-stroke); border-radius: 7px; background: linear-gradient(145deg, color-mix(in srgb, var(--course-accent) 65%, var(--course-surface)), var(--course-surface)); color: var(--color-course-ink); text-align: left; box-shadow: 0 2px 6px color-mix(in srgb, var(--course-accent) 24%, transparent); cursor: pointer; }
 .academic-workspace .academic-course:focus-visible { outline: 2px solid var(--color-course-meta); outline-offset: -2px; }
 /* Safari puede conservar :focus-visible tras cambiar del teclado al puntero. */
 .academic-workspace.academic-workspace--pointer button:focus-visible, .academic-workspace--pointer .academic-board:focus-visible { outline: none; }
-.academic-course__name { min-width: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: 14px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
-.academic-course__footer { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 2px; white-space: nowrap; min-height: 18px; color: var(--color-course-meta); font-size: 14px; line-height: 1.5; }
-.academic-course__footer > .academic-progress-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.academic-course__name { min-width: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 32.4px; font-size: 12px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
+.academic-course__footer { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 2px; white-space: nowrap; min-height: 18px; color: var(--color-course-meta); font-size: 12px; line-height: 1.5; }
+.academic-course__footer > .academic-progress-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 /* Sobre los colores intensos el texto secundario se oscurece un poco para conservar el contraste. */
 .academic-course__footer { color: color-mix(in srgb, var(--color-course-meta) 50%, var(--color-course-ink)); }
 :is(.academic-course, .academic-step__card) .academic-progress-badge { color: color-mix(in srgb, var(--color-progress-pending-ink) 65%, var(--color-course-ink)); }
