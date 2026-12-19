@@ -7,7 +7,7 @@ import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
 import { DateField } from '../../../shared/components/DateField.js';
 import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
 import { displayDate } from '../../../shared/lib/dates.js';
-import { useGuardChanges } from '../../purchases/model/guard.js';
+import { useProtectUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { StaffSearch } from '../components/StaffSearch.js';
 import { LeaveDocument } from '../components/LeaveDocument.js';
 import { personnelForm } from '../components/FormControls.js';
@@ -57,7 +57,7 @@ export function LeaveRequest() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { abort: abortPdf, setMessage: setPdfMessage } = pdf;
   const reset = useCallback(() => { abortPdf(); serverErrors.current = {}; setDraft(emptyLeave()); setStep('funcionario'); setErrors({}); setTried({}); setPreview(false); setPdfMessage(''); }, [abortPdf, setPdfMessage]);
-  useGuardChanges(dirty, false, reset);
+  useProtectUnsavedChanges(dirty, false, reset);
 
   useEffect(() => { if (focusKey) document.getElementById(fieldId(focusKey.key))?.focus(); }, [focusKey]);
 

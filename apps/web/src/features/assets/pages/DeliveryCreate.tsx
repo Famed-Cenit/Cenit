@@ -13,7 +13,7 @@ import template from '../components/delivery-template.png';
 import { Select } from '../../../shared/components/Select.js';
 import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
-import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { useAuth } from '../../auth/model/session.js';
 import { ValueField } from '../components/ValueField.js';
 import '../assets.css';
@@ -27,7 +27,7 @@ const toItem = (line: Line): DocItem => line.asset
 
 /** Entrega: quien recibe pasa a ser responsable de los bienes. Admite ?bien=id o ?desde=persona para cargar sus bienes. */
 export function DeliveryCreate() {
-  const [params] = useSearchParams(), navigate = useNavigate(), client = useQueryClient(), guard = usePurchaseGuard();
+  const [params] = useSearchParams(), navigate = useNavigate(), client = useQueryClient(), guard = useUnsavedChanges();
   const account = useAuth().session?.account;
   const [receiver, setReceiver] = useState<Person | null>(null), [lines, setLines] = useState<Line[]>([]);
   const [fresh, setFresh] = useState<Line['fresh'] | null>(null);
@@ -53,7 +53,7 @@ export function DeliveryCreate() {
   const pending = Math.max(0, (fromAssets.data?.data.filter(asset => !asset.loan).length ?? 0) - maxDeliveryItems);
   const full = lines.length >= maxDeliveryItems;
   const dirty = !!receiver || !!reason || (!preset && !from && lines.length > 0) || !!fresh;
-  useGuardChanges(dirty && !busy, busy, useCallback(() => {}, []));
+  useProtectUnsavedChanges(dirty && !busy, busy, useCallback(() => {}, []));
   const items = lines.map(toItem);
 
   function addFresh() {

@@ -9,7 +9,7 @@ import { getPurchase, updatePurchase } from '../api/purchases.js';
 import { RecordForm } from '../components/RecordForm.js';
 import { PurchaseReadError } from '../components/PurchaseReadError.js';
 import { PurchaseEditSkeleton } from '../components/PurchaseSkeletons.js';
-import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { purchaseDetailPath, usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload } from '../model/submit.js';
 import { normalizeDraft } from '../model/normalize.js';
@@ -17,7 +17,7 @@ import '../records.css';
 
 export function PurchaseEdit() {
   const { id = '' } = useParams();
-  const returnToList = usePurchaseReturnTo(), navigate = useNavigate(), guard = usePurchaseGuard(), client = useQueryClient();
+  const returnToList = usePurchaseReturnTo(), navigate = useNavigate(), guard = useUnsavedChanges(), client = useQueryClient();
   const detailPath = purchaseDetailPath(id, returnToList);
   const query = useQuery({ queryKey: ['purchases', 'detail', id], queryFn: ({ signal }) => getPurchase(id, signal) });
   const record = query.isError ? undefined : query.data?.data;
@@ -40,7 +40,7 @@ export function PurchaseEdit() {
     guard.leave(() => navigate(detailPath, { replace: true, state: { purchasesReturnTo: returnToList } }));
   } });
   const dirty = !!draft && !!initial.current && JSON.stringify(draft) !== JSON.stringify(initial.current.draft);
-  useGuardChanges(dirty && !saved.current, mutation.isPending, () => undefined);
+  useProtectUnsavedChanges(dirty && !saved.current, mutation.isPending, () => undefined);
   function back(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

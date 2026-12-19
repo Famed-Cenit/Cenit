@@ -15,7 +15,7 @@ import { CapturePreview } from '../components/CapturePreview.js';
 import { RecordForm } from '../components/RecordForm.js';
 import { useAuth } from '../../auth/model/session.js';
 import { usePurchaseDraft, type CaptureItem } from '../model/drafts.js';
-import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { inspectCapture } from '../model/capture-file.js';
 import { captureSourcePath, oracleSourcePath } from '../model/fields.js';
@@ -40,7 +40,7 @@ function manualDraft(file: File) {
 
 export function PurchaseCapture() {
   const snapshot = usePurchaseDraft(), accountId = useAuth().session!.account.id, client = useQueryClient();
-  const guard = usePurchaseGuard(), returnTo = usePurchaseReturnTo(), navigate = useNavigate();
+  const guard = useUnsavedChanges(), returnTo = usePurchaseReturnTo(), navigate = useNavigate();
   const returnSearch = parsePath(returnTo).search;
   const [restored] = useState(() => snapshot.current?.accountId === accountId && snapshot.current.kind === 'capture' ? snapshot.current : null);
   // Una lectura interrumpida (recarga de la vista o cambio de pestaña) vuelve a la cola de espera.
@@ -117,7 +117,7 @@ export function PurchaseCapture() {
     focusNext.current = 'move';
     setSelected(nextAfter(item.key)); setProblems([]); setActivePath('');
   } });
-  useGuardChanges(unsaved.length > 0 && !mutation.isPending, mutation.isPending, () => { snapshot.current = null; });
+  useProtectUnsavedChanges(unsaved.length > 0 && !mutation.isPending, mutation.isPending, () => { snapshot.current = null; });
 
   useEffect(() => {
     if (!focusNext.current || mutation.isPending) return;

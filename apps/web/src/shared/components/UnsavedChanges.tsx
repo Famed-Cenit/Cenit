@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
-import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
+import { ContextualConfirm } from './ContextualConfirm.js';
 
 type Guard = { dirty: boolean; busy: boolean; discard: () => void };
 type Prompt = { origin: HTMLElement | null; action: () => void; cancel?: () => void; busy: boolean; title: string; description: string; confirmLabel: string };
@@ -27,7 +27,7 @@ function visibleOrigin(origin: HTMLElement | null) {
 }
 const defaults = { title: 'Descartar cambios', description: 'Hay datos sin guardar. Si sales, se descartarán.', confirmLabel: 'Descartar y salir' };
 
-export function PurchaseGuardProvider({ children }: { children: ReactNode }) {
+export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const guard = useRef<Guard | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => Boolean(guard.current && (guard.current.dirty || guard.current.busy))
@@ -57,13 +57,13 @@ export function PurchaseGuardProvider({ children }: { children: ReactNode }) {
       onCancel={cancel} onConfirm={() => { if (!prompt || guard.current?.busy) return; guard.current?.discard(); guard.current = null; const action = prompt.action; setPrompt(null); action(); }} />
   </Context.Provider>;
 }
-export function usePurchaseGuard() {
+export function useUnsavedChanges() {
   const channel = useContext(Context);
-  if (!channel) throw new Error('PurchaseGuardProvider requerido');
+  if (!channel) throw new Error('UnsavedChangesProvider requerido');
   return channel;
 }
-export function useGuardChanges(dirty: boolean, busy: boolean, discard: () => void) {
-  const { register } = usePurchaseGuard();
+export function useProtectUnsavedChanges(dirty: boolean, busy: boolean, discard: () => void) {
+  const { register } = useUnsavedChanges();
   useLayoutEffect(() => register({ dirty, busy, discard }), [dirty, busy, discard, register]);
   useEffect(() => {
     if (!dirty && !busy) return;

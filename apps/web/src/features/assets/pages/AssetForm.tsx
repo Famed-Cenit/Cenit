@@ -14,7 +14,7 @@ import { FormPreview } from '../components/Documents.js';
 import template from '../components/alta-template.png';
 import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
-import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { ValueField } from '../components/ValueField.js';
 import '../assets.css';
 import '../../purchases/records.css';
@@ -37,7 +37,7 @@ export function AssetForm() {
 }
 
 function Form({ asset }: { asset?: AssetDetail }) {
-  const navigate = useNavigate(), client = useQueryClient(), guard = usePurchaseGuard();
+  const navigate = useNavigate(), client = useQueryClient(), guard = useUnsavedChanges();
   const initial = useMemo(() => asset ? fromAsset(asset) : blank(), [asset]);
   const [draft, setDraft] = useState(initial), [custodian, setCustodian] = useState<Person | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({}), [failure, setFailure] = useState('');
@@ -64,7 +64,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
   const [purchase, setPurchase] = useState<LinkedPurchase | null>(asset?.purchase ?? null), [purchaseText, setPurchaseText] = useState('');
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!custodian || !!purchaseText.trim();
   const discard = useCallback(() => {}, []);
-  useGuardChanges(dirty && !busy, busy, discard);
+  useProtectUnsavedChanges(dirty && !busy, busy, discard);
   const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => { setDraft(current => ({ ...current, [key]: value })); setErrors(current => ({ ...current, [key]: undefined })); };
   const linkPurchase = (value: LinkedPurchase | null) => { setPurchase(value); set('purchase')(value?.id ?? ''); };
   const kind = kinds[draft.kind];

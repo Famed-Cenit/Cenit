@@ -22,7 +22,7 @@ import { People } from '../features/assets/pages/People.js';
 import { AssetsLayout } from '../features/assets/pages/AssetsLayout.js';
 import { AccessLayout } from '../features/auth/components/AccessLayout.js';
 import { Academic } from '../features/academic/pages/Academic.js';
-import { PurchaseGuardProvider, usePurchaseGuard } from '../features/purchases/model/guard.js';
+import { UnsavedChangesProvider, useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { StatusNotice } from '../shared/components/StatusNotice.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../shared/components/Skeleton.js';
 
@@ -41,7 +41,7 @@ function WorkspaceSessionLoading() {
 }
 
 function AdministrativeArea() {
-  const auth = useAuth(), guard = usePurchaseGuard();
+  const auth = useAuth(), guard = useUnsavedChanges();
   const session = auth.session!;
   const logout = async (origin?: HTMLElement) => { guard.request(() => { void auth.logout(); }, origin ?? null); };
   return <AdministrativeLayout account={session.account} expiresAt={session.expiresAt} logout={logout}>
@@ -97,6 +97,6 @@ export function App() {
     <Login checking={checking} />
     {!checking && !matchPath('/login', pathname) && <Navigate to="/login" replace />}
   </>;
-  if (auth.status === 'authenticated' && auth.session && ['administrativo', 'administrador'].includes(auth.session.account.role)) return <PurchaseGuardProvider key={auth.session.account.id}><AdministrativeArea /></PurchaseGuardProvider>;
+  if (auth.status === 'authenticated' && auth.session && ['administrativo', 'administrador'].includes(auth.session.account.role)) return <UnsavedChangesProvider key={auth.session.account.id}><AdministrativeArea /></UnsavedChangesProvider>;
   return <AccessLayout>{content}</AccessLayout>;
 }

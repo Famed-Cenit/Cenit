@@ -9,7 +9,7 @@ import { DateField } from '../../../shared/components/DateField.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
 import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
 import { displayDate } from '../../../shared/lib/dates.js';
-import { useGuardChanges } from '../../purchases/model/guard.js';
+import { useProtectUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { StaffSearch } from '../components/StaffSearch.js';
 import { CommissionDocument } from '../components/CommissionDocument.js';
 import { personnelForm } from '../components/FormControls.js';
@@ -51,7 +51,7 @@ export function ServiceCommission() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(emptyCommission());
   const { abort: abortPdf, setMessage: setPdfMessage } = pdf;
   const reset = useCallback(() => { abortPdf(); serverErrors.current = {}; setDraft(emptyCommission()); setStep('funcionario'); setErrors({}); setTried({}); setPreview(false); setPdfMessage(''); }, [abortPdf, setPdfMessage]);
-  useGuardChanges(dirty, false, reset);
+  useProtectUnsavedChanges(dirty, false, reset);
 
   useEffect(() => { if (focusKey) document.getElementById(fieldId(focusKey.key))?.focus(); }, [focusKey]);
 

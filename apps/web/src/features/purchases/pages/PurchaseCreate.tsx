@@ -9,7 +9,7 @@ import { RecordForm } from '../components/RecordForm.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
 import { useAuth } from '../../auth/model/session.js';
 import { usePurchaseDraft } from '../model/drafts.js';
-import { useGuardChanges, usePurchaseGuard } from '../model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
 import { normalizeDraft } from '../model/normalize.js';
@@ -18,7 +18,7 @@ import '../records.css';
 const fresh = (): PurchaseDraft => { const draft = normalizeDraft(emptyDraft()); draft.record.recordDate = todayInSantiago(); return draft; };
 
 export function PurchaseCreate() {
-  const snapshot = usePurchaseDraft(), guard = usePurchaseGuard(), client = useQueryClient();
+  const snapshot = usePurchaseDraft(), guard = useUnsavedChanges(), client = useQueryClient();
   const returnTo = usePurchaseReturnTo(), navigate = useNavigate(), accountId = useAuth().session!.account.id;
   const [restored] = useState(() => snapshot.current?.accountId === accountId && snapshot.current.kind === 'create' ? snapshot.current : null);
   const [initial, setInitial] = useState(fresh);
@@ -43,7 +43,7 @@ export function PurchaseCreate() {
     guard.leave(() => navigate(`/administracion/compras/${result.data.id}`, { replace: true, state: { purchasesReturnTo: returnTo } }));
   } });
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  useGuardChanges(dirty && !saved.current, mutation.isPending, () => { snapshot.current = null; });
+  useProtectUnsavedChanges(dirty && !saved.current, mutation.isPending, () => { snapshot.current = null; });
   function submit(more: boolean) {
     if (mutation.isPending) return;
     const payload = preparePayload(draft), errors = payloadProblems(payload);

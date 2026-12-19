@@ -10,7 +10,7 @@ import type { Account } from '@cenit/contracts/auth';
 import { SessionWarning } from '../features/auth/components/SessionWarning.js';
 import { AccountProfileLink } from '../features/auth/components/AccountProfileLink.js';
 import { usePurchaseReturnTo } from '../features/purchases/model/location.js';
-import { usePurchaseGuard } from '../features/purchases/model/guard.js';
+import { useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { assetsListPath } from '../features/assets/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../shared/components/WorkspaceShell.js';
@@ -38,7 +38,7 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   const location = useLocation(), main = useRef<HTMLElement>(null);
   const focusedPath = useRef('');
   const returnTo = usePurchaseReturnTo();
-  const guard = usePurchaseGuard(), navigate = useNavigate();
+  const guard = useUnsavedChanges(), navigate = useNavigate();
   function revealFocus(target: HTMLElement) {
     if (!target.matches('input, textarea, select, button, summary, a')) return;
     requestAnimationFrame(() => {

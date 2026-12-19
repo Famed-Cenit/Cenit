@@ -11,7 +11,7 @@ import { FormPreview, ItemsTable, overflowMessage } from '../components/Document
 import template from '../components/loan-template.png';
 import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { HttpError } from '../../../shared/lib/http.js';
-import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import '../assets.css';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 
@@ -19,7 +19,7 @@ const addDays = (value: string, days: number) => { const d = new Date(`${value}T
 
 /** Préstamo transitorio: el bien no cambia de responsable; queda «en préstamo» hasta registrar su devolución. */
 export function LoanCreate() {
-  const [params] = useSearchParams(), navigate = useNavigate(), client = useQueryClient(), guard = usePurchaseGuard();
+  const [params] = useSearchParams(), navigate = useNavigate(), client = useQueryClient(), guard = useUnsavedChanges();
   const [borrower, setBorrower] = useState<Person | null>(null), [assets, setAssets] = useState<AssetListItem[]>([]);
   const [date, setDate] = useState(today()), [due, setDue] = useState(addDays(today(), 14)), [location, setLocation] = useState('');
   const [authorizer, setAuthorizer] = useState(''), [authorizerUnit, setAuthorizerUnit] = useState('Facultad de Medicina'), [notes, setNotes] = useState('');
@@ -30,7 +30,7 @@ export function LoanCreate() {
   const authorizers = options?.authorizers ?? [];
   const presetAsset = useQuery({ queryKey: ['assets', 'detail', preset], queryFn: ({ signal }) => getAsset(preset!, signal), enabled: !!preset });
   useEffect(() => { if (!loaded.current && presetAsset.data && !presetAsset.data.loan) { loaded.current = true; setAssets([presetAsset.data]); } }, [presetAsset.data]);
-  useGuardChanges((!!borrower || !!authorizer || (!preset && assets.length > 0)) && !busy, busy, useCallback(() => {}, []));
+  useProtectUnsavedChanges((!!borrower || !!authorizer || (!preset && assets.length > 0)) && !busy, busy, useCallback(() => {}, []));
   const items = assets.map(asset => ({ key: asset.id, assetId: asset.id, code: asset.code, quantity: asset.quantity, description: asset.description, brand: asset.brand, serialNumber: asset.serialNumber, kind: asset.kind,
     detail: asset.custodian ? `responsable: ${asset.custodian.name}` : 'sin responsable' }));
   const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);

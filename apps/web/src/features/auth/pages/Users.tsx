@@ -10,7 +10,7 @@ import { useAuth } from '../model/session.js';
 import { Select } from '../../../shared/components/Select.js';
 import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
 import { HttpError } from '../../../shared/lib/http.js';
-import { useGuardChanges, usePurchaseGuard } from '../../purchases/model/guard.js';
+import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import '../users.css';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
@@ -33,9 +33,9 @@ function UserEditor({ user, onClose, onSaved, onReload }: { user: ManagedUser | 
   const submit = useRef<HTMLButtonElement>(null), title = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true), saving = useRef<AbortController | null>(null);
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false;saving.current?.abort();};},[]);
-  const guard = usePurchaseGuard();
+  const guard = useUnsavedChanges();
   const dirty = user ? name !== user.name || role !== user.role || active !== user.active || googleEnabled !== user.googleEnabled : Boolean(name || email || role !== 'docente');
-  useGuardChanges(dirty,busy,onClose);
+  useProtectUnsavedChanges(dirty,busy,onClose);
   useEffect(()=>{title.current?.focus();},[]);
   const changesAccess = Boolean(user && (role !== user.role || active !== user.active || googleEnabled !== user.googleEnabled));
   async function save() {
@@ -78,7 +78,7 @@ function UserEditor({ user, onClose, onSaved, onReload }: { user: ManagedUser | 
 }
 
 export function Users() {
-  const auth=useAuth(), account=auth.session!.account, client=useQueryClient(), guard=usePurchaseGuard();
+  const auth=useAuth(), account=auth.session!.account, client=useQueryClient(), guard=useUnsavedChanges();
   const [params,setParams]=useSearchParams();
   const [search,setSearch]=useState(params.get('q') ?? ''), [editing,setEditing]=useState<ManagedUser | null | undefined>();
   const role=roles.some(r=>r.value===params.get('role')) ? params.get('role') as AccountRole : undefined;
