@@ -6,17 +6,17 @@ import { resolve } from 'node:path';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { Value } from '@sinclair/typebox/value';
 import { GoogleChallengeResponseSchema, ProfileResponseSchema, SessionResponseSchema } from '../../packages/contracts/src/auth/index.js';
-import { buildAcademicApp } from '../../apps/api/src/app.js';
-import { PurchaseRepository } from '../../apps/api/src/modules/purchases/repositories/purchases.js';
-import { AssetRepository } from '../../apps/api/src/modules/assets/repositories/assets.js';
-import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
-import { AuthRepository } from '../../apps/api/src/modules/auth/repositories/auth.js';
-import { readGoogleEmailPolicy } from '../../apps/api/src/modules/auth/services/google-policy.js';
-import { UsersRepository } from '../../apps/api/src/modules/auth/repositories/users.js';
+import { crearAplicacionApi } from '../../apps/api/src/app.js';
+import { PurchaseRepository } from '../../apps/api/src/modules/compras/repositories/purchases.js';
+import { RepositorioBienes } from '../../apps/api/src/modules/bienes/repositories/bienes.js';
+import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
+import { AuthRepository } from '../../apps/api/src/modules/acceso/repositories/auth.js';
+import { readGoogleEmailPolicy } from '../../apps/api/src/modules/acceso/services/google-policy.js';
+import { UsersRepository } from '../../apps/api/src/modules/acceso/repositories/users.js';
 import { bootstrapAdministrator } from '../../db/seeds/bootstrap-administrator.js';
-import { GoogleRepository } from '../../apps/api/src/modules/auth/repositories/google.js';
-import { AuthService } from '../../apps/api/src/modules/auth/services/auth.js';
-import { GoogleService, googleHash, invalidGoogle } from '../../apps/api/src/modules/auth/services/google.js';
+import { GoogleRepository } from '../../apps/api/src/modules/acceso/repositories/google.js';
+import { AuthService } from '../../apps/api/src/modules/acceso/services/auth.js';
+import { GoogleService, googleHash, invalidGoogle } from '../../apps/api/src/modules/acceso/services/google.js';
 import { createDemoCredentials, prepareDemoAccounts } from '../../db/seeds/auth-demo.js';
 import { configureGoogleAuthorizations } from '../../db/seeds/google-authorizations.js';
 import { createTestPool, closeTestPool } from './support/postgres.js';
@@ -39,10 +39,10 @@ const account = credentials[0]!;
 const identity = { sub: '123456789', email: 'authorized@ucn.cl' };
 let now = new Date('2026-11-07T12:00:00.000Z');
 let pool: ReturnType<typeof createTestPool>, auth: AuthService, googleRepo: GoogleRepository;
-let app: ReturnType<typeof buildAcademicApp>, oldToken: string;
+let app: ReturnType<typeof crearAplicacionApi>, oldToken: string;
 let counter = 1;
 function build(enabled = true) {
-  return buildAcademicApp({ users: new UsersRepository(pool), repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
+  return crearAplicacionApi({ users: new UsersRepository(pool), repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
     google: new GoogleService(enabled ? { enabled: true, clientId } : { enabled: false }, googleRepo, auth, async (credential, hash) => {
       const parsed = JSON.parse(credential);
       if (googleHash(parsed.nonce) !== hash) throw invalidGoogle();
@@ -451,7 +451,7 @@ it('una cuenta administradora Google-only no retira su propio único acceso', as
 
 it('administrador accede a Compras, Bienes y Personal sin conceder esos permisos a docente', async () => {
   const session=await administrator();
-  const expanded=buildAcademicApp({repository:new AcademicRepository(pool),purchases:new PurchaseRepository(pool),assets:new AssetRepository(pool),auth:{service:auth,config:{allowedOrigins:[origin],cookieSecure:true}}});
+  const expanded=crearAplicacionApi({repository:new AcademicRepository(pool),purchases:new PurchaseRepository(pool),assets:new RepositorioBienes(pool),auth:{service:auth,config:{allowedOrigins:[origin],cookieSecure:true}}});
   try {
     for(const url of ['/api/v1/purchases/summary','/api/v1/assets/summary']) {
       expect((await expanded.inject({url,headers:{cookie:session}})).statusCode).toBe(200);

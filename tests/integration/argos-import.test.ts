@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createTestPool, closeTestPool } from './support/postgres.js';
 import { loadArgosPilot, loadArgosWithElectives, type ArgosImport } from '../../db/import/argos.js';
-import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
+import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
 import { readCatalog } from '../../db/seeds/load-academic.js';
 import { Value } from '@sinclair/typebox/value';
 import { ProgressResponseSchema,formatRutInput } from '@cenit/contracts/academic';
@@ -13,7 +13,7 @@ import { previewNutritionStaging,applyNutritionStaging,stagingImportTarget } fro
 import { applyArgosReview, reviewedArgosCatalog } from '../../db/import/argos-review.js';
 import { reviewArgosOptions } from '../../db/import/argos-options.js';
 import { loadCatalog } from '../../db/seeds/load-academic.js';
-import { AuthRepository } from '../../apps/api/src/modules/auth/repositories/auth.js';
+import { AuthRepository } from '../../apps/api/src/modules/acceso/repositories/auth.js';
 
 const suffix=randomBytes(6).toString('hex');
 const database=`cenit_academic_pilot_test_${suffix}`;

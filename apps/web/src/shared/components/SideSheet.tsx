@@ -56,7 +56,7 @@ function revealBehind(sheet: HTMLDialogElement) {
 /**
  * Ficha lateral: un <dialog> modal que se abre sobre el listado, desde un borde y con el fondo oscurecido.
  * Pone el marco (barra con «anterior / siguiente» (también con ← y → del teclado) y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
- * Los estilos son los `purchase-sheet*` de `features/purchases/records.css`, el mismo diseño que la ficha de una compra.
+ * Los estilos son los `purchase-sheet*` de `features/compras/records.css`, el mismo diseño que la ficha de una compra.
  */
 export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, tone = 'neutral', header, summary, footer, arrival = false, aside, onAsideClose, children }: {
   /** Registro abierto; al cambiarlo el contenido hace la transición entre fichas. */

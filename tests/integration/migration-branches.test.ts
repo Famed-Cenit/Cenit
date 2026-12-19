@@ -8,7 +8,7 @@ import { createTestPool, closeTestPool } from './support/postgres.js';
 import { createDemoCredentials, prepareDemoAccounts } from '../../db/seeds/auth-demo.js';
 import { loadCatalog, readCatalog } from '../../db/seeds/load-academic.js';
 import { seedAcademicDemo } from '../../db/seeds/academic-demo.js';
-import { PurchaseRepository } from '../../apps/api/src/modules/purchases/repositories/purchases.js';
+import { PurchaseRepository } from '../../apps/api/src/modules/compras/repositories/purchases.js';
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 import { createReadiness } from '../../apps/api/src/infrastructure/database/readiness.js';
 

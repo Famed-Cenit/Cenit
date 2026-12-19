@@ -3,7 +3,7 @@ import { Toaster, toast } from 'sonner';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
-import { useAuth } from '../features/auth/model/session.js';
+import { useAuth } from '../features/acceso/model/session.js';
 
 export function Notifications() {
   const { status, notice } = useAuth();

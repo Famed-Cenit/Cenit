@@ -4,7 +4,7 @@ import { resolve, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Pool } from 'pg';
 import type { AcademicPlan } from '@cenit/contracts/academic';
-import { canonicalJson, validateCatalog } from '../../apps/api/src/modules/academic/services/catalog.js';
+import { canonicalJson, validateCatalog } from '../../apps/api/src/modules/academico/services/catalog.js';
 import { createPool } from '../../apps/api/src/infrastructure/database/connection.js';
 
 export function readCatalog(file: string): AcademicPlan {

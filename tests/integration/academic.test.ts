@@ -8,9 +8,9 @@ import { execFileSync } from 'node:child_process';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { Value } from '@sinclair/typebox/value';
 import { PlanResponseSchema, ProgressResponseSchema, StudentsResponseSchema } from '../../packages/contracts/src/academic/index.js';
-import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
-import { buildAcademicApp } from '../../apps/api/src/app.js';
-import type { AcademicPrincipal } from '../../apps/api/src/modules/academic/routes/index.js';
+import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
+import { crearAplicacionApi } from '../../apps/api/src/app.js';
+import type { AcademicPrincipal } from '../../apps/api/src/modules/academico/routes/index.js';
 import { loadCatalog, readCatalog } from '../../db/seeds/load-academic.js';
 import { seedAcademicDemo } from '../../db/seeds/academic-demo.js';
 import { createDemoCredentials, prepareDemoAccounts, prepareDemoStudentAccounts } from '../../db/seeds/auth-demo.js';
@@ -41,7 +41,7 @@ const plan = readCatalog('catalogs/academic/nutricion-diagrama-r2.json');
 const firstStudent = randomUUID(), secondStudent = randomUUID();
 const firstAccount = randomUUID(), secondAccount = randomUUID();
 const teacherAccount = randomUUID();
-let app: ReturnType<typeof buildAcademicApp>;
+let app: ReturnType<typeof crearAplicacionApi>;
 let repository: AcademicRepository;
 let versionId: string;
 const attempts = [
@@ -96,7 +96,7 @@ beforeAll(async () => {
     { id: secondStudent, accountId: secondAccount, name: 'Sam Demo', rut: '21.123.456-3', attempts: [] },
   ]);
   repository = new AcademicRepository(runtimePools[0]!);
-  app = buildAcademicApp({ repository, authenticate: async req => tokens[String(req.headers.authorization ?? '').replace('Bearer ', '')] ?? null });
+  app = crearAplicacionApi({ repository, authenticate: async req => tokens[String(req.headers.authorization ?? '').replace('Bearer ', '')] ?? null });
   await app.ready();
 });
 afterAll(async () => {
@@ -286,7 +286,7 @@ describe('API con identidad simulada únicamente en el harness de pruebas', () =
   });
 
   it('por defecto no acepta identidad enviada por el cliente', async () => {
-    const closed = buildAcademicApp({ repository });
+    const closed = crearAplicacionApi({ repository });
     try { expect((await closed.inject({ url: '/api/v1/academic/plans?role=docente', headers: { authorization: 'Bearer teacher' } })).statusCode).toBe(401); }
     finally { await closed.close(); }
   });
@@ -348,7 +348,7 @@ describe('API con identidad simulada únicamente en el harness de pruebas', () =
   });
   it('historial no instalado produce 503, sin revelar SQL', async () => {
     await migrationPools[1]!.query('ALTER TABLE cenit.academic_students RENAME TO academic_students_unavailable');
-    const pending = buildAcademicApp({ repository: new AcademicRepository(runtimePools[1]!), authenticate: async () => tokens.teacher! });
+    const pending = crearAplicacionApi({ repository: new AcademicRepository(runtimePools[1]!), authenticate: async () => tokens.teacher! });
     try { const response = await pending.inject({ url: '/api/v1/academic/students' }); expect(response.statusCode).toBe(503); expect(response.body).not.toMatch(/academic_students|SELECT|stack/i); }
     finally { await pending.close(); await migrationPools[1]!.query('ALTER TABLE cenit.academic_students_unavailable RENAME TO academic_students'); }
   });

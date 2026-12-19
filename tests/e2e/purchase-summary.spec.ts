@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { login } from './support/browser.js';
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
-import { amountLabel } from '../../apps/web/src/features/purchases/model/fields.js';
+import { amountLabel } from '../../apps/web/src/features/compras/model/fields.js';
 
 test('Inicio coincide con compras y el «por pagar» se actualiza al guardar y pagar', async ({ page }) => {
   await login(page, 'administrativo');

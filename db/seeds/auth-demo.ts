@@ -7,7 +7,7 @@ import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { AccountEmailSchema, type AccountRole } from '../../packages/contracts/src/auth/index.js';
 import { createPool } from '../../apps/api/src/infrastructure/database/connection.js';
-import { hashPassword, verifyPassword } from '../../apps/api/src/modules/auth/services/password.js';
+import { hashPassword, verifyPassword } from '../../apps/api/src/modules/acceso/services/password.js';
 
 const DemoCredentialSchema = Type.Object({
   id: Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' }),

@@ -1,7 +1,7 @@
 // Explicit, supervised demo maintenance. Never invoked by startup, migrations or CD.
 import { readFileSync, writeFileSync, renameSync, lstatSync } from 'node:fs';
 import pg from 'pg';
-import { hashPassword, verifyPassword } from '../../apps/api/dist/modules/auth/services/password.js';
+import { hashPassword, verifyPassword } from '../../apps/api/dist/modules/acceso/services/password.js';
 
 async function main() {
   if (process.env.APP_ENV !== 'demo' || !process.env.DATABASE_URL_FILE) throw new Error('demo-only');

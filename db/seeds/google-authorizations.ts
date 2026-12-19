@@ -6,7 +6,7 @@ import { Value } from '@sinclair/typebox/value';
 import type pg from 'pg';
 import { AccountEmailSchema, AccountSchema } from '@cenit/contracts/auth';
 import { createPool } from '../../apps/api/src/infrastructure/database/connection.js';
-import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/auth/repositories/users.js';
+import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/acceso/repositories/users.js';
 
 const AuthorizationsSchema = Type.Array(Type.Object({ accountId: AccountSchema.properties.id, googleEmail: AccountEmailSchema }, { additionalProperties: false }), { minItems: 1, maxItems: 1000 });
 // File safeguards adapted from Ignacio's SCRUM-124 implementation (15a1e36).

@@ -8,7 +8,9 @@ import { createServer } from 'node:net';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Pool } from 'pg';
-import { AssetRepository } from '../../apps/api/src/modules/assets/repositories/assets.js';
+import { RepositorioBienes } from '../../apps/api/src/modules/bienes/repositories/bienes.js';
+import { PurchaseRepository } from '../../apps/api/src/modules/compras/repositories/purchases.js';
+import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 import { createDemoCredentials, prepareDemoAccounts } from '../../db/seeds/auth-demo.js';
 import { createTestPool, closeTestPool } from './support/postgres.js';
 
@@ -222,9 +224,32 @@ describe('Bienes: validaciones con mensaje claro', () => {
 });
 
 describe('Bienes: valor unitario y UF', () => {
+  it('lee la referencia de Compras y usa su fecha para la UF sin conservar un vínculo borrado', async () => {
+    const dates: string[] = [];
+    const repository = new RepositorioBienes(db, async date => { dates.push(date); return '40000.00'; });
+    const purchases = new PurchaseRepository(db);
+    const actor = (await db.query<{ id: string }>('SELECT id FROM cenit.accounts WHERE email = $1', [account.email])).rows[0]!.id;
+    const { record: purchase } = await purchases.create({ ...manualPurchaseExample, operationId: randomUUID() }, actor);
+    const input = { kind: 'equipo' as const, quantity: 1, description: 'Bien ficticio con compra asociada', inventoryNumber: null, brand: null, model: null,
+      serialNumber: null, furnitureType: null, material: null, dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false,
+      notes: null, purchaseId: purchase.id, unitValue: '400001', location: 'Docencia', custodianId: null, registeredOn: '2026-11-01' };
+    const { record } = await repository.create({ ...input, operationId: randomUUID() }, actor);
+    expect(dates).toEqual([manualPurchaseExample.record.recordDate]);
+    const response = await api(`/${record.id}`);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toMatchObject({ purchaseId: purchase.id, purchase: {
+      id: purchase.id, requestNumber: manualPurchaseExample.record.requestNumber, description: manualPurchaseExample.record.description,
+      recordDate: manualPurchaseExample.record.recordDate,
+    } });
+
+    await purchases.delete(purchase.id, purchase.version);
+    expect(await repository.get(record.id)).toMatchObject({ purchaseId: null, purchase: null });
+    await expect(repository.create({ ...input, unitValue: null, operationId: randomUUID() }, actor)).rejects.toMatchObject({ status: 422 });
+  });
+
   it('guarda la UF de la fecha de alta, la conserva al editar y la quita junto con el valor', async () => {
     const asked: string[] = [];
-    const repository = new AssetRepository(db, async date => { asked.push(date); return '40000.00'; });
+    const repository = new RepositorioBienes(db, async date => { asked.push(date); return '40000.00'; });
     const actor = (await db.query('SELECT id FROM cenit.accounts WHERE email = $1', [account.email])).rows[0].id as string;
     const data = { kind: 'equipo' as const, quantity: 2, description: 'Bien con valor', inventoryNumber: null, brand: null, model: null, serialNumber: null, furnitureType: null, material: null,
       dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, unitValue: '400001' };

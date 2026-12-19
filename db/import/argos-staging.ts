@@ -4,8 +4,8 @@ import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { ArgosImportSchema, loadArgosWithElectives } from './argos.js';
 import { ArgosOptionsReportSchema, reviewArgosOptions } from './argos-options.js';
-import { canonicalJson, validateCatalog } from '../../apps/api/src/modules/academic/services/catalog.js';
-import { normalizeRutSearch } from '../../apps/api/src/modules/academic/services/progress.js';
+import { canonicalJson, validateCatalog } from '../../apps/api/src/modules/academico/services/catalog.js';
+import { normalizeRutSearch } from '../../apps/api/src/modules/academico/services/progress.js';
 import { catalogContentHash } from '../seeds/load-academic.js';
 
 export const NutritionBundleSchema=Type.Object({format:Type.Literal(1),datasets:Type.Array(Type.Object({

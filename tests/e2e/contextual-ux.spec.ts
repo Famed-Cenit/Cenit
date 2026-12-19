@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { credential, login, santiagoToday, selectRangeDay } from './support/browser.js';
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
-import { dateLabel } from '../../apps/web/src/features/purchases/model/fields.js';
+import { dateLabel } from '../../apps/web/src/features/compras/model/fields.js';
 
 const dialog = (page: Page) => page.getByRole('alertdialog');
 const sheet = (page: Page) => page.getByRole('dialog');

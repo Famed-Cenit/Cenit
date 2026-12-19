@@ -5,8 +5,8 @@ import type { Pool } from 'pg';
 import { AccountEmailSchema } from '@cenit/contracts/auth';
 import { AttemptSchema, PlanSchema, formatRutInput, isValidRut } from '@cenit/contracts/academic';
 import { loadCatalog } from '../seeds/load-academic.js';
-import { normalizeRutSearch } from '../../apps/api/src/modules/academic/services/progress.js';
-import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/auth/repositories/users.js';
+import { normalizeRutSearch } from '../../apps/api/src/modules/academico/services/progress.js';
+import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/acceso/repositories/users.js';
 import { ArgosOptionsReportSchema, reviewArgosOptions } from './argos-options.js';
 
 const strict = { additionalProperties: false };
