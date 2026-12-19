@@ -7,16 +7,16 @@ Esta guía indica dónde ubicar cambios en el monolito modular existente. El com
 | Ubicación | Responsabilidad |
 | --- | --- |
 | `apps/web/src/app` | Composición, proveedores, rutas y navegación |
-| `apps/web/src/features/auth` | Acceso, sesión y guardas de interfaz |
-| `apps/web/src/features/administration` | Inicio administrativo, consumidor de los resúmenes y la ficha de Compras |
-| `apps/web/src/features/purchases` | Listados, filtros, formularios, detalle, captura y revisión de compras |
-| `apps/web/src/features/academic` | Catálogo, detalle de asignaturas y consulta de historiales |
-| `apps/web/src/features/personnel`, `assets` | Documentos de Personal e inventario, entregas y préstamos de Bienes |
+| `apps/web/src/features/acceso` | Acceso, sesión y guardas de interfaz |
+| `apps/web/src/features/administracion` | Inicio administrativo, consumidor de los resúmenes y la ficha de Compras |
+| `apps/web/src/features/compras` | Listados, filtros, formularios, detalle, captura y revisión de compras |
+| `apps/web/src/features/academico` | Catálogo, detalle de asignaturas y consulta de historiales |
+| `apps/web/src/features/personal`, `bienes` | Documentos de Personal e inventario, entregas y préstamos de Bienes |
 | `apps/web/src/shared` | Componentes/utilidades con reutilización real entre funcionalidades |
-| `apps/api/src/modules/auth` | Sesión, cuentas y permisos |
-| `apps/api/src/modules/purchases` | Rutas, servicios y repositorios de compras/extracción/procedencia |
-| `apps/api/src/modules/academic` | Consultas de catálogo e historial y validación de catálogo |
-| `apps/api/src/modules/personnel`, `assets` | Formularios y sugerencias de funcionarios, inventario y movimientos |
+| `apps/api/src/modules/acceso` | Sesión, cuentas y permisos |
+| `apps/api/src/modules/compras` | Rutas, servicios y repositorios de compras/extracción/procedencia |
+| `apps/api/src/modules/academico` | Consultas de catálogo e historial y validación de catálogo |
+| `apps/api/src/modules/personal`, `bienes` | Formularios y sugerencias de funcionarios, inventario y movimientos |
 | `apps/api/src/infrastructure` | PostgreSQL, errores, salud y servicio del frontend compilado |
 | `apps/ocr` | Inferencia Python/ONNX; no guarda compras ni accede a PostgreSQL |
 | `packages/contracts/src` | Schemas públicos TypeBox, tipos, ejemplos y validaciones compartidas |
@@ -37,7 +37,7 @@ Esta guía indica dónde ubicar cambios en el monolito modular existente. El com
 
 [runtime.ts](../apps/api/src/runtime.ts) compone conexiones, repositorios, servicios, health y frontend de producción. [app.ts](../apps/api/src/app.ts) monta los módulos y validaciones HTTP; [server.ts](../apps/api/src/server.ts) inicia el servidor. Las reglas de negocio no se trasladan a esos archivos de composición.
 
-Para localizar un cambio, usar el mapa de composición y los recorridos desde la ruta hasta la prueba. [Dependencias](../Docs/ARQUITECTURA.md#composición-y-dependencias-entre-módulos) · [Inicio de Compras](../Docs/ARQUITECTURA.md#búsqueda-y-resumen) · [Malla y avance](../Docs/ARQUITECTURA.md#académico).
+Para localizar un cambio, usar el mapa de composición y los recorridos desde la ruta hasta la prueba. [Dependencias](../Docs/ARQUITECTURA.md#composición-y-dependencias-entre-módulos) · [Inicio de Compras](../Docs/ARQUITECTURA.md#búsqueda-y-resumen) · [Malla y avance](../Docs/ARQUITECTURA.md#académico) · [Inventario y ficha](../Docs/ARQUITECTURA.md#bienes-propuesta-general).
 
 El frontend usa React Router y TanStack Query. Cada funcionalidad conserva sus pantallas, cliente del API y estado en su módulo; no importa modelos Drizzle ni implementa permisos que sustituyan los controles del servidor. Reutilizar un componente en `shared` sólo cuando exista más de un consumidor real.
 

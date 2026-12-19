@@ -52,6 +52,8 @@ El líder crea los PR. Los agentes preparan cambios, commits y evidencia local; 
 
 Mantener el monolito modular y la [organización del código](Docs/ARQUITECTURA.md#organización-del-código). Compras y académico controlan sus reglas y datos. Los contratos públicos son la referencia compartida entre API, frontend y verificaciones; una modificación requiere actualizar consumidores o coordinar explícitamente su integración.
 
+Nombrar las carpetas de dominio como se conocen en Cenit. Usar español sin tildes para esas rutas internas, por ejemplo `bienes` o `academico`. Las URL del API, los nombres publicados en contratos y las estructuras persistidas forman parte de la compatibilidad de cada versión.
+
 Antes de editar archivos compartidos —router, contratos, esquema/journal, estilos globales, manifiestos, lockfile, Containerfile, Compose o workflows— acordar propiedad cuando exista trabajo paralelo. No modificar simultáneamente el mismo archivo ni revertir trabajo de otro integrante.
 
 Usar las herramientas y versiones fijadas, un único lockfile y `npm ci` para instalar en CI/builds. Justificar dependencias nuevas. Sincronizar `develop` antes de generar una migración, conservar SQL aplicado y usar el migrador separado. Las semillas de demo no forman parte de migraciones ni de CD. Secretos en archivos privados; nunca en ejemplos, logs, capturas o PR.
