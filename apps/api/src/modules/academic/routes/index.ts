@@ -24,6 +24,16 @@ export async function academicRoutes(app: FastifyInstance, options: { service: A
   app.get('/me/progress', { schema: { response: { 200: ProgressResponseSchema, ...errors } }, onRequest: access(['estudiante']) }, request => options.service.ownProgress(principals.get(request)!.accountId));
   app.get<{ Querystring: Static<typeof StudentSearchSchema> }>('/students', {
     schema: { querystring: StudentSearchSchema, response: { 200: StudentsResponseSchema, ...errors } }, onRequest: access(['docente']),
+    // HTTP entrega texto. La conversión se limita a la paginación de esta búsqueda.
+    preValidation: async request => {
+      const query = request.query as Record<string, unknown>;
+      query.page ??= 1;
+      query.pageSize ??= 20;
+      for (const key of ['page', 'pageSize']) {
+        const value = query[key];
+        if (typeof value === 'string' && /^[1-9][0-9]*$/.test(value)) query[key] = Number(value);
+      }
+    },
   }, request => options.service.students(request.query));
   app.get<{ Params: Static<typeof StudentParamsSchema> }>('/students/:studentId/progress', {
     schema: { params: StudentParamsSchema, response: { 200: ProgressResponseSchema, ...errors } }, onRequest: access(['docente']),

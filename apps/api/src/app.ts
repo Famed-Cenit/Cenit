@@ -36,13 +36,6 @@ export function buildAcademicApp(options: { repository: AcademicReadRepository; 
   }));
   const trustProxy = trustedProxyAddresses.size ? (address: string, hop: number) => hop === 0 && trustedProxyAddresses.has(normalizeAddress(address)) : false;
   const app = Fastify({ bodyLimit: 128 * 1024, trustProxy, genReqId: () => randomUUID(), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
-  // Query-only coercion keeps HTTP pagination usable without accepting role/body coercion.
-  app.addHook('preValidation', async request => {
-    if (request.routeOptions.url !== '/api/v1/academic/students') return;
-    const query = request.query as Record<string, unknown>;
-    query.page ??= 1; query.pageSize ??= 20;
-    for (const key of ['page', 'pageSize']) if (typeof query[key] === 'string' && /^[1-9][0-9]*$/.test(query[key])) query[key] = Number(query[key]);
-  });
   app.addHook('onSend', async (request, reply) => { reply.header('X-Request-Id', request.id); reply.header('Cache-Control', 'no-store'); });
   app.setErrorHandler((error: Error & { validation?: unknown; code?: string }, request, reply) => {
     let status = 500; let code = 'INTERNAL_ERROR'; let message = 'No fue posible completar la solicitud.';
