@@ -18,7 +18,7 @@ La versión anterior de esta verificación validaba con la segunda revisión act
 | Criterio | Resultado | Evidencia |
 | --- | --- | --- |
 | Respuesta coherente con lo persistido | **Cumple** | Registro con todos los campos informados, cotejado campo a campo con SQL. Cada `id` devuelve sus propios datos, ítems incluidos. `null` explícito en registros mínimos y `Cache-Control: no-store`. **Tras editar**, el detalle muestra la versión nueva y coincide con PostgreSQL. **Tras eliminar**, responde 404 y no quedan cabecera ni ítems. |
-| Pantalla coherente con la respuesta | **Cumple** | Cada etiqueta/valor de cabecera, ítems y seguimiento coincide con la API. También título, estado, monto, procedencia, «Registrado por» e ID técnico, antes y después de recargar. Sin desborde horizontal en 1280/1440/1920/390 px. |
+| Pantalla coherente con la respuesta | **Cumple** | Cada etiqueta/valor de cabecera, ítems y seguimiento coincide con la API. También título, estado, monto, procedencia, «Registrado por» e ID técnico, antes y después de recargar. Sin desborde horizontal en escritorio a 1280, 1440 y 1920 px. |
 | Revisión local y pago separados | **Cumple** | Con la configuración por defecto, validar responde `409 FEATURE_DISABLED` y el registro no cambia. Con la revisión activada en otro proceso: `reviewed`, versión +1 y revisor registrado. El proceso sin la capacidad lee el mismo estado. `paymentSituation` no cambia y no hay aprobación institucional. |
 | Inexistente / identificador malformado | **Cumple** | 404 «Solicitud inexistente.» con `requestId`. Identificadores malformados → 400, nunca 500. En pantalla: alerta sin datos ni carga infinita, y el enlace de retorno funciona. |
 | Fallo de consulta | **Cumple** | Sin permiso SELECT del runtime sobre los ítems: 500 saneado sin datos ni detalles de PostgreSQL. El proceso sigue vivo y se recupera. En pantalla, 503 o caída de red muestran el error y «Reintentar» recupera el detalle. Un 401 invalida la interfaz. |
@@ -35,7 +35,7 @@ La versión anterior de esta verificación validaba con la segunda revisión act
 
 **Alcance de esta evidencia:** `purchases-detail.test.ts` y sus 23 pruebas de API, igual que el control de mutación, no existen en el árbol de `develop` y su autor ya no participa en el proyecto, por lo que no se pueden reproducir desde el repositorio. Esta tabla es evidencia histórica de esa ejecución, no cobertura vigente. La cobertura presente del detalle está en [purchase-detail.spec.ts](../tests/e2e/purchase-detail.spec.ts) y [purchases.test.ts](../tests/integration/purchases.test.ts), según la [matriz](PRUEBAS-Y-ACEPTACION.md#compras).
 
-**La fallida:** «Inicio reúne cinco altas… se adapta a móvil». Desborda 7 px a 720 px de alto y falla igual cuando se ejecuta sola. Usa datos simulados y no depende del detalle. Se atribuye a la diferencia de Chromium y fuentes en este entorno (1243 frente a 1248 en CI), no a esta verificación. Si también falla en CI, conviene revisarla aparte.
+La ejecución histórica incluye un fallo de desborde en un caso de Inicio ajeno al detalle. Se conserva en el total histórico de la tabla.
 
 **Control de mutación:** con la API aceptando cualquier rol autenticado, fallan 5 de las 23 pruebas de API. Luego se restauró el original.
 

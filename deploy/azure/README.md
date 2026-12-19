@@ -1,6 +1,6 @@
 # Operar Cenit en Azure
 
-La demostración se entrega en Azure **Chile Central** mediante GitHub Actions, con aplicación, PostgreSQL y OCR. El presupuesto disponible es **USD 200 en total hasta diciembre de 2026**. Azure sustituye el destino y el polling de la VM anterior; conserva los contratos de la aplicación, el migrador separado y la revisión por PR.
+El workflow actual entrega en AWS. Esta guía conserva la referencia de la instalación Azure en **Chile Central** y los procedimientos compartidos de Compose, configuración, carga académica y recuperación que usa la guía de AWS. Las direcciones y los comandos `az` siguientes corresponden a Azure. [Entrega vigente en AWS](../aws/README.md).
 
 | Rama protegida | Entorno | Dirección |
 | --- | --- | --- |

@@ -56,6 +56,8 @@ El 19/11/2026 se cotejó la rama con `develop` en `2320436` y se recuperaron el 
 
 ## Compras
 
+Para revisar el límite entre Inicio y Compras, seguir `GET /api/v1/purchases/summary` desde la página hasta la consulta PostgreSQL. En integración, los casos de resumen comprueban el por pagar, los importes exactos y los cambios tras alta, pago y baja. En navegador, los casos de Inicio comprueban el uso del resumen y la navegación por año y proyecto. [Recorrido en el código](ARQUITECTURA.md#búsqueda-y-resumen) · [Integración](../tests/integration/purchases.test.ts) · [Navegador](../tests/e2e/purchase-summary.spec.ts).
+
 En el PR 84, sobre el árbol basado en `6da7494`, la evaluación del 25/11/2026 con cinco capturas previamente etiquetadas registró 86 de 93 campos exactos, siete diferentes y ninguno ausente, con seis de seis ítems recuperados. Es evidencia histórica de regresión del lector vigente. En un ensayo separado, el lector devolvió una captura parcial sin ítems para una muestra sintética cuyo recorrido esperaba formato compatible. Ese resultado sigue pendiente de diagnóstico.
 
 | Caso y criterio | Preparación y entrada | Resultado esperado | Pruebas existentes | Evidencia disponible | Pendiente |
@@ -136,6 +138,8 @@ Propuesta general basada en el informe de levantamiento y los tres formularios r
 | Formularios | Enviar vacío, con fecha inexistente o con RUT erróneo | Errores en rojo bajo cada campo, aviso con la cantidad y foco en el primero | — | Prueba de navegador pendiente |
 
 ## Consulta académica
+
+Para revisar el límite de la malla, seguir las lecturas de plan y avance propio desde `/academico`. Integración comprueba catálogo publicado, permisos por rol, filtros de búsqueda docente y paginación. El navegador recorre malla, controles de semestre, ficha y retorno de foco, historial compatible y previsualización sin mezclar versiones. Ejecutar en escritorio desde 1280 px y comprobar el caso de ventana reducida a 1024 px. [Recorrido en el código](ARQUITECTURA.md#académico) · [Integración](../tests/integration/academic.test.ts) · [Navegador](../tests/e2e/academic.spec.ts).
 
 El caso «piloto importado» comprueba títulos largos del respaldo y pies de tarjeta contenidos a 1280/1440/1920 px, créditos compactos, estado desconocido sin etiqueta visual y nombre/estado completos en el detalle.
 
@@ -250,7 +254,7 @@ El [diccionario y único diagrama administrativo](ARQUITECTURA.md#esquema-admini
 
 El cotejo documental del 04/11/2026 se realizó sobre `develop` base `9500bf4`. Las 29 pruebas de contratos de persistencia/extracción pasaron en esta revisión. Se comprobaron las rutas locales del entregable y la cobertura de columnas contra el snapshot SQL; el diagrama Mermaid se revisó por lectura. Esta tarea no volvió a ejecutar migraciones ni acredita una instalación del esquema en Azure. Mantener la revisión documental de Gael pendiente hasta obtenerla. Ante la ausencia de una referencia recuperable del entregable anterior de Andrés, el líder confirmó elaborar el esquema desde el código y los contratos vigentes, conservando el historial existente del repositorio.
 
-Para revisar cambios de arquitectura/operación, usar [SDD y componentes](ARQUITECTURA.md#componentes-y-límites), [configuración y arranque local](../deploy/LOCAL.md), [flujo de entrega](../deploy/azure/README.md#flujo-de-una-entrega-y-controles) y [diagnóstico/recuperación](../deploy/azure/README.md#diagnóstico-y-recuperación). El formato confirmado y el índice de consulta están en [README](../README.md).
+Para revisar cambios de arquitectura u operación, consultar la composición del monolito, el arranque local y los procedimientos del destino vigente. [Arquitectura](ARQUITECTURA.md#composición-y-dependencias-entre-módulos) · [Arranque local](../deploy/LOCAL.md) · [Entrega en AWS](../deploy/aws/README.md#entrega) · [Recuperación](../deploy/aws/README.md#respaldo-cifrado-y-recuperación).
 
 - Contrastar módulos, roles, rutas y estados con contratos y código; distinguir herramientas preparadas de operaciones comprobadas en un destino.
 - Comprobar enlaces/encabezados, diagramas, sintaxis Bash/PowerShell y Python embebido. Los ejemplos deben usar referencias privadas, sin contraseñas, cookies ni URLs PostgreSQL reales.

@@ -16,7 +16,7 @@ El diseño vigente se mantiene en [Diseño de software: arquitectura y funcionam
 | Diccionario y relaciones de cuentas, compras y entrega a Sheets | [Esquema administrativo](../Docs/ARQUITECTURA.md#esquema-administrativo) |
 | Distribución de archivos y límites de dependencia | [Estructura](ESTRUCTURA.md) |
 | Variables, secretos por referencia y arranque | [Entorno local](../deploy/LOCAL.md) |
-| CI/CD, VM actual, diagnóstico y recuperación | [Azure](../deploy/azure/README.md) |
+| CI/CD, destino de entrega, diagnóstico y recuperación | [AWS](../deploy/aws/README.md) |
 | VM compartida anterior | [Transición](../deploy/README.md) |
 | Criterios y evidencia | [Pruebas y aceptación](../Docs/PRUEBAS-Y-ACEPTACION.md) |
 
@@ -24,4 +24,4 @@ El diseño vigente se mantiene en [Diseño de software: arquitectura y funcionam
 
 Actualizar la sección correspondiente de Arquitectura cuando cambie el comportamiento; los schemas públicos de `packages/contracts` y el código son la referencia ejecutable. No reintroducir propuestas anteriores de imputaciones, simulación o contratos alternativos como requisitos vigentes. Las nuevas decisiones necesitan revisión y trazabilidad a la tarea autorizada.
 
-La entrega documental acordada es Markdown del repositorio, con diagramas Mermaid revisables. La existencia de documentación o código no acredita aceptación institucional ni operación comprobada en Azure. Consultar [CONTRIBUTING.md](../CONTRIBUTING.md) antes de integrar cambios.
+La entrega documental acordada es Markdown del repositorio, con diagramas Mermaid revisables. La aceptación institucional y la operación del destino requieren su propia evidencia. Consultar [CONTRIBUTING.md](../CONTRIBUTING.md) antes de integrar cambios.
