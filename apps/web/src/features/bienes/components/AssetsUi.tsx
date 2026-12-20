@@ -10,9 +10,8 @@ import type { AssetFormOptions, AssetKind, AssetStatus } from '@cenit/contracts/
 import { downloadPdf, getAssetFormOptions, getAssetSummary } from '../api/assets.js';
 import { initials, statuses } from '../model/labels.js';
 import { assetIcon } from '../model/icons.js';
-import { rutaListadoBienes } from '../model/routes.js';
+import { rutaListadoBienes, rutasBienes } from '../model/routes.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
-import '../../compras/records.css';
 import { DateField } from '../../../shared/components/DateField.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
@@ -39,18 +38,18 @@ export function AssetsHeader({ actions, tools }: { actions?: ReactNode; tools?: 
   // Con una ficha abierta (/entregas/:id) la pestaña sigue siendo la de su listado.
   const path = rutaListadoBienes(pathname) ?? pathname;
   const tabs = [
-    { to: '/administracion/bienes', label: 'Inventario', count: summary?.total },
-    { to: '/administracion/bienes/entregas', label: 'Entregas', count: summary?.deliveries },
-    { to: '/administracion/bienes/prestamos', label: 'Préstamos', count: summary && (summary.overdue ? `${summary.overdue} ${summary.overdue === 1 ? 'vencido' : 'vencidos'}` : summary.loans), tone: summary?.overdue ? 'late' : '' },
-    { to: '/administracion/bienes/responsables', label: 'Responsables', count: summary?.people, tone: summary?.peopleReview ? 'warn' : '' },
+    { to: rutasBienes.inventario.path, label: 'Inventario', count: summary?.total },
+    { to: rutasBienes.entregas.path, label: 'Entregas', count: summary?.deliveries },
+    { to: rutasBienes.prestamos.path, label: 'Préstamos', count: summary && (summary.overdue ? `${summary.overdue} ${summary.overdue === 1 ? 'vencido' : 'vencidos'}` : summary.loans), tone: summary?.overdue ? 'late' : '' },
+    { to: rutasBienes.responsables.path, label: 'Responsables', count: summary?.people, tone: summary?.peopleReview ? 'warn' : '' },
   ];
   return <>
     <header className="assets-heading">
       <div><h1>Bienes</h1><p>Inventario de la Facultad, de un vistazo.</p></div>
       <div className="assets-actions" key={path}>{actions ?? <>
-        <Link className="cenit-button" to="/administracion/bienes/entregas/nueva"><HandArrowDownIcon size={16} aria-hidden="true" />Nueva entrega</Link>
-        <Link className="cenit-button" to="/administracion/bienes/prestamos/nuevo"><ArrowsLeftRightIcon size={16} aria-hidden="true" />Nuevo préstamo</Link>
-        <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo"><PlusIcon size={16} aria-hidden="true" />Registrar bien</Link>
+        <Link className="cenit-button" to={rutasBienes.nuevaEntrega.path}><HandArrowDownIcon size={16} aria-hidden="true" />Nueva entrega</Link>
+        <Link className="cenit-button" to={rutasBienes.nuevoPrestamo.path}><ArrowsLeftRightIcon size={16} aria-hidden="true" />Nuevo préstamo</Link>
+        <Link className="cenit-button cenit-button--primary" to={rutasBienes.nuevoBien.path}><PlusIcon size={16} aria-hidden="true" />Registrar bien</Link>
       </>}</div>
     </header>
     {summaryQuery.isPending && <LoadingLabel>Cargando el resumen de bienes…</LoadingLabel>}
@@ -77,7 +76,7 @@ export function StatusChip({ status }: { status: AssetStatus }) {
 export function Avatar({ name, inactive = false }: { name: string; inactive?: boolean }) {
   return <span className={`assets-avatar${inactive ? ' assets-avatar--inactive' : ''}`} aria-hidden="true">{initials(name)}</span>;
 }
-export function BackLink({ to = '/administracion/bienes', children = 'Volver a Bienes' }: { to?: string; children?: ReactNode }) {
+export function BackLink({ to = rutasBienes.inventario.path, children = 'Volver a Bienes' }: { to?: string; children?: ReactNode }) {
   return <Link className="assets-back" to={to}><ArrowLeftIcon size={14} aria-hidden="true" />{children}</Link>;
 }
 export function LoadState({ query, label, columns }: { query: { isPending: boolean; isError: boolean; error: Error | null; refetch: () => unknown }; label: string; columns?: number[] }) {

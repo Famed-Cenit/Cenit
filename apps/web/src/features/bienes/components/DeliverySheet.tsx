@@ -6,7 +6,7 @@ import { PdfButton } from './AssetsUi.js';
 import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
 import { AssetPeek, useAssetPeek } from './AssetPeek.js';
-import { rutaBaseBienes } from '../model/routes.js';
+import { enlaceBienes } from '../model/routes.js';
 import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
@@ -20,7 +20,7 @@ export function DeliverySheet({ id, neighbours, onNavigate, onClose }: { id: str
   const state = query.isError ? 'error' : delivery ? 'ready' : 'loading';
   const count = delivery?.items.length ?? 0;
   return <SideSheet id={id} state={state} titleId="delivery-sheet-title" loadingLabel="Cargando la entrega…" neighbours={neighbours} onNavigate={onNavigate} onClose={onClose} onAsideClose={peek.close}
-    aside={peek.assetId && delivery && <AssetPeek id={peek.assetId} label="Bien entregado" backTo={`${rutaBaseBienes}/entregas/${delivery.id}${search}`} backLabel={`Volver a la entrega ${delivery.number}`} closing={peek.closing} onClose={peek.close} onExited={peek.exited} />}
+    aside={peek.assetId && delivery && <AssetPeek id={peek.assetId} label="Bien entregado" backTo={`${enlaceBienes('fichaEntrega', delivery.id)}${search}`} backLabel={`Volver a la entrega ${delivery.number}`} closing={peek.closing} onClose={peek.close} onExited={peek.exited} />}
     navigationLabels={{ group: 'Recorrer las entregas de esta página', previous: 'Entrega anterior', next: 'Entrega siguiente' }}
     eyebrow={delivery && <>Entrega N° {delivery.number} · Fecha {displayDate(delivery.deliveredOn)}</>}
     header={<SheetIdentity state={state} titleId="delivery-sheet-title" headingRef={heading} loadingTitle="Ficha de entrega" label="Recibe"

@@ -16,7 +16,7 @@ const input: ServiceCommission = {
   activity: 'evento', eventName: 'Congreso de nutrición', eventOrganizer: 'Institución ficticia', eventWork: '', eventProject: '', eventNotes: '', description: '',
 };
 const auth = { session: async (cookie: string | undefined) => cookie ? { data: { account: { id: 'test', role: cookie } } } : null } as unknown as AuthService;
-const app = crearAplicacionApi({ repository: {} as AcademicReadRepository, auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: false } } });
+const app = crearAplicacionApi({ repositorioAcademico: {} as AcademicReadRepository, auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: false } } });
 const request = (payload: object, role = 'administrativo', requestOrigin = origin) => app.inject({
   method: 'POST', url: '/api/v1/personnel/service-commissions/pdf', headers: { cookie: `cenit_session=${role}`, origin: requestOrigin }, payload,
 });

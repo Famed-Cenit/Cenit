@@ -227,6 +227,21 @@ test('una compra guardada aporta códigos nuevos al formulario siguiente', async
   }
 });
 
+test('cambiar el filtro de pago conserva el borrador de fecha', async ({ page }) => {
+  await page.route('**/api/v1/purchases?**', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), availableYears: [2026] } });
+  });
+  await login(page, 'administrativo');
+  await page.goto('/administracion/compras');
+  await page.getByRole('button', { name: 'Más filtros', exact: true }).click();
+  const from = page.getByRole('textbox', { name: 'Rango de fechas: desde', exact: true });
+  await from.fill('24');
+  await page.getByRole('button', { name: /^Pendientes/ }).click();
+  await expect(page).toHaveURL(/paymentSituation=PENDIENTE/);
+  await expect(from).toHaveValue('24');
+});
+
 test('fechas segmentadas: placeholders, errores, rangos y calendario coherentes', async ({ page }) => {
   await page.route('**/api/v1/purchases?**', async route => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), availableYears: [2026, 2024] } }); });
   await login(page, 'administrativo');

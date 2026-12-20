@@ -13,18 +13,26 @@ import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/com
 import { purchaseDetailPath, usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload } from '../model/submit.js';
 import { normalizeDraft } from '../model/normalize.js';
+import { usePurchaseDraft } from '../model/drafts.js';
+import { useAuth } from '../../acceso/model/session.js';
 import '../records.css';
 
 export function PurchaseEdit() {
   const { id = '' } = useParams();
+  const accountId = useAuth().session!.account.id;
+  const snapshot = usePurchaseDraft();
+  const [restored] = useState(() => {
+    const current = snapshot.current;
+    return current?.kind === 'edit' && current.accountId === accountId && current.purchaseId === id ? current : null;
+  });
   const returnToList = usePurchaseReturnTo(), navigate = useNavigate(), guard = useUnsavedChanges(), client = useQueryClient();
   const detailPath = purchaseDetailPath(id, returnToList);
   const query = useQuery({ queryKey: ['purchases', 'detail', id], queryFn: ({ signal }) => getPurchase(id, signal) });
   const record = query.isError ? undefined : query.data?.data;
-  const initial = useRef<{ draft: PurchaseDraft; version: number } | null>(null);
-  const [draft, setDraft] = useState<PurchaseDraft | null>(null);
+  const initial = useRef<{ draft: PurchaseDraft; version: number } | null>(restored?.initial ?? null);
+  const [draft, setDraft] = useState<PurchaseDraft | null>(restored?.draft ?? null);
   const [problems, setProblems] = useState<ContractProblem[]>([]);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(restored?.submitted ?? false);
   const saved = useRef(false), active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
@@ -34,13 +42,17 @@ export function PurchaseEdit() {
   }, [record]);
   const mutation = useMutation({ mutationFn: (input: Parameters<typeof updatePurchase>[1]) => updatePurchase(id, input), onSuccess: result => {
     if (!active.current) return;
-    saved.current = true; client.setQueryData(['purchases', 'detail', id], result);
+    saved.current = true; snapshot.current = null;
+    client.setQueryData(['purchases', 'detail', id], result);
     void client.invalidateQueries({ queryKey: ['purchases'] });
     toast.success('Cambios guardados', { description: `Solicitud ${result.data.record.requestNumber}` });
     guard.leave(() => navigate(detailPath, { replace: true, state: { purchasesReturnTo: returnToList } }));
   } });
   const dirty = !!draft && !!initial.current && JSON.stringify(draft) !== JSON.stringify(initial.current.draft);
-  useProtectUnsavedChanges(dirty && !saved.current, mutation.isPending, () => undefined);
+  useProtectUnsavedChanges(dirty && !saved.current, mutation.isPending, () => { snapshot.current = null; });
+  function remember(next: PurchaseDraft, wasSubmitted: boolean) {
+    if (initial.current) snapshot.current = { kind: 'edit', accountId, purchaseId: id, draft: next, initial: initial.current, submitted: wasSubmitted };
+  }
   function back(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -48,9 +60,10 @@ export function PurchaseEdit() {
   }
   return <form className="purchase-records purchase-entry" noValidate aria-busy={mutation.isPending} onSubmit={event => {
     event.preventDefault();
-    if (!draft || !initial.current || mutation.isPending || !dirty) return;
+    if (!record || !draft || !initial.current || mutation.isPending || !dirty) return;
     const payload = preparePayload(draft), errors = payloadProblems(payload);
     setProblems(errors); if (errors.length) return;
+    remember(draft, true);
     setSubmitted(true); mutation.mutate({ expectedVersion: initial.current.version, ...payload });
   }}>
     <Link className="purchase-back-link" to={detailPath} state={{ purchasesReturnTo: returnToList }} onClick={back}><ArrowLeftIcon size={16} aria-hidden="true" />Volver a la compra</Link>
@@ -58,8 +71,8 @@ export function PurchaseEdit() {
       : record?.source === 'contract_example' ? <div className="purchase-state"><p>Este registro no se puede editar.</p><Link className="cenit-button" to={detailPath} state={{ purchasesReturnTo: returnToList }}>Volver a la compra</Link></div> : <>
         <div className="purchase-page-heading"><div><h1>Editar compra</h1><p>Corrige la copia guardada en Cenit; en Oracle no cambia nada.</p></div></div>
         {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus cambios siguen aquí.</p>}
-        {draft ? <RecordForm purchaseId={id} heading={`Solicitud ${record?.record.requestNumber ?? ''}`} draft={draft} problems={problems} disabled={mutation.isPending} submitted={submitted}
-          onChange={next => { setDraft(next); setProblems([]); mutation.reset(); }}
+        {record && draft ? <RecordForm purchaseId={id} heading={`Solicitud ${record.record.requestNumber}`} draft={draft} problems={problems} disabled={mutation.isPending} submitted={submitted}
+          onChange={next => { remember(next, submitted); setDraft(next); setProblems([]); mutation.reset(); }}
           actions={<button className="cenit-button cenit-button--primary" type="submit" disabled={!dirty || mutation.isPending}><CheckIcon size={16} weight="bold" aria-hidden="true" />{mutation.isPending ? 'Guardando cambios…' : 'Guardar cambios'}</button>} /> : <PurchaseEditSkeleton />}
       </>}
   </form>;

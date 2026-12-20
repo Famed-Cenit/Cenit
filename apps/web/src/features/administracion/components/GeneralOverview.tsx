@@ -105,8 +105,10 @@ export function GeneralOverview({ data }: { data: Summary }) {
   const rows: Row[] = month
     ? (monthPurchases.data?.data ?? []).map(item => ({ id: item.id, description: item.description, amount: item.totalAmount,
       meta: [dateLabel(item.recordDate), item.requestNumber, item.provider && companyName(item.provider)].filter(Boolean).join(' · ') }))
-    : overview.recentRecords.map(item => ({ id: item.id, description: item.description, amount: item.totalAmount,
-      meta: [dateLabel(item.sentDate), item.requestNumber, item.projectCode && `Proyecto ${item.projectCode}`].filter(Boolean).join(' · ') }));
+    : overview.recentRecords.map(({ sentDate: fechaRegistro, ...item }) => ({
+      id: item.id, description: item.description, amount: item.totalAmount,
+      meta: [dateLabel(fechaRegistro), item.requestNumber, item.projectCode && `Proyecto ${item.projectCode}`].filter(Boolean).join(' · '),
+    }));
 
   return <div className="home-layout">
     <div className="home-top">

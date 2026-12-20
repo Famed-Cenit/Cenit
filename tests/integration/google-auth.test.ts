@@ -42,7 +42,7 @@ let pool: ReturnType<typeof createTestPool>, auth: AuthService, googleRepo: Goog
 let app: ReturnType<typeof crearAplicacionApi>, oldToken: string;
 let counter = 1;
 function build(enabled = true) {
-  return crearAplicacionApi({ users: new UsersRepository(pool), repository: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
+  return crearAplicacionApi({ users: new UsersRepository(pool), repositorioAcademico: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
     google: new GoogleService(enabled ? { enabled: true, clientId } : { enabled: false }, googleRepo, auth, async (credential, hash) => {
       const parsed = JSON.parse(credential);
       if (googleHash(parsed.nonce) !== hash) throw invalidGoogle();
@@ -451,7 +451,7 @@ it('una cuenta administradora Google-only no retira su propio único acceso', as
 
 it('administrador accede a Compras, Bienes y Personal sin conceder esos permisos a docente', async () => {
   const session=await administrator();
-  const expanded=crearAplicacionApi({repository:new AcademicRepository(pool),purchases:new PurchaseRepository(pool),assets:new RepositorioBienes(pool),auth:{service:auth,config:{allowedOrigins:[origin],cookieSecure:true}}});
+  const expanded=crearAplicacionApi({repositorioAcademico: new AcademicRepository(pool),purchases:new PurchaseRepository(pool),assets:new RepositorioBienes(pool),auth:{service:auth,config:{allowedOrigins:[origin],cookieSecure:true}}});
   try {
     for(const url of ['/api/v1/purchases/summary','/api/v1/assets/summary']) {
       expect((await expanded.inject({url,headers:{cookie:session}})).statusCode).toBe(200);

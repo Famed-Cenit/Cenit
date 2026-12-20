@@ -11,12 +11,11 @@ import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/
 import { groupName, groupRows, shortDay } from '../../../shared/lib/list-groups.js';
 import { LoanSheet } from '../components/LoanSheet.js';
 import { ReturnLoanButton } from '../components/Movements.js';
-import { rutaBaseBienes, useAssetSheet } from '../model/routes.js';
+import { useAssetSheet, rutasBienes } from '../model/routes.js';
 import { rowOpener, useListParams } from './Deliveries.js';
 import { Paginacion } from '../../../shared/components/Paginacion.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
-import '../../compras/records.css';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 const tabs: { value: LoanStatus | 'all' | 'abierto'; label: string }[] = [{ value: 'abierto', label: 'Por devolver' }, { value: 'vencido', label: 'Vencidos' }, { value: 'devuelto', label: 'Devueltos' }, { value: 'all', label: 'Todos' }];
@@ -33,7 +32,7 @@ function loanState(row: LoanListItem) {
 
 export function Loans() {
   const list = useListParams(), navigate = useNavigate(), open = rowOpener(navigate);
-  const sheet = useAssetSheet(`${rutaBaseBienes}/prestamos`, loanRowId, 'loans-search');
+  const sheet = useAssetSheet(rutasBienes.prestamos.path, loanRowId, 'loans-search');
   const view = tabs.some(tab => tab.value === list.params.get('estado')) ? list.params.get('estado') as typeof tabs[number]['value'] : 'abierto';
   // «Por devolver» reúne activos y vencidos; el servidor ordena primero los de devolución más próxima o vencida.
   const filters = { q: list.q || undefined, status: view, page: list.page, pageSize: list.pageSize };

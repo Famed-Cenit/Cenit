@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 import { getAsset } from '../api/assets.js';
 import { kinds, sheetTones, statuses } from '../model/labels.js';
-import { rutaBaseBienes } from '../model/routes.js';
+import { enlaceBienes } from '../model/routes.js';
 import { AssetTile, Avatar, StatusChip } from './AssetsUi.js';
 import { assetFacts } from './AssetSheet.js';
 import { ConditionChip, conditionOf } from './ValueCondition.js';
@@ -56,7 +56,7 @@ export function AssetPeek({ id, label, backTo, backLabel, closing, onClose, onEx
       {asset ? <AssetTile description={asset.description} kind={asset.kind} size="lg" late={asset.status === 'vencido'} /> : !failed && <Skeleton width="52px" height="52px" />}
       <div>
         <p>{label}</p>
-        <h3 id="asset-peek-title">{asset?.description ?? (failed ? 'No pudimos cargar el bien' : <><span className="purchase-sr-only">Cargando el bien…</span><Skeleton width="11rem" height="23px" /></>)}</h3>
+        <h3 id="asset-peek-title">{asset?.description ?? (failed ? 'No pudimos cargar el bien' : <><span className="assets-sr">Cargando el bien…</span><Skeleton width="11rem" height="23px" /></>)}</h3>
         {asset ? model && <span>{model}</span> : !failed && <Skeleton width="8rem" />}
       </div>
     </div>}
@@ -64,7 +64,7 @@ export function AssetPeek({ id, label, backTo, backLabel, closing, onClose, onEx
       <span className="assets-situation__icon" aria-hidden="true"><MapPinIcon size={20} weight="duotone" /></span>
       <div><p>Ubicación</p><strong>{asset.location ?? 'Sin información'}</strong><StatusChip status={asset.status} /></div>
     </> : !failed && <><Skeleton width="40px" height="40px" /><div><Skeleton width="4rem" /><Skeleton width="8rem" height="18px" /></div></>}</div>}
-    footer={<Link className="cenit-button" to={`${rutaBaseBienes}/${id}`} state={{ from: { to: backTo, label: backLabel } }}>Abrir ficha completa<ArrowRightIcon size={14} aria-hidden="true" /></Link>}>
+    footer={<Link className="cenit-button" to={enlaceBienes('fichaBien', id)} state={{ from: { to: backTo, label: backLabel } }}>Abrir ficha completa<ArrowRightIcon size={14} aria-hidden="true" /></Link>}>
     <div key={contentKey} className={asset ? fade : waiting ?? fade}>
       {failed ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !asset ? <>
         <div className="assets-peek__person"><Skeleton width="40px" height="40px" /><div><Skeleton width="5rem" /><Skeleton width="10rem" height="18px" /></div></div>

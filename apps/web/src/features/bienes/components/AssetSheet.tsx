@@ -1,3 +1,4 @@
+import { rutasBienes, enlaceBienes } from '../model/routes.js';
 import { useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
@@ -77,27 +78,27 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
     summary={<SheetStatusRow state={state}>{asset && (loan ? <LoanDue dueOn={loan.dueOn} action={<ReturnLoanButton loanId={loan.id} number={loan.number} loanedOn={loan.loanedOn} primary />} /> : <>
         <StatusChip status={asset.status} />
         <div className="purchase-sheet__actions">
-          <Link className="cenit-button" to={`/administracion/bienes/prestamos/nuevo?bien=${asset.id}`}>Prestar</Link>
-          <Link className="cenit-button cenit-button--primary" to={`/administracion/bienes/entregas/nueva?bien=${asset.id}`}><HandArrowDownIcon size={16} aria-hidden="true" />Entregar a una persona</Link>
+          <Link className="cenit-button" to={`${rutasBienes.nuevoPrestamo.path}?bien=${asset.id}`}>Prestar</Link>
+          <Link className="cenit-button cenit-button--primary" to={`${rutasBienes.nuevaEntrega.path}?bien=${asset.id}`}><HandArrowDownIcon size={16} aria-hidden="true" />Entregar a una persona</Link>
         </div>
       </>)}</SheetStatusRow>}
     footer={asset ? <>
       <PdfButton path={documentPath.alta(asset.id)} fileName={`alta-${asset.code}`}>Descargar formulario de alta</PdfButton>
-      <Link className="cenit-button" to={`/administracion/bienes/${asset.id}/editar`}><PencilSimpleIcon size={16} aria-hidden="true" />Editar datos</Link>
+      <Link className="cenit-button" to={enlaceBienes('editarBien', asset.id)}><PencilSimpleIcon size={16} aria-hidden="true" />Editar datos</Link>
     </> : <SheetFooterLoading />}>
     {from && <button type="button" className="cenit-button assets-back" onClick={onClose}><ArrowLeftIcon size={14} aria-hidden="true" />{from.label}</button>}
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !asset ? <SheetBodyLoading /> : <>
       {asset.custodian && !asset.custodian.active && <div className="assets-alert assets-alert--review" style={{ marginTop: 0 }}>
         <strong>Responsable sin vigencia</strong>
         <p>{asset.custodian.name} ya no pertenece a la institución{asset.custodian.inactiveSince ? ` desde el ${displayDate(asset.custodian.inactiveSince)}` : ''}. {loan ? 'Registra primero la devolución del préstamo y luego entrégalo a otra persona para actualizar su responsable.' : 'Entrega el bien a otra persona para actualizar su responsable.'}</p>
-        {!loan && <Link className="cenit-button" to={`/administracion/bienes/entregas/nueva?desde=${asset.custodian.id}`}>Entregar sus bienes</Link>}
+        {!loan && <Link className="cenit-button" to={`${rutasBienes.nuevaEntrega.path}?desde=${asset.custodian.id}`}>Entregar sus bienes</Link>}
       </div>}
       <SheetCard title="Situación actual">
         <ul className="assets-situation">
           {loan && <li>
             <Avatar name={loan.borrowerName} />
             <div><p>Prestado a</p><strong>{loan.borrowerName}</strong><span>Desde el {displayDate(loan.loanedOn)}</span></div>
-            <Link className="cenit-button" to={`/administracion/bienes/prestamos/${loan.id}`}>Ver préstamo {loan.number}<ArrowRightIcon size={14} aria-hidden="true" /></Link>
+            <Link className="cenit-button" to={enlaceBienes('fichaPrestamo', loan.id)}>Ver préstamo {loan.number}<ArrowRightIcon size={14} aria-hidden="true" /></Link>
           </li>}
           <li>
             {asset.custodian ? <Avatar name={asset.custodian.name} inactive={!asset.custodian.active} /> : <span className="assets-situation__icon" aria-hidden="true"><UserIcon size={20} weight="duotone" /></span>}
@@ -124,7 +125,7 @@ export function AssetSheet({ id, neighbours, onNavigate, onClose }: { id: string
           return <li key={event.id}>
             <span className={`assets-dot assets-dot--${event.kind}`}><EventIcon size={15} aria-hidden="true" /></span>
             <div><strong>{text.title}</strong>{text.detail && <p>{text.detail}</p>}
-              {event.document && <Link to={`/administracion/bienes/${event.document.type === 'delivery' ? 'entregas' : 'prestamos'}/${event.document.id}`}>{event.document.type === 'delivery' ? 'Ver entrega' : 'Ver préstamo'}</Link>}</div>
+              {event.document && <Link to={enlaceBienes(event.document.type === 'delivery' ? 'fichaEntrega' : 'fichaPrestamo', event.document.id)}>{event.document.type === 'delivery' ? 'Ver entrega' : 'Ver préstamo'}</Link>}</div>
             <time dateTime={event.occurredOn}>{displayDate(event.occurredOn)}</time>
           </li>;
         })}</ol>

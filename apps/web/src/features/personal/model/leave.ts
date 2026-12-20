@@ -1,5 +1,5 @@
 import { calendarDate, calendarValue } from '../../../shared/lib/dates.js';
-import type { LeaveRequest, LeaveType } from '@cenit/contracts';
+import { validLeaveDays, validLeaveHours, validLeaveMinutes, validLeaveRut, validLeaveTime, type LeaveRequest, type LeaveType } from '@cenit/contracts';
 
 export type LeaveDraft = LeaveRequest;
 export type LeaveStep = 'funcionario' | 'permiso' | 'revision';
@@ -30,19 +30,6 @@ export const leaveTypeLabels: Record<LeaveType, string> = {
   nacimiento_hijo: 'Nacimiento de hijo', defuncion_familiar: 'Defunción familiar', sin_goce_sueldo: 'Sin goce de sueldo', vacaciones_progresivas: 'Vacaciones progresivas',
 };
 
-/** Dígito verificador del RUT (módulo 11). Acepta puntos y guion opcionales. */
-export function validRut(value: string) {
-  const match = /^(\d{1,2}(?:\.?\d{3}){2})-?([\dkK])$/.exec(value.trim());
-  if (!match) return false;
-  const digits = match[1]!.replace(/\./g, '');
-  let sum = 0, factor = 2;
-  for (let i = digits.length - 1; i >= 0; i--) { sum += Number(digits[i]) * factor; factor = factor === 7 ? 2 : factor + 1; }
-  const rest = 11 - (sum % 11), expected = rest === 11 ? '0' : rest === 10 ? 'K' : String(rest);
-  return match[2]!.toUpperCase() === expected;
-}
-
-const time = /^([01]\d|2[0-3]):[0-5]\d$/;
-
 // Reglas provisionales (preguntas PER-02 y PER-03 pendientes); el servidor aplica las mismas.
 export function validateLeaveStep(draft: LeaveDraft, step: LeaveStep): Errors {
   const errors: Errors = {};
@@ -53,7 +40,7 @@ export function validateLeaveStep(draft: LeaveDraft, step: LeaveStep): Errors {
   if (step === 'funcionario') {
     required('name', 'Ingresa el nombre del funcionario.');
     if (!draft.rut.trim()) errors.rut = 'Ingresa el RUT.';
-    else if (!validRut(draft.rut)) errors.rut = 'Revisa el RUT; el dígito verificador no coincide.';
+    else if (!validLeaveRut(draft.rut)) errors.rut = 'Revisa el RUT; el dígito verificador no coincide.';
     required('unit', 'Ingresa la unidad en que trabaja.');
     date('requestDate', 'Ingresa la fecha de la solicitud.', 'Revisa la fecha de la solicitud.');
   }
@@ -62,12 +49,12 @@ export function validateLeaveStep(draft: LeaveDraft, step: LeaveStep): Errors {
     date('from', 'Ingresa la fecha de inicio.', 'Revisa la fecha de inicio.');
     date('to', 'Ingresa la fecha de término.', 'Revisa la fecha de término.');
     if (!errors.from && !errors.to && draft.to < draft.from) errors.to = 'Debe ser igual o posterior al inicio.';
-    if (draft.totalDays.trim() && !/^(\d+([.,]\d)?|\d*\s?(½|1\/2))$/.test(draft.totalDays.trim())) errors.totalDays = 'Usa un número; para medio día escribe ½ o 0,5.';
+    if (draft.totalDays.trim() && !validLeaveDays(draft.totalDays)) errors.totalDays = 'Usa un número; para medio día escribe ½ o 0,5.';
     if (draft.type === 'por_hora') {
-      if (!/^\d{1,2}$/.test(draft.hours.trim())) errors.hours = 'Ingresa las horas (0 a 99).';
-      if (!/^\d{1,2}$/.test(draft.minutes.trim()) || Number(draft.minutes) > 59) errors.minutes = 'Ingresa minutos entre 0 y 59.';
-      if (!time.test(draft.startTime)) errors.startTime = 'Ingresa la hora de inicio.';
-      if (!time.test(draft.endTime)) errors.endTime = 'Ingresa la hora de término.';
+      if (!validLeaveHours(draft.hours)) errors.hours = 'Ingresa las horas (0 a 99).';
+      if (!validLeaveMinutes(draft.minutes)) errors.minutes = 'Ingresa minutos entre 0 y 59.';
+      if (!validLeaveTime(draft.startTime)) errors.startTime = 'Ingresa la hora de inicio.';
+      if (!validLeaveTime(draft.endTime)) errors.endTime = 'Ingresa la hora de término.';
       else if (!errors.startTime && draft.endTime <= draft.startTime) errors.endTime = 'Debe ser posterior a la hora de inicio.';
       date('recoveryDate', 'Ingresa la fecha de recuperación.', 'Revisa la fecha de recuperación.');
     }

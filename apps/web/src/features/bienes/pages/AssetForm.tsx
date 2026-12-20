@@ -1,3 +1,4 @@
+import { rutasBienes, enlaceBienes } from '../model/routes.js';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,6 @@ import { HttpError } from '../../../shared/lib/http.js';
 import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { ValueField } from '../components/ValueField.js';
 import '../assets.css';
-import '../../compras/records.css';
 
 type Draft = Record<'description' | 'quantity' | 'inventoryNumber' | 'brand' | 'model' | 'serialNumber' | 'furnitureType' | 'material' | 'dimensions' | 'area' | 'notes' | 'location' | 'registeredOn' | 'purchase' | 'unitValue', string>
   & { kind: AssetKind; systemPart: boolean; wallMounted: boolean; assembled: boolean };
@@ -101,7 +101,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
       await client.invalidateQueries({ queryKey: ['assets'] });
       setDraft(initial); setCustodian(null);
       toast.success(asset ? 'Cambios guardados' : 'Bien registrado', { description: asset ? undefined : `Quedó como ${saved.code}. Puedes descargar el formulario de alta desde su ficha.` });
-      guard.leave(() => navigate(`/administracion/bienes/${saved.id}`, { replace: true }));
+      guard.leave(() => navigate(enlaceBienes('fichaBien', saved.id), { replace: true }));
     } catch (cause) { setFailure(cause instanceof HttpError ? cause.message : 'No pudimos guardar. Tus datos siguen en el formulario.'); } finally { setBusy(false); }
   }
 
@@ -109,7 +109,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
     {/* El título va en la columna del formulario: así el panel lateral queda arriba desde el inicio y fijo al desplazar. */}
     <div className="assets-form-layout">
       <div className="assets-form-main">
-        <BackLink to={asset ? `/administracion/bienes/${asset.id}` : '/administracion/bienes'}>{asset ? `Volver a la ficha de ${asset.code}` : 'Volver a Bienes'}</BackLink>
+        <BackLink to={asset ? enlaceBienes('fichaBien', asset.id) : rutasBienes.inventario.path}>{asset ? `Volver a la ficha de ${asset.code}` : 'Volver a Bienes'}</BackLink>
         <header className="assets-heading"><div><h1>{asset ? 'Editar datos del bien' : 'Registrar bien'}</h1>
           <p>{asset ? 'Corrige los datos del bien. Para cambiar responsable o ubicación usa «Entregar a una persona» o «Cambiar ubicación» en la ficha.' : 'Completa los datos que pide la Sección Registro. Lo que no sepas, déjalo en blanco.'}</p></div></header>
         <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -179,7 +179,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
           <div className="assets-footer">
             {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
             <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : asset ? 'Guardar cambios' : 'Registrar bien'}</button>
-            <Link className="cenit-button cenit-button--quiet" to={asset ? `/administracion/bienes/${asset.id}` : '/administracion/bienes'}>Cancelar</Link>
+            <Link className="cenit-button cenit-button--quiet" to={asset ? enlaceBienes('fichaBien', asset.id) : rutasBienes.inventario.path}>Cancelar</Link>
             {!asset && <p>Cenit le asigna un código al guardar.</p>}
           </div>
         </form>

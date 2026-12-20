@@ -1,0 +1,97 @@
+/* Marco de las fichas laterales de Compras y Bienes. */
+.purchase-sheet { position: fixed; inset: 16px 16px 16px auto; margin: 0; padding: 0; width: min(720px, calc(100vw - 32px)); max-width: none; height: calc(100svh - 32px); max-height: none; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px #0000000f, 0 18px 60px #1a20302e, 0 4px 14px #1a203014; font: 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; transition: opacity 200ms ease-out; }
+/* Desde Inicio general entra por la izquierda para dejar a la vista «Últimas compras». */
+.purchase-sheet--left { inset: 16px auto 16px 16px; }
+.purchase-sheet::backdrop { background: #252a3633; }
+/* La ficha recibe el foco al recorrerla con el teclado; sin contorno, porque no es un control. */
+.purchase-sheet:focus-visible { outline: 0; }
+/* La fila abierta se trae a la vista con algo de aire, no pegada al borde de la ventana. */
+[data-row][aria-selected="true"] { scroll-margin-block: 72px; }
+.purchase-sheet--closing { opacity: 0; transition-duration: 150ms; }
+@starting-style { .purchase-sheet[open] { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .purchase-sheet { transition-property: opacity, translate; transition-duration: 200ms; transition-timing-function: ease-out; }
+  .purchase-sheet--closing[open] { translate: 32px 0; transition-duration: 150ms; }
+  @starting-style { .purchase-sheet[open] { translate: 24px 0; } }
+  .purchase-sheet--left.purchase-sheet--closing[open] { translate: -32px 0; }
+  @starting-style { .purchase-sheet--left[open] { translate: -24px 0; } }
+}
+.purchase-sheet__surface { display: flex; flex-direction: column; height: 100%; }
+.purchase-sheet__change { transition: opacity 150ms ease-out; }
+@starting-style { .purchase-sheet__change { opacity: .65; } }
+.purchase-sheet__placeholder { transition: opacity 100ms ease-out 80ms; }
+@starting-style { .purchase-sheet__placeholder { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .purchase-sheet__change { transition-duration: 90ms; }
+  @starting-style { .purchase-sheet__change { opacity: .85; } }
+}
+.purchase-sheet__top { flex: none; }
+.purchase-sheet__header { padding: 14px 20px 18px 26px; border-bottom: 1px solid var(--tone-line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--tone-bg); color: var(--color-ink); transition: background-color 150ms ease-out; }
+.purchase-sheet__header--summary { padding-bottom: 58px; }
+.purchase-sheet__bar { display: flex; align-items: center; gap: 8px; }
+.purchase-sheet__bar .cenit-button { color: var(--color-ink-secondary); background: #ffffffb3; box-shadow: none; }
+.purchase-sheet__bar .cenit-button--quiet { background: transparent; }
+.purchase-sheet__eyebrow { flex: 1; min-width: 0; margin: 0; color: var(--tone-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.purchase-sheet__nav { display: flex; align-items: center; gap: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.purchase-sheet__nav > span { min-width: 52px; text-align: center; }
+.purchase-sheet__identity { display: flex; align-items: flex-end; min-height: 62px; margin-top: 10px; }
+.purchase-sheet__identity[hidden] { display: none; }
+.purchase-sheet__identity > div { min-width: 0; }
+.purchase-sheet__identity-placeholder { display: grid; gap: 8px; }
+.purchase-sheet .purchase-sheet__identity h2 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.4px; overflow-wrap: anywhere; }
+.purchase-sheet__identity .purchase-sheet__label { color: var(--tone-ink); }
+.purchase-sheet__label { margin: 0; color: var(--color-ink-label); font-size: 14px; }
+.purchase-sheet__rut { margin: 2px 0 0; color: var(--color-ink-secondary); font-variant-numeric: tabular-nums; }
+/* La tarjeta del dato clave cruza la franja y queda fija al desplazar el cuerpo. */
+.purchase-sheet__summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 106px; margin: -42px 18px 0; padding: 16px 20px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); box-shadow: 0 8px 22px #1a20301a; }
+.purchase-sheet__amount { min-width: 0; overflow-wrap: anywhere; }
+/* Rótulo + cifra miden lo mismo que estado + botón (72 px): las dos columnas de la tarjeta parten y terminan parejas. */
+.purchase-sheet__amount .purchase-sheet__label { margin-bottom: 6px; line-height: 20px; }
+.purchase-sheet__amount strong { display: block; font-size: 38px; line-height: 1.2; font-weight: 700; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+.purchase-sheet__amount[data-long] strong { font-size: 18px; letter-spacing: 0; }
+.purchase-sheet__pay { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 8px; }
+.purchase-sheet__state { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--tone-ink); font-weight: 600; line-height: 20px; }
+.purchase-sheet__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* La acción principal de la ficha usa el tono suave de su franja, no un color sólido aparte. */
+.purchase-sheet .cenit-button.cenit-button--primary { border-color: var(--tone-line); background: var(--tone-bg); color: var(--tone-ink); font-weight: 600; box-shadow: none; }
+@media (hover: hover) { .purchase-sheet .cenit-button.cenit-button--primary:hover:not(:disabled) { border-color: var(--tone-ink); background: var(--tone-bg); } }
+.purchase-sheet__payment { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; min-width: 0; }
+.purchase-sheet .cenit-button { line-height: 18px; }
+.purchase-sheet .cenit-button[aria-disabled="true"] { opacity: .65; cursor: default; }
+.purchase-sheet .cenit-button[aria-disabled="true"]:active { scale: 1; }
+.purchase-sheet__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 18px 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+.purchase-sheet__body > * { flex: none; }
+.purchase-sheet__card { padding: 18px 20px; border: 1px solid var(--color-line); border-radius: 16px; }
+.purchase-sheet__card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+.purchase-sheet__card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.purchase-sheet__card-heading h3 { margin: 0; }
+.purchase-sheet__card-heading > span { color: var(--color-ink-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.purchase-sheet__detail h3 { margin: 0 0 4px; color: var(--color-ink-muted); font-size: 14px; font-weight: 600; }
+.purchase-sheet__description { margin: 0; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.purchase-sheet__account { margin: 4px 0 0; color: var(--color-ink-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.purchase-sheet__facts dd > small { display: block; color: var(--color-ink-secondary); font-size: 14px; line-height: 1.45; }
+.purchase-sheet__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin: 0; }
+.purchase-sheet__list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--color-line-soft); }
+.purchase-sheet__list dd { margin: 0; font-weight: 600; text-align: right; }
+.purchase-sheet dt { color: var(--color-ink-label); font-size: 14px; }
+.purchase-sheet dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.purchase-sheet__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.purchase-sheet__facts { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: baseline; gap: 8px 12px; margin: 0; }
+.purchase-sheet__facts > div { display: contents; }
+.purchase-sheet__facts--wide { display: block; margin: 0 0 12px; }
+.purchase-sheet__facts--wide > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--color-line-soft); }
+.purchase-sheet__facts--wide > div:first-child { border-top: 0; }
+.purchase-sheet__facts--wide dd { margin: 0; }
+.purchase-sheet__empty { color: var(--color-ink-subtle); }
+/* Plegados lado a lado; el que se abre ocupa todo el ancho. */
+
+.purchase-sheet__footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--color-line); }
+.purchase-sheet__loading { display: grid; gap: 16px; }
+.purchase-sheet__loading .purchase-sheet__card { display: grid; gap: 10px; }
+
+.purchase-sheet__card .purchase-sheet__facts--wide { margin: 0; }
+.purchase-sheet__card .purchase-sheet__facts--wide > div:first-child { padding-top: 4px; }
+.purchase-sheet__card .purchase-sheet__facts--wide > div:last-child { padding-bottom: 0; }
+.purchase-sheet__hint { margin: 0; color: var(--color-ink-muted); font-size: 14px; line-height: 1.45; }
+.purchase-sheet__actions { display: flex; align-items: center; gap: 8px; }
+.side-sheet__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

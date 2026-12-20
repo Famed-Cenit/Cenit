@@ -96,7 +96,7 @@ beforeAll(async () => {
     { id: secondStudent, accountId: secondAccount, name: 'Sam Demo', rut: '21.123.456-3', attempts: [] },
   ]);
   repository = new AcademicRepository(runtimePools[0]!);
-  app = crearAplicacionApi({ repository, authenticate: async req => tokens[String(req.headers.authorization ?? '').replace('Bearer ', '')] ?? null });
+  app = crearAplicacionApi({ repositorioAcademico: repository, authenticate: async req => tokens[String(req.headers.authorization ?? '').replace('Bearer ', '')] ?? null });
   await app.ready();
 });
 afterAll(async () => {
@@ -286,7 +286,7 @@ describe('API con identidad simulada únicamente en el harness de pruebas', () =
   });
 
   it('por defecto no acepta identidad enviada por el cliente', async () => {
-    const closed = crearAplicacionApi({ repository });
+    const closed = crearAplicacionApi({ repositorioAcademico: repository });
     try { expect((await closed.inject({ url: '/api/v1/academic/plans?role=docente', headers: { authorization: 'Bearer teacher' } })).statusCode).toBe(401); }
     finally { await closed.close(); }
   });
@@ -348,7 +348,7 @@ describe('API con identidad simulada únicamente en el harness de pruebas', () =
   });
   it('historial no instalado produce 503, sin revelar SQL', async () => {
     await migrationPools[1]!.query('ALTER TABLE cenit.academic_students RENAME TO academic_students_unavailable');
-    const pending = crearAplicacionApi({ repository: new AcademicRepository(runtimePools[1]!), authenticate: async () => tokens.teacher! });
+    const pending = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(runtimePools[1]!), authenticate: async () => tokens.teacher! });
     try { const response = await pending.inject({ url: '/api/v1/academic/students' }); expect(response.statusCode).toBe(503); expect(response.body).not.toMatch(/academic_students|SELECT|stack/i); }
     finally { await pending.close(); await migrationPools[1]!.query('ALTER TABLE cenit.academic_students_unavailable RENAME TO academic_students'); }
   });

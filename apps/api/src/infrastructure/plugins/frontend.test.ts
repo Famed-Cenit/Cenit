@@ -8,7 +8,7 @@ const root = mkdtempSync(join(tmpdir(), 'cenit-frontend-'));
 mkdirSync(join(root, 'assets'));
 writeFileSync(join(root, 'index.html'), '<!doctype html>');
 writeFileSync(join(root, 'assets', 'index-AbCd1234.js'), 'export {};');
-const app = crearAplicacionApi({ repository: {} as Parameters<typeof crearAplicacionApi>[0]['repository'], frontendRoot: root });
+const app = crearAplicacionApi({ repositorioAcademico: {} as Parameters<typeof crearAplicacionApi>[0]['repositorioAcademico'], frontendRoot: root });
 afterAll(async () => { await app.close(); rmSync(root, { recursive: true, force: true }); });
 
 test('sólo los archivos compilados se guardan en el navegador', async () => {

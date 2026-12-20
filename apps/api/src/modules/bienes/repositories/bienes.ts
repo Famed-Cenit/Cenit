@@ -13,8 +13,10 @@ type Db = Pick<PoolClient, 'query'>;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const today = `(now() AT TIME ZONE 'America/Santiago')::date`;
-const code = (alias: string) => `('BN-' || lpad(${alias}.number::text, 4, '0'))`;
-const folio = (alias: string) => `(lpad(${alias}.number::text, 3, '0') || '/' || ${alias}.year)`;
+const paddedNumber = (alias: string, width: number) =>
+  `lpad(${alias}.number::text, greatest(${width}, length(${alias}.number::text)), '0')`;
+const code = (alias: string) => `('BN-' || ${paddedNumber(alias, 4)})`;
+const folio = (alias: string) => `(${paddedNumber(alias, 3)} || '/' || ${alias}.year)`;
 const dataColumns = ['kind', 'quantity', 'description', 'inventory_number', 'brand', 'model', 'serial_number', 'furniture_type', 'material', 'dimensions', 'area', 'system_part', 'wall_mounted', 'assembled', 'notes', 'purchase_id', 'unit_value', 'uf_value', 'uf_date'] as const;
 type Uf = AssetDetail['uf'];
 const dataValues = (input: CreateAsset | UpdateAsset, uf: Uf) => [input.kind, input.quantity, input.description, input.inventoryNumber, input.brand, input.model, input.serialNumber,
@@ -51,10 +53,15 @@ const person = (row: Row, prefix = ''): Person => ({
 const personColumns = (alias: string, prefix: string) => `${alias}.id AS ${prefix}id, ${alias}.name AS ${prefix}name, ${alias}.rut AS ${prefix}rut, ${alias}.unit AS ${prefix}unit,
   ${alias}.position AS ${prefix}position, ${alias}.active AS ${prefix}active, ${alias}.inactive_since::text AS ${prefix}inactive_text,
   (SELECT count(*)::int FROM cenit.assets c WHERE c.custodian_id = ${alias}.id) AS ${prefix}asset_count`;
-const documentItem = (row: Row): DocumentItem => ({
-  assetId: row.id, code: row.code, quantity: row.quantity, kind: row.kind, description: row.description, brand: row.brand, model: row.model,
-  serialNumber: row.serial_number, material: row.material, dimensions: row.dimensions,
-});
+const documentItem = `jsonb_build_object('assetId', a.id, 'code', ${code('a')}, 'quantity', a.quantity, 'kind', a.kind,
+  'description', a.description, 'brand', a.brand, 'model', a.model, 'serialNumber', a.serial_number,
+  'material', a.material, 'dimensions', a.dimensions)`;
+// Los movimientos anteriores a la migración todavía consultan el inventario vigente.
+const issuedItem = `coalesce(i.item_at_issue, ${documentItem})`;
+const issuedDescription = `coalesce(i.item_at_issue->>'description', a.description)`;
+const issuedCode = `coalesce(i.item_at_issue->>'code', ${code('a')})`;
+const documentTables = { delivery: ['asset_delivery_items', 'delivery_id'], loan: ['asset_loan_items', 'loan_id'] } as const;
+type DocumentKind = keyof typeof documentTables;
 function words(q?: string) {
   return (q ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es').split(/\s+/).filter(Boolean).slice(0, 8)
     .map(word => `%${word.replace(/[\\%_]/g, '\\$&')}%`);
@@ -180,22 +187,35 @@ export class RepositorioBienes {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [randomUUID(), event.assetId, event.kind, event.occurredOn, event.personId ?? null,
       event.locationFrom ?? null, event.locationTo ?? null, event.note ?? null, event.deliveryId ?? null, event.loanId ?? null, actor]);
   }
-  private async insertAsset(db: Db, actor: string, input: CreateAsset, uf: Uf): Promise<string> {
+  private async insertAsset(db: Db, actor: string, input: CreateAsset, uf: Uf, operationHash: string | null = null): Promise<string> {
     const id = randomUUID();
-    await db.query(`INSERT INTO cenit.assets (id, operation_id, ${dataColumns.join(', ')}, location, custodian_id, registered_on, created_by)
-      VALUES ($1, $2, ${dataColumns.map((_, i) => `$${i + 3}`).join(', ')}, $22, $23, $24, $25)`,
-    [id, input.operationId, ...dataValues(input, uf), input.location, input.custodianId, input.registeredOn, actor]);
+    const columns = ['id', 'operation_id', ...dataColumns, 'location', 'custodian_id', 'registered_on', 'created_by', 'operation_hash'];
+    const values = [id, input.operationId, ...dataValues(input, uf), input.location, input.custodianId, input.registeredOn, actor, operationHash];
+    await db.query(`INSERT INTO cenit.assets (${columns.join(', ')}) VALUES (${values.map((_, index) => `$${index + 1}`).join(', ')})`, values);
     await this.event(db, actor, { assetId: id, kind: 'alta', occurredOn: input.registeredOn, personId: input.custodianId, locationTo: input.location });
     return id;
+  }
+
+  private async checkOperation(db: Db, table: 'assets' | 'asset_deliveries' | 'asset_loans', actor: string, input: CreateAsset | CreateDelivery | CreateLoan) {
+    const key = `cenit:${table}:${actor.toLowerCase()}:${input.operationId.toLowerCase()}`;
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+    const { rows } = await db.query<{ id: string | null; previous: string | null; hash: string }>(`
+      SELECT a.id, a.operation_hash AS previous, input.hash
+      FROM (SELECT encode(sha256(convert_to($3::jsonb::text, 'UTF8')), 'hex') AS hash) AS input
+      LEFT JOIN cenit.${table} a ON a.created_by = $1 AND a.operation_id = $2`, [actor, input.operationId, JSON.stringify(input)]);
+    const operation = rows[0]!;
+    if (operation.previous && operation.previous !== operation.hash)
+      throw new ApiError(409, 'OPERATION_CONFLICT', 'Esta operación ya se utilizó con otros datos.');
+    return operation;
   }
 
   async create(input: CreateAsset, actor: string): Promise<{ created: boolean; record: AssetDetail }> {
     const uf = await this.ufFor(input.unitValue, input.purchaseId, input.registeredOn);
     return this.transaction(async db => {
-      const existing = await db.query('SELECT id FROM cenit.assets WHERE created_by = $1 AND operation_id = $2', [actor, input.operationId]);
-      if (existing.rows[0]) return { created: false, record: (await this.detail(db, existing.rows[0].id))! };
+      const operation = await this.checkOperation(db, 'assets', actor, input);
+      if (operation.id) return { created: false, record: (await this.detail(db, operation.id))! };
       await this.checkReferences(db, input);
-      const id = await this.insertAsset(db, actor, input, uf);
+      const id = await this.insertAsset(db, actor, input, uf, operation.hash);
       return { created: true, record: (await this.detail(db, id))! };
     });
   }
@@ -273,9 +293,17 @@ export class RepositorioBienes {
     const onLoan = new Set(loaned.map(row => row.asset_id as string));
     return new Map(rows.map(row => [row.id as string, { ...row, on_loan: onLoan.has(row.id) }]));
   }
-  private async documentItems(db: Db, table: 'asset_delivery_items' | 'asset_loan_items', key: 'delivery_id' | 'loan_id', id: string) {
-    const { rows } = await db.query(`SELECT a.*, ${code('a')} AS code FROM cenit.${table} i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.${key} = $1 ORDER BY i.position`, [id]);
-    return rows.map(documentItem);
+  private async documentItems(db: Db, kind: DocumentKind, id: string) {
+    const [table, key] = documentTables[kind];
+    const { rows } = await db.query<{ item: DocumentItem }>(`SELECT ${issuedItem} AS item
+      FROM cenit.${table} i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.${key} = $1 ORDER BY i.position`, [id]);
+    return rows.map(row => row.item);
+  }
+
+  private async saveDocumentItem(db: Db, kind: DocumentKind, id: string, position: number, assetId: string) {
+    const [table, key] = documentTables[kind];
+    await db.query(`INSERT INTO cenit.${table} (${key}, position, asset_id, item_at_issue)
+      SELECT $1, $2, a.id, ${documentItem} FROM cenit.assets a WHERE a.id = $3`, [id, position, assetId]);
   }
 
   async createDelivery(input: CreateDelivery, actor: string): Promise<{ created: boolean; record: Delivery }> {
@@ -283,8 +311,8 @@ export class RepositorioBienes {
     const priced = input.items.find(item => 'newAsset' in item && item.newAsset.unitValue);
     const uf = priced ? await this.ufFor((priced as { newAsset: { unitValue: string } }).newAsset.unitValue, null, input.deliveredOn) : null;
     return this.transaction(async db => {
-      const existing = await db.query('SELECT id FROM cenit.asset_deliveries WHERE created_by = $1 AND operation_id = $2', [actor, input.operationId]);
-      if (existing.rows[0]) return { created: false, record: (await this.delivery(db, existing.rows[0].id))! };
+      const operation = await this.checkOperation(db, 'asset_deliveries', actor, input);
+      if (operation.id) return { created: false, record: (await this.delivery(db, operation.id))! };
       const receiver = await this.person(db, input.receiverId);
       if (!receiver) throw new ApiError(422, 'VALIDATION_ERROR', 'Quien recibe no existe.');
       if (!receiver.active) throw new ApiError(422, 'VALIDATION_ERROR', 'Quien recibe ya no pertenece a la institución. Elige a otra persona.');
@@ -294,9 +322,9 @@ export class RepositorioBienes {
       const onLoan = [...locked.values()].filter(row => row.on_loan);
       if (onLoan.length) throw new ApiError(409, 'ASSET_ON_LOAN', `${onLoan.map(row => row.code).join(', ')} está en préstamo. Registra la devolución antes de entregarlo.`);
       const id = randomUUID(), year = Number(input.deliveredOn.slice(0, 4));
-      await db.query(`INSERT INTO cenit.asset_deliveries (id, operation_id, year, number, delivered_on, receiver_id, reason, destination, giver_name, giver_position, giver_unit, notes, created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [id, input.operationId, year, await this.nextNumber(db, 'asset_deliveries', year), input.deliveredOn,
-        input.receiverId, input.reason, input.destination, input.giverName, input.giverPosition, input.giverUnit, input.notes, actor]);
+      await db.query(`INSERT INTO cenit.asset_deliveries (id, operation_id, year, number, delivered_on, receiver_id, reason, destination, giver_name, giver_position, giver_unit, notes, created_by, operation_hash)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, [id, input.operationId, year, await this.nextNumber(db, 'asset_deliveries', year), input.deliveredOn,
+        input.receiverId, input.reason, input.destination, input.giverName, input.giverPosition, input.giverUnit, input.notes, actor, operation.hash]);
       const destination = input.destination;
       for (const [index, item] of input.items.entries()) {
         let assetId: string;
@@ -312,7 +340,7 @@ export class RepositorioBienes {
           await db.query('UPDATE cenit.assets SET custodian_id = $2 WHERE id = $1', [assetId, input.receiverId]);
           await this.event(db, actor, { assetId, kind: 'entrega', occurredOn: input.deliveredOn, personId: input.receiverId, deliveryId: id, note: input.reason });
         }
-        await db.query('INSERT INTO cenit.asset_delivery_items (delivery_id, position, asset_id) VALUES ($1,$2,$3)', [id, index + 1, assetId]);
+        await this.saveDocumentItem(db, 'delivery', id, index + 1, assetId);
       }
       return { created: true, record: (await this.delivery(db, id))! };
     });
@@ -323,20 +351,20 @@ export class RepositorioBienes {
     if (!row) return null;
     return { id: row.id, number: row.folio, deliveredOn: row.delivered_text, receiver: person(row, 'r_'), reason: row.reason, destination: row.destination,
       giverName: row.giver_name, giverPosition: row.giver_position, giverUnit: row.giver_unit, notes: row.notes,
-      items: await this.documentItems(db, 'asset_delivery_items', 'delivery_id', id), createdAt: row.created_at.toISOString(), createdBy: row.creator_name };
+      items: await this.documentItems(db, 'delivery', id), createdAt: row.created_at.toISOString(), createdBy: row.creator_name };
   }
   async getDelivery(id: string) { return this.transaction(db => this.delivery(db, id), true); }
   async deliveries(query: DocumentListQuery): Promise<DeliveryListResponse> {
     const values: unknown[] = [];
     const parameter = (value: unknown) => { values.push(value); return `$${values.length}`; };
     const predicates = words(query.q).map(word => `cenit.normalize_purchase_search(${folio('d')} || ' ' || p.name || ' ' || coalesce(p.unit, '') || ' ' || d.reason || ' ' ||
-      coalesce((SELECT string_agg(a.description || ' ' || ${code('a')}, ' ') FROM cenit.asset_delivery_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.delivery_id = d.id), '')) LIKE ${parameter(word)} ESCAPE chr(92)`);
+      coalesce((SELECT string_agg(${issuedDescription} || ' ' || ${issuedCode}, ' ') FROM cenit.asset_delivery_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.delivery_id = d.id), '')) LIKE ${parameter(word)} ESCAPE chr(92)`);
     const where = predicates.length ? `WHERE ${predicates.join(' AND ')}` : '';
     return this.transaction(async db => {
       const { rows: [{ total }] } = await db.query(`SELECT count(*)::int AS total FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where}`, values);
       const { rows } = await db.query(`SELECT d.id, ${folio('d')} AS folio, d.delivered_on::text AS delivered_text, d.reason, p.name, p.unit,
         (SELECT count(*)::int FROM cenit.asset_delivery_items i WHERE i.delivery_id = d.id) AS item_count,
-        ARRAY(SELECT a.description FROM cenit.asset_delivery_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.delivery_id = d.id ORDER BY i.position LIMIT 3) AS items
+        ARRAY(SELECT ${issuedDescription} FROM cenit.asset_delivery_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.delivery_id = d.id ORDER BY i.position LIMIT 3) AS items
         FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where}
         ORDER BY d.delivered_on DESC, d.year DESC, d.number DESC LIMIT ${parameter(query.pageSize)} OFFSET ${parameter((query.page - 1) * query.pageSize)}`, values);
       // Con los mismos filtros, sin los dos parámetros de la página.
@@ -349,8 +377,8 @@ export class RepositorioBienes {
 
   async createLoan(input: CreateLoan, actor: string): Promise<{ created: boolean; record: Loan }> {
     return this.transaction(async db => {
-      const existing = await db.query('SELECT id FROM cenit.asset_loans WHERE created_by = $1 AND operation_id = $2', [actor, input.operationId]);
-      if (existing.rows[0]) return { created: false, record: (await this.loan(db, existing.rows[0].id))! };
+      const operation = await this.checkOperation(db, 'asset_loans', actor, input);
+      if (operation.id) return { created: false, record: (await this.loan(db, operation.id))! };
       const borrower = await this.person(db, input.borrowerId);
       if (!borrower) throw new ApiError(422, 'VALIDATION_ERROR', 'Quien recibe el préstamo no existe.');
       if (!borrower.active) throw new ApiError(422, 'VALIDATION_ERROR', 'Quien recibe ya no pertenece a la institución. Elige a otra persona.');
@@ -359,11 +387,11 @@ export class RepositorioBienes {
       const onLoan = [...locked.values()].filter(row => row.on_loan);
       if (onLoan.length) throw new ApiError(409, 'ASSET_ON_LOAN', `${onLoan.map(row => row.code).join(', ')} ya está en préstamo.`);
       const id = randomUUID(), year = Number(input.loanedOn.slice(0, 4));
-      await db.query(`INSERT INTO cenit.asset_loans (id, operation_id, year, number, loaned_on, due_on, borrower_id, location, authorizer_name, authorizer_unit, notes, created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [id, input.operationId, year, await this.nextNumber(db, 'asset_loans', year), input.loanedOn, input.dueOn,
-        input.borrowerId, input.location, input.authorizerName, input.authorizerUnit, input.notes, actor]);
+      await db.query(`INSERT INTO cenit.asset_loans (id, operation_id, year, number, loaned_on, due_on, borrower_id, location, authorizer_name, authorizer_unit, notes, created_by, operation_hash)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [id, input.operationId, year, await this.nextNumber(db, 'asset_loans', year), input.loanedOn, input.dueOn,
+        input.borrowerId, input.location, input.authorizerName, input.authorizerUnit, input.notes, actor, operation.hash]);
       for (const [index, assetId] of input.assetIds.entries()) {
-        await db.query('INSERT INTO cenit.asset_loan_items (loan_id, position, asset_id) VALUES ($1,$2,$3)', [id, index + 1, assetId]);
+        await this.saveDocumentItem(db, 'loan', id, index + 1, assetId);
         await db.query('UPDATE cenit.assets SET version = version + 1 WHERE id = $1', [assetId]);
         await this.event(db, actor, { assetId, kind: 'prestamo', occurredOn: input.loanedOn, personId: input.borrowerId, loanId: id, locationTo: input.location, note: input.notes });
       }
@@ -392,7 +420,7 @@ export class RepositorioBienes {
     if (!row) return null;
     return { id: row.id, number: row.folio, loanedOn: row.loaned_text, dueOn: row.due_text, borrower: person(row, 'b_'), location: row.location,
       authorizerName: row.authorizer_name, authorizerUnit: row.authorizer_unit, notes: row.notes, returnedOn: row.returned_text, returnNote: row.return_note, status: row.status,
-      items: await this.documentItems(db, 'asset_loan_items', 'loan_id', id), createdAt: row.created_at.toISOString(), createdBy: row.creator_name };
+      items: await this.documentItems(db, 'loan', id), createdAt: row.created_at.toISOString(), createdBy: row.creator_name };
   }
   async getLoan(id: string) { return this.transaction(db => this.loan(db, id), true); }
   async loans(query: DocumentListQuery): Promise<LoanListResponse> {
@@ -400,7 +428,7 @@ export class RepositorioBienes {
     const parameter = (value: unknown) => { values.push(value); return `$${values.length}`; };
     const status = `CASE WHEN l.returned_on IS NOT NULL THEN 'devuelto' WHEN l.due_on < ${today} THEN 'vencido' ELSE 'activo' END`;
     const predicates = words(query.q).map(word => `cenit.normalize_purchase_search(${folio('l')} || ' ' || p.name || ' ' || coalesce(p.unit, '') || ' ' ||
-      coalesce((SELECT string_agg(a.description || ' ' || ${code('a')} || ' ' || coalesce(a.serial_number, ''), ' ') FROM cenit.asset_loan_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.loan_id = l.id), '')) LIKE ${parameter(word)} ESCAPE chr(92)`);
+      coalesce((SELECT string_agg(${issuedDescription} || ' ' || ${issuedCode} || ' ' || coalesce((${issuedItem})->>'serialNumber', ''), ' ') FROM cenit.asset_loan_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.loan_id = l.id), '')) LIKE ${parameter(word)} ESCAPE chr(92)`);
     const counted = [...predicates];
     if (query.status === 'abierto') predicates.push('l.returned_on IS NULL');
     else if (query.status && query.status !== 'all') predicates.push(`${status} = ${parameter(query.status)}`);
@@ -412,7 +440,7 @@ export class RepositorioBienes {
         (count(*) FILTER (WHERE ${status} = 'devuelto'))::int AS devuelto ${base} ${where(counted)}`, countValues);
       const { rows: [{ total }] } = await db.query(`SELECT count(*)::int AS total ${base} ${where(predicates)}`, values);
       const { rows } = await db.query(`SELECT l.id, ${folio('l')} AS folio, l.loaned_on::text AS loaned_text, l.due_on::text AS due_text, l.returned_on::text AS returned_text, ${status} AS status,
-        p.name, p.unit, ARRAY(SELECT json_build_object('assetId', a.id, 'code', ${code('a')}, 'description', a.description, 'brand', a.brand, 'model', a.model)
+        p.name, p.unit, ARRAY(SELECT (${issuedItem}) - ARRAY['quantity', 'kind', 'serialNumber', 'material', 'dimensions']
           FROM cenit.asset_loan_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.loan_id = l.id ORDER BY i.position) AS items
         ${base} ${where(predicates)} ORDER BY (l.returned_on IS NOT NULL), l.due_on NULLS LAST, l.loaned_on DESC
         LIMIT ${parameter(query.pageSize)} OFFSET ${parameter((query.page - 1) * query.pageSize)}`, values);

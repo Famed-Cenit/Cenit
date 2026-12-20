@@ -89,7 +89,7 @@ async function main() {
     // The child receives only runtime credentials; migration credentials are no longer needed.
   } else {
     rmSync(migrationFile, { force: true });
-    app = crearAplicacionApi({ purchaseCapabilities: { sheetsSyncEnabled: false }, repository: new AcademicRepository(pool), purchases: new PurchaseRepository(pool), auth: {
+    app = crearAplicacionApi({ purchaseCapabilities: { sheetsSyncEnabled: false }, repositorioAcademico: new AcademicRepository(pool), purchases: new PurchaseRepository(pool), auth: {
       service: new AuthService(new AuthRepository(pool)), config: { cookieSecure: false, allowedOrigins: ['http://127.0.0.1:5174'] },
     } });
     // Browser scenarios share one proxy IP. Only this disposable server gets a

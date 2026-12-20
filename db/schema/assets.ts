@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, numeric, primaryKey, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, jsonb, numeric, primaryKey, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { cenit } from './academic.js';
 import { accounts } from './auth.js';
 import { purchaseRequests } from './purchases.js';
@@ -21,6 +21,7 @@ export const assetPeople = cenit.table('asset_people', {
 export const assets = cenit.table('assets', {
   id: uuid('id').primaryKey(), number: integer('number').generatedAlwaysAsIdentity().notNull().unique(),
   operationId: uuid('operation_id').notNull(), kind: text('kind').notNull(), quantity: integer('quantity').notNull().default(1),
+  operationHash: text('operation_hash'),
   description: text('description').notNull(), inventoryNumber: text('inventory_number'), brand: text('brand'), model: text('model'), serialNumber: text('serial_number'),
   furnitureType: text('furniture_type'), material: text('material'), dimensions: text('dimensions'), area: text('area'),
   systemPart: boolean('system_part').notNull().default(false), wallMounted: boolean('wall_mounted').notNull().default(false), assembled: boolean('assembled').notNull().default(false),
@@ -43,6 +44,7 @@ export const assets = cenit.table('assets', {
 
 export const assetDeliveries = cenit.table('asset_deliveries', {
   id: uuid('id').primaryKey(), operationId: uuid('operation_id').notNull(), year: integer('year').notNull(), number: integer('number').notNull(),
+  operationHash: text('operation_hash'),
   deliveredOn: date('delivered_on').notNull(), receiverId: uuid('receiver_id').notNull().references(() => assetPeople.id),
   reason: text('reason').notNull(), destination: text('destination'), giverName: text('giver_name').notNull(), giverPosition: text('giver_position'), giverUnit: text('giver_unit'), notes: text('notes'),
   createdBy: uuid('created_by').notNull().references(() => accounts.id), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -54,11 +56,13 @@ export const assetDeliveries = cenit.table('asset_deliveries', {
 export const assetDeliveryItems = cenit.table('asset_delivery_items', {
   deliveryId: uuid('delivery_id').notNull().references(() => assetDeliveries.id), position: integer('position').notNull(),
   assetId: uuid('asset_id').notNull().references(() => assets.id),
+  itemAtIssue: jsonb('item_at_issue'),
 }, t => [primaryKey({ columns: [t.deliveryId, t.position] }), unique('asset_delivery_item').on(t.deliveryId, t.assetId), index('asset_delivery_item_asset').on(t.assetId),
   check('asset_delivery_item_position', sql`${t.position} BETWEEN 1 AND 30`)]);
 
 export const assetLoans = cenit.table('asset_loans', {
   id: uuid('id').primaryKey(), operationId: uuid('operation_id').notNull(), year: integer('year').notNull(), number: integer('number').notNull(),
+  operationHash: text('operation_hash'),
   loanedOn: date('loaned_on').notNull(), dueOn: date('due_on'), borrowerId: uuid('borrower_id').notNull().references(() => assetPeople.id),
   location: text('location'), authorizerName: text('authorizer_name').notNull(), authorizerUnit: text('authorizer_unit'), notes: text('notes'),
   returnedOn: date('returned_on'), returnNote: text('return_note'), returnedBy: uuid('returned_by').references(() => accounts.id),
@@ -73,6 +77,7 @@ export const assetLoans = cenit.table('asset_loans', {
 export const assetLoanItems = cenit.table('asset_loan_items', {
   loanId: uuid('loan_id').notNull().references(() => assetLoans.id), position: integer('position').notNull(),
   assetId: uuid('asset_id').notNull().references(() => assets.id),
+  itemAtIssue: jsonb('item_at_issue'),
 }, t => [primaryKey({ columns: [t.loanId, t.position] }), unique('asset_loan_item').on(t.loanId, t.assetId), index('asset_loan_item_asset').on(t.assetId),
   check('asset_loan_item_position', sql`${t.position} BETWEEN 1 AND 10`)]);
 

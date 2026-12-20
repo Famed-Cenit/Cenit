@@ -374,3 +374,9 @@
 .side-peek__summary div .cenit-skeleton + .cenit-skeleton, .assets-peek__person div .cenit-skeleton + .cenit-skeleton { margin-top: 8px; }
 .side-peek__summary div > .cenit-skeleton, .assets-peek__person div > .cenit-skeleton { display: block; }
 .purchase-sheet .assets-back { align-self: flex-start; }
+
+.purchase-sheet__summary .assets-chip { background: var(--tone-bg); color: var(--tone-ink); }
+.purchase-sheet .assets-table :is(th, td) { overflow-wrap: anywhere; }
+.assets-records .purchase-sheet .assets-table td:not(.assets-num) { white-space: normal; }
+.assets-records .purchase-sheet .assets-items .assets-table td:nth-child(3) { white-space: nowrap; }
+.purchase-sheet .assets-table thead th:first-child { width: 4.5rem; }

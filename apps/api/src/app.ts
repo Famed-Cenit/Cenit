@@ -5,9 +5,10 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { ApiError } from './infrastructure/errors.js';
 import { authRoutes, SESSION_COOKIE, type AuthConfig } from './modules/acceso/routes/index.js';
+import type { Authenticate } from './modules/acceso/services/principal.js';
 import type { AuthService } from './modules/acceso/services/auth.js';
 import type { GoogleService } from './modules/acceso/services/google.js';
-import { academicRoutes, type AuthenticateAcademic } from './modules/academico/routes/index.js';
+import { academicRoutes } from './modules/academico/routes/index.js';
 import { AcademicService, type AcademicReadRepository } from './modules/academico/services/academic.js';
 
 import { PurchaseRepository } from './modules/compras/repositories/purchases.js';
@@ -28,7 +29,7 @@ import type { CaptureReceipts } from './modules/compras/services/capture-receipt
 
 const normalizeAddress = (address: string) => address.toLowerCase().replace(/^::ffff:/, '');
 
-export function crearAplicacionApi(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: RepositorioBienes; personnel?: PersonnelRepository; users?: UsersRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
+export function crearAplicacionApi(options: { repositorioAcademico: AcademicReadRepository; purchases?: PurchaseRepository; assets?: RepositorioBienes; personnel?: PersonnelRepository; users?: UsersRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: Authenticate; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
   if (options.auth && options.authenticate) throw new Error('No combinar sesión real con adaptador de identidad de prueba.');
   const trustedProxyAddresses = new Set((options.trustedProxyAddresses ?? []).map(address => {
     if (isIP(address) === 0) throw new Error('CENIT_TRUSTED_PROXY_IP inválida.');
@@ -53,12 +54,12 @@ export function crearAplicacionApi(options: { repository: AcademicReadRepository
     app.register(rateLimit, { global: false, errorResponseBuilder: () => Object.assign(new Error('Rate limit'), { code: 'AUTH_RATE_LIMIT', statusCode: 429 }) });
     app.register(authRoutes, { prefix: '/api/v1/auth', ...options.auth });
   }
-  const authenticate: AuthenticateAcademic = options.auth ? async request => {
+  const authenticate: Authenticate = options.auth ? async request => {
     const session = await options.auth!.service.session(request.cookies[SESSION_COOKIE]);
     return session ? { accountId: session.data.account.id, role: session.data.account.role } : null;
   } : options.authenticate ?? (async () => null);
   if (options.users) app.register(usersRoutes, { prefix: '/api/v1/users', repository: options.users, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
-  app.register(academicRoutes, { prefix: '/api/v1/academic', service: new AcademicService(options.repository), authenticate });
+  app.register(academicRoutes, { prefix: '/api/v1/academic', service: new AcademicService(options.repositorioAcademico), authenticate });
   app.register(personnelRoutes, { prefix: '/api/v1/personnel', authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [], repository: options.personnel });
   if (options.assets) app.register(registrarRutasBienes, { prefix: '/api/v1/assets', repository: options.assets, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   if (options.purchases) app.register(purchaseRoutes, { prefix: '/api/v1/purchases', service: new PurchaseService(options.purchases, options.captureReceipts), capabilities: options.purchaseCapabilities ?? defaultPurchaseCapabilities, sheets: options.sheets, extraction: options.extraction, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });

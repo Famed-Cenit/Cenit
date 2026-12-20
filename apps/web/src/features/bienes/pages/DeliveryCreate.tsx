@@ -1,3 +1,4 @@
+import { rutasBienes, enlaceBienes } from '../model/routes.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -83,7 +84,7 @@ export function DeliveryCreate() {
       await client.invalidateQueries({ queryKey: ['assets'] });
       setReceiver(null); setReason(''); setLines([]);
       toast.success(`Entrega N° ${delivery.number} guardada`, { description: 'Descarga el acta para imprimirla y firmarla.' });
-      guard.leave(() => navigate(`/administracion/bienes/entregas/${delivery.id}`, { replace: true }));
+      guard.leave(() => navigate(enlaceBienes('fichaEntrega', delivery.id), { replace: true }));
     } catch (cause) { setFailure(cause instanceof HttpError ? cause.message : 'No pudimos guardar la entrega. Tus datos siguen en el formulario.'); } finally { setBusy(false); }
   }
 
@@ -91,7 +92,7 @@ export function DeliveryCreate() {
     {/* El título va en la columna del formulario: así el panel lateral queda arriba desde el inicio y fijo al desplazar. */}
     <div className="assets-form-layout">
       <div className="assets-form-main">
-        <BackLink to={preset ? `/administracion/bienes/${preset}` : '/administracion/bienes/entregas'}>{preset ? 'Volver a la ficha del bien' : 'Volver a Entregas'}</BackLink>
+        <BackLink to={preset ? enlaceBienes('fichaBien', preset) : rutasBienes.entregas.path}>{preset ? 'Volver a la ficha del bien' : 'Volver a Entregas'}</BackLink>
         <header className="assets-heading"><div><h1>Nueva entrega</h1><p>Deja constancia de los bienes que entregas. Al guardar, quien recibe queda como responsable y descargas el acta para firmar.</p></div></header>
         {previous && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title={`Bienes de ${previous.name}`} message={`${previous.active ? '' : 'Ya no pertenece a la institución. '}${lines.length ? 'Cargamos los bienes que tiene a cargo y que no están prestados. Elige a quién se entregan.' : 'No hay bienes para entregar ahora.'}${pending ? ` El acta tiene ${maxDeliveryItems} filas para bienes: cargamos los primeros ${maxDeliveryItems}; al guardar, repite «Entregar sus bienes» con los ${pending} restantes.` : ''}${onLoanCount ? ` ${onLoanCount === 1 ? 'Un bien suyo está en préstamo' : `${onLoanCount} bienes suyos están en préstamo`}: registra la devolución para poder entregarlo${onLoanCount === 1 ? '' : 's'}.` : ''}`} /></div>}
         {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien está en préstamo" message="Registra su devolución antes de entregarlo a otra persona." /></div>}
@@ -136,7 +137,7 @@ export function DeliveryCreate() {
           <div className="assets-footer">
             {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
             <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar entrega'}</button>
-            <Link className="cenit-button cenit-button--quiet" to="/administracion/bienes/entregas">Cancelar</Link>
+            <Link className="cenit-button cenit-button--quiet" to={rutasBienes.entregas.path}>Cancelar</Link>
             <p>El número del acta se asigna al guardar.</p>
           </div>
         </form>

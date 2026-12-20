@@ -212,6 +212,7 @@ export function Purchases() {
   // Lo que vive en «Más filtros»: se cuenta en el botón y, con el panel cerrado, se muestra como etiqueta que se puede quitar.
   const extraFilters = activeFilters.filter(filter => filter.key !== 'q' && filter.key !== 'projectCode');
   const filterKey = JSON.stringify(filters), pendingKey = JSON.stringify(pending), ownNavigation = useRef<string | null>(null);
+  const appliedInputsKey = JSON.stringify(visibleInputs);
   const errors = validatePurchaseListQuery({ ...pending, page: 1, pageSize: 20 });
   if (dateWarning) errors.unshift({ path: '/dateFrom', message: dateWarning });
   if (dateMode === 'range' && (!!inputs.dateFrom !== !!inputs.dateTo) && !errors.length) errors.push({ path: inputs.dateFrom ? '/dateTo' : '/dateFrom', message: 'Completa ambas fechas del rango.' });
@@ -220,7 +221,7 @@ export function Purchases() {
   useEffect(() => {
     if (ownNavigation.current === params.toString()) { ownNavigation.current = null; return; }
     ownNavigation.current = null; setInputs(readInputs()); setDateMode(inferDateMode(readInputs())); setDateWarnings({ range: '' }); setTouched([]);
-  }, [filterKey, currentYear]);
+  }, [appliedInputsKey, allYears, currentYear]);
   useEffect(() => {
     if (!changed || errors.length) return;
     const timer = window.setTimeout(() => {

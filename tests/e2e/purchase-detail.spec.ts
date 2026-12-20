@@ -235,6 +235,13 @@ test('edición: un conflicto real conserva el borrador y la versión del otro ad
   const other = await page.request.put(`/api/v1/purchases/${record.id}`, { headers: { Origin: new URL(page.url()).origin },
     data: { record: { ...record.record, description: 'Corrección concurrente ya guardada' }, oracle: record.oracle, lines: [], expectedVersion: record.version } });
   expect(other.status()).toBe(200);
+  await page.route('**/api/v1/auth/session', route => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('alert')).toContainText('No se pudo comprobar la sesión');
+  await expect(field(page, 'description')).toHaveCount(0);
+  await page.unroute('**/api/v1/auth/session');
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+  await expect(field(page, 'description')).toHaveValue('Mi corrección pendiente');
   await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('El registro cambió');
   await expect(field(page, 'description')).toHaveValue('Mi corrección pendiente');

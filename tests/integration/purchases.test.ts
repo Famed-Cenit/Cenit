@@ -81,7 +81,7 @@ beforeAll(async () => {
     finally { unlinkSync(file); }
   }
   repository = new PurchaseRepository(pools[0]!);
-  app = crearAplicacionApi({ purchaseCapabilities: { sheetsSyncEnabled: false }, captureReceipts, extraction: new ExtractionService(process.env.OCR_TEST_URL ? httpExtractionProcessor(process.env.OCR_TEST_URL) : async (image, name, mime) => { const result = structuredClone(extractionExamples[0]!.response); result.data.captureLayout = { status: 'compatible', signals: ['request_title', 'header_fields', 'line_section', 'eight_column_table'] }; result.data.input = { name, mimeType: mime as 'image/png', bytes: image.length, width: 1000, height: 700 }; return result; }, captureReceipts), repository: new AcademicRepository(pools[0]!), purchases: repository, auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });
+  app = crearAplicacionApi({ purchaseCapabilities: { sheetsSyncEnabled: false }, captureReceipts, extraction: new ExtractionService(process.env.OCR_TEST_URL ? httpExtractionProcessor(process.env.OCR_TEST_URL) : async (image, name, mime) => { const result = structuredClone(extractionExamples[0]!.response); result.data.captureLayout = { status: 'compatible', signals: ['request_title', 'header_fields', 'line_section', 'eight_column_table'] }; result.data.input = { name, mimeType: mime as 'image/png', bytes: image.length, width: 1000, height: 700 }; return result; }, captureReceipts), repositorioAcademico: new AcademicRepository(pools[0]!), purchases: repository, auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });
   await app.ready();
 });
 
@@ -612,7 +612,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     expect(current.pagination.total).toBe(2); expect(current.totals.documentTotal).toBe('300');
   });
   it('fallos inesperados no exponen SQL y logout impide consultas posteriores', async () => {
-    const failed = crearAplicacionApi({ repository: new AcademicRepository(pools[0]!), purchases: { get: async () => { throw new Error('SELECT password_hash FROM private_table: internal stack'); } } as unknown as PurchaseRepository, authenticate: async () => ({ accountId: randomUUID(), role: 'administrativo' }) });
+    const failed = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(pools[0]!), purchases: { get: async () => { throw new Error('SELECT password_hash FROM private_table: internal stack'); } } as unknown as PurchaseRepository, authenticate: async () => ({ accountId: randomUUID(), role: 'administrativo' }) });
     try {
       const response = await failed.inject({ url: `/api/v1/purchases/${randomUUID()}` });
       expect(response.statusCode).toBe(500); expect(response.body).not.toMatch(/SELECT|password_hash|stack|private_table/);
@@ -844,7 +844,7 @@ describe('capture provenance and explicit persistence', () => {
 
 describe('registro histórico y sincronización durable de Sheets', () => {
   it('lista compras pendientes y pagadas juntas, sin segunda revisión, y expone el estado de Sheets', async () => {
-    const disabled = crearAplicacionApi({ repository: new AcademicRepository(pools[0]!), purchases: repository,
+    const disabled = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(pools[0]!), purchases: repository,
       auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });
     try {
       const account = credentials.find(account => account.role === 'administrativo')!;
@@ -871,7 +871,7 @@ describe('registro histórico y sincronización durable de Sheets', () => {
       for (const role of ['docente', 'estudiante']) for (const path of ['capabilities', 'sheets-sync']) {
         expect((await disabled.inject({ url: `/api/v1/purchases/${path}`, headers: { cookie: cookies[role] } })).statusCode).toBe(403);
       }
-      const enabled = crearAplicacionApi({ repository: new AcademicRepository(pools[0]!), purchases: repository,
+      const enabled = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(pools[0]!), purchases: repository,
         purchaseCapabilities: { sheetsSyncEnabled: true },
         sheets: { repository: new PurchaseSheetsRepository(pools[0]!, repository), spreadsheetId: 'fake_status_only' },
         auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });

@@ -1,3 +1,4 @@
+import { rutasBienes } from '../model/routes.js';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -84,11 +85,11 @@ export function People() {
     { key: 'person', header: 'Persona', lead: true, track: 'minmax(0, 1.3fr)', rowHeader: true, cell: person => <span className="data-person"><span className={`data-avatar${person.active ? '' : ' data-avatar--off'}`} aria-hidden="true">{initials(person.name)}</span>
       <TwoLines main={person.name} sub={[person.rut ?? 'Sin RUT', person.inactiveSince && `desde el ${displayDate(person.inactiveSince)}`].filter(Boolean).join(' · ')} /></span> },
     { key: 'unit', header: 'Unidad y cargo', cell: person => <TwoLines main={<span className="data-reason">{person.unit ?? 'Sin unidad'}</span>} sub={person.position ?? 'Sin cargo'} /> },
-    { key: 'goods', header: 'Bienes a cargo', track: '112px', align: 'center', cell: person => person.assetCount ? <Link className="data-link" to={`/administracion/bienes?responsable=${person.id}`}>{person.assetCount} {person.assetCount === 1 ? 'bien' : 'bienes'}</Link> : <span className="data-muted">Ninguno</span> },
+    { key: 'goods', header: 'Bienes a cargo', track: '112px', align: 'center', cell: person => person.assetCount ? <Link className="data-link" to={`${rutasBienes.inventario.path}?responsable=${person.id}`}>{person.assetCount} {person.assetCount === 1 ? 'bien' : 'bienes'}</Link> : <span className="data-muted">Ninguno</span> },
     // Sólo se marcan las excepciones: quien está vigente no necesita etiqueta.
     { key: 'status', header: 'Situación', track: 'var(--data-pill)', align: 'center', cell: person => person.active ? <span className="data-list__sr">Vigente</span> : <StatePill tone={person.assetCount ? 'warn' : 'muted'} label="Ya no pertenece" /> },
     { key: 'actions', header: 'Acciones', headerHidden: true, track: '72px', align: 'center', cell: person => <span className="data-actions">
-      {!person.active && person.assetCount > 0 ? <Link className="data-action" aria-label="Entregar sus bienes" data-hint="Entregar sus bienes" to={`/administracion/bienes/entregas/nueva?desde=${person.id}`}><HandArrowDownIcon size={16} aria-hidden="true" /></Link> : <span />}
+      {!person.active && person.assetCount > 0 ? <Link className="data-action" aria-label="Entregar sus bienes" data-hint="Entregar sus bienes" to={`${rutasBienes.nuevaEntrega.path}?desde=${person.id}`}><HandArrowDownIcon size={16} aria-hidden="true" /></Link> : <span />}
       <StatusButton person={person} />
     </span> },
   ];

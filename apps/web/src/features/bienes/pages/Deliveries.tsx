@@ -11,11 +11,10 @@ import { DataList, TwoLines, type DataColumn } from '../../../shared/components/
 import { dayLabel, groupName, groupRows, monthTitle } from '../../../shared/lib/list-groups.js';
 import { LoadState } from '../components/AssetsUi.js';
 import { DeliverySheet } from '../components/DeliverySheet.js';
-import { rutaBaseBienes, useAssetSheet } from '../model/routes.js';
+import { useAssetSheet, rutasBienes } from '../model/routes.js';
 import { Paginacion } from '../../../shared/components/Paginacion.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 import '../assets.css';
-import '../../compras/records.css';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
 
 /** Búsqueda con espera de 250 ms y página en la URL, compartida por los listados de documentos. */
@@ -50,7 +49,7 @@ const deliveryRowId = (id: string) => `delivery-row-${id}`;
 
 export function Deliveries() {
   const list = useListParams(), navigate = useNavigate(), open = rowOpener(navigate);
-  const sheet = useAssetSheet(`${rutaBaseBienes}/entregas`, deliveryRowId, 'deliveries-search');
+  const sheet = useAssetSheet(rutasBienes.entregas.path, deliveryRowId, 'deliveries-search');
   const filters = { q: list.q || undefined, page: list.page, pageSize: list.pageSize };
   const query = useQuery({ queryKey: ['assets', 'deliveries', filters], queryFn: ({ signal }) => listDeliveries(filters, signal), placeholderData: keepPreviousData });
   const data = query.data;
@@ -74,7 +73,7 @@ export function Deliveries() {
     <LoadState query={query} label="las entregas" columns={[1, 2, 1.5, 1, 1, 1]} />
     {data && !query.isError && (!data.data.length ? <div className="cenit-empty cenit-empty--bordered"><span className="cenit-empty__icon"><HandArrowDownIcon size={26} aria-hidden="true" /></span>
       <h3>{list.q ? 'No encontramos entregas con esa búsqueda' : 'Aún no hay entregas'}</h3><p>{list.q ? 'Prueba con el nombre de la persona o la descripción del bien.' : 'Cuando entregues un bien a una persona, el acta quedará aquí.'}</p>
-      {!list.q && <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/entregas/nueva">Nueva entrega</Link>}</div> : <>
+      {!list.q && <Link className="cenit-button cenit-button--primary" to={rutasBienes.nuevaEntrega.path}>Nueva entrega</Link>}</div> : <>
       <DataList label="Entregas" rail columns={columns} sections={sections(data)} rowKey={row => row.id} selectedKey={sheet.selectedId ?? null} onRowClick={(event, row) => open(event, sheet.detail(row.id))} />
       <Paginacion title="Entregas" page={list.page} pageSize={list.pageSize} total={data.pagination.total} updating={query.isFetching}
         setPage={value => list.update({ pagina: String(value) })} setPageSize={value => list.update({ porPagina: String(value) })} />

@@ -1,3 +1,4 @@
+import { rutasBienes, enlaceBienes } from '../model/routes.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -54,7 +55,7 @@ export function LoanCreate() {
       await client.invalidateQueries({ queryKey: ['assets'] });
       setBorrower(null); setAssets([]); setAuthorizer('');
       toast.success(`Préstamo N° ${loan.number} guardado`, { description: 'Descarga el documento para imprimirlo y firmarlo.' });
-      guard.leave(() => navigate(`/administracion/bienes/prestamos/${loan.id}`, { replace: true }));
+      guard.leave(() => navigate(enlaceBienes('fichaPrestamo', loan.id), { replace: true }));
     } catch (cause) { setFailure(cause instanceof HttpError ? cause.message : 'No pudimos guardar el préstamo. Tus datos siguen en el formulario.'); } finally { setBusy(false); }
   }
 
@@ -62,7 +63,7 @@ export function LoanCreate() {
     {/* El título va en la columna del formulario: así el panel lateral queda arriba desde el inicio y fijo al desplazar. */}
     <div className="assets-form-layout">
       <div className="assets-form-main">
-        <BackLink to={preset ? `/administracion/bienes/${preset}` : '/administracion/bienes/prestamos'}>{preset ? 'Volver a la ficha del bien' : 'Volver a Préstamos'}</BackLink>
+        <BackLink to={preset ? enlaceBienes('fichaBien', preset) : rutasBienes.prestamos.path}>{preset ? 'Volver a la ficha del bien' : 'Volver a Préstamos'}</BackLink>
         <header className="assets-heading"><div><h1>Nuevo préstamo</h1><p>Presta un bien por un tiempo. El responsable no cambia; cuando vuelva, registra la devolución.</p></div></header>
         {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien ya está prestado" message={`Está prestado a ${presetAsset.data.loan.borrowerName}. Registra su devolución antes de prestarlo otra vez.`} /></div>}
         <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -95,7 +96,7 @@ export function LoanCreate() {
           <div className="assets-footer">
             {failure && <StatusNotice kind="error" title="No se guardó" message={failure} />}
             <button type="submit" className="cenit-button cenit-button--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar préstamo'}</button>
-            <Link className="cenit-button cenit-button--quiet" to="/administracion/bienes/prestamos">Cancelar</Link>
+            <Link className="cenit-button cenit-button--quiet" to={rutasBienes.prestamos.path}>Cancelar</Link>
             <p>El número del documento se asigna al guardar.</p>
           </div>
         </form>

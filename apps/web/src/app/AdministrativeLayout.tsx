@@ -14,6 +14,7 @@ import { useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { rutaBaseBienes, rutaListadoBienes, tituloDeBienes } from '../features/bienes/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../shared/components/WorkspaceShell.js';
+import '../shared/components/administrative-records.css';
 import './administration.css';
 const navigation = [
   { to: '/administracion', label: 'Inicio', end: true, icon: HouseIcon },

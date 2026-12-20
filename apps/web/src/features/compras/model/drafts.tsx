@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { CaptureDateSource, ExtractionResponse, PurchaseDraft, RecordSources } from '@cenit/contracts/purchases';
-import { useLocation } from 'react-router';
+import { matchPath, useLocation } from 'react-router';
 import { useAuth } from '../../acceso/model/session.js';
 
 /** Una captura en la cola de revisión: su imagen, lo que Cenit leyó y la fila que se guardará. */
@@ -17,6 +17,7 @@ export type CaptureItem = {
 export type PurchaseDraftSnapshot = { accountId: string } & (
   { kind: 'create'; draft: PurchaseDraft; operationId: string; submitted: boolean }
   | { kind: 'capture'; items: CaptureItem[]; selected: string | null }
+  | { kind: 'edit'; purchaseId: string; draft: PurchaseDraft; initial: { draft: PurchaseDraft; version: number }; submitted: boolean }
 );
 const Context = createContext<RefObject<PurchaseDraftSnapshot | null> | null>(null);
 const paths = { create: '/administracion/compras/nueva', capture: '/administracion/compras/captura' } as const;
@@ -27,7 +28,12 @@ export function PurchaseDraftProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const snapshot = useRef<PurchaseDraftSnapshot | null>(null);
   useEffect(() => {
-    if (snapshot.current && pathname !== paths[snapshot.current.kind]) snapshot.current = null;
+    const current = snapshot.current;
+    if (!current) return;
+    const sameForm = current.kind === 'edit'
+      ? matchPath('/administracion/compras/:id/editar', pathname)?.params.id === current.purchaseId
+      : pathname === paths[current.kind];
+    if (!sameForm) snapshot.current = null;
   }, [pathname]);
   useEffect(() => {
     if (['guest', 'closing', 'logout-error'].includes(auth.status) || (auth.session && snapshot.current?.accountId !== auth.session.account.id)) snapshot.current = null;

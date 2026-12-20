@@ -1,5 +1,6 @@
+import { validLeaveRut } from '@cenit/contracts';
 import { describe, expect, it } from 'vitest';
-import { emptyLeave, leaveDateParts, leaveFileName, leaveInput, validRut, validateLeaveStep } from './leave.js';
+import { emptyLeave, leaveDateParts, leaveFileName, leaveInput, validateLeaveStep } from './leave.js';
 
 describe('validación provisional de la solicitud de permiso', () => {
   it('exige funcionario, RUT válido, unidad y fecha de solicitud', () => {
@@ -11,11 +12,11 @@ describe('validación provisional de la solicitud de permiso', () => {
   });
 
   it('valida el dígito verificador, incluido K y 0', () => {
-    expect(validRut('16.051.938-K')).toBe(true);
-    expect(validRut('16051938k')).toBe(true);
-    expect(validRut('18.456.721-0')).toBe(true);
-    expect(validRut('18.456.721-1')).toBe(false);
-    expect(validRut('abc')).toBe(false);
+    expect(validLeaveRut('16.051.938-K')).toBe(true);
+    expect(validLeaveRut('16051938k')).toBe(true);
+    expect(validLeaveRut('18.456.721-0')).toBe(true);
+    expect(validLeaveRut('18.456.721-1')).toBe(false);
+    expect(validLeaveRut('abc')).toBe(false);
   });
 
   it('pide horario y recuperación sólo en el permiso por hora', () => {

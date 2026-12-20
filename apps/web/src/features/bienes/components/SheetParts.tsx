@@ -14,7 +14,7 @@ export function SheetIdentity({ state, titleId, headingRef, loadingTitle, label,
     {icon}
     <div>
       {ready && label && <p className="purchase-sheet__label">{label}</p>}
-      <h2 id={titleId} className={ready ? undefined : 'purchase-sr-only'} ref={headingRef} tabIndex={-1}>{ready ? title : loadingTitle}</h2>
+      <h2 id={titleId} className={ready ? undefined : 'assets-sr'} ref={headingRef} tabIndex={-1}>{ready ? title : loadingTitle}</h2>
       {ready ? subtitle && <p className="purchase-sheet__rut">{subtitle}</p>
         : state === 'loading' && <div className="purchase-sheet__identity-placeholder"><Skeleton width="16rem" height="23px" /><Skeleton width="8rem" /></div>}
     </div>

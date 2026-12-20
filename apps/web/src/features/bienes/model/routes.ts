@@ -1,39 +1,31 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { generatePath, matchPath, useLocation, useNavigate, useParams } from 'react-router';
 
 export const rutaBaseBienes = '/administracion/bienes';
 
-function rutaRelativaDeBienes(path: string): string | null {
-  if (path === rutaBaseBienes) return '';
-  return path.startsWith(`${rutaBaseBienes}/`) ? path.slice(rutaBaseBienes.length) : null;
-}
+const entregas = `${rutaBaseBienes}/entregas`;
+const prestamos = `${rutaBaseBienes}/prestamos`;
 
-const titulosDeBienes: Record<string, string> = {
-  '': 'Bienes', '/nuevo': 'Registrar bien', '/entregas': 'Entregas', '/entregas/nueva': 'Nueva entrega',
-  '/prestamos': 'Préstamos', '/prestamos/nuevo': 'Nuevo préstamo', '/responsables': 'Responsables',
-};
+export const rutasBienes = {
+  inventario: { path: rutaBaseBienes, titulo: 'Bienes', listado: rutaBaseBienes },
+  entregas: { path: entregas, titulo: 'Entregas', listado: entregas },
+  prestamos: { path: prestamos, titulo: 'Préstamos', listado: prestamos },
+  responsables: { path: `${rutaBaseBienes}/responsables`, titulo: 'Responsables', listado: `${rutaBaseBienes}/responsables` },
+  nuevoBien: { path: `${rutaBaseBienes}/nuevo`, titulo: 'Registrar bien', listado: null },
+  nuevaEntrega: { path: `${entregas}/nueva`, titulo: 'Nueva entrega', listado: null },
+  nuevoPrestamo: { path: `${prestamos}/nuevo`, titulo: 'Nuevo préstamo', listado: null },
+  editarBien: { path: `${rutaBaseBienes}/:id/editar`, titulo: 'Editar bien', listado: null },
+  fichaEntrega: { path: `${entregas}/:id`, titulo: 'Entrega', listado: entregas },
+  fichaPrestamo: { path: `${prestamos}/:id`, titulo: 'Préstamo', listado: prestamos },
+  fichaBien: { path: `${rutaBaseBienes}/:id`, titulo: 'Ficha del bien', listado: rutaBaseBienes },
+} as const;
 
-export function tituloDeBienes(path: string): string | undefined {
-  const relativa = rutaRelativaDeBienes(path);
-  if (relativa === null) return undefined;
-  const ruta = relativa.replace(/\/+$/, '');
-  return titulosDeBienes[ruta] ?? (ruta.startsWith('/entregas/') ? 'Entrega' : ruta.startsWith('/prestamos/') ? 'Préstamo'
-    : ruta.endsWith('/editar') ? 'Editar bien' : 'Ficha del bien');
-}
+const rutaDeBienes = (path: string) => Object.values(rutasBienes).find(route => matchPath(route.path, path));
+export const tituloDeBienes = (path: string) => rutaDeBienes(path)?.titulo;
+export const rutaListadoBienes = (path: string) => rutaDeBienes(path)?.listado ?? null;
 
-/**
- * Listado de Bienes al que pertenece una ruta: la ficha de una entrega, un préstamo o un bien se abre sobre su listado.
- * Devuelve null en las pantallas propias (formularios de alta, entrega y préstamo, edición).
- */
-export function rutaListadoBienes(path: string): string | null {
-  const relativa = rutaRelativaDeBienes(path);
-  if (relativa === null) return null;
-  const [, section, second] = relativa.replace(/\/+$/, '').split('/');
-  if (section === undefined || section === '') return rutaBaseBienes;
-  if (section === 'responsables') return `${rutaBaseBienes}/${section}`;
-  if (section === 'entregas' || section === 'prestamos') return second === undefined || second === '' ? `${rutaBaseBienes}/${section}` : second === 'nueva' || second === 'nuevo' ? null : `${rutaBaseBienes}/${section}`;
-  // /bienes/nuevo y /bienes/:id/editar son pantallas propias; /bienes/:id es la ficha sobre el inventario.
-  return section === 'nuevo' || second !== undefined ? null : rutaBaseBienes;
+export function enlaceBienes(ruta: 'fichaBien' | 'fichaEntrega' | 'fichaPrestamo' | 'editarBien', id: string) {
+  return generatePath(rutasBienes[ruta].path, { id });
 }
 
 /**

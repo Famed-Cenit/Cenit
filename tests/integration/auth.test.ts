@@ -39,7 +39,7 @@ const origin = 'http://127.0.0.1:3000';
 let now = new Date('2026-10-11T22:00:00.000Z');
 let app: ReturnType<typeof crearAplicacionApi>;
 const service = () => new AuthService(new AuthRepository(runtimes[0]!), () => new Date(now));
-const build = (secure = false, trustedProxyAddresses: string[] = []) => crearAplicacionApi({ repository: new AcademicRepository(runtimes[0]!), purchases: new PurchaseRepository(runtimes[0]!), purchaseCapabilities: { sheetsSyncEnabled: false }, trustedProxyAddresses, auth: { service: service(), config: { allowedOrigins: [origin], cookieSecure: secure } } });
+const build = (secure = false, trustedProxyAddresses: string[] = []) => crearAplicacionApi({ repositorioAcademico: new AcademicRepository(runtimes[0]!), purchases: new PurchaseRepository(runtimes[0]!), purchaseCapabilities: { sheetsSyncEnabled: false }, trustedProxyAddresses, auth: { service: service(), config: { allowedOrigins: [origin], cookieSecure: secure } } });
 let ipCounter = 1;
 const login = (role = 'docente', body?: Record<string, unknown>, cookie?: string, remoteAddress?: string) => {
   const credential = credentials.find(c => c.role === role)!;

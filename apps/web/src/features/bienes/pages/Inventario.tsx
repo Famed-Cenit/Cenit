@@ -17,14 +17,13 @@ import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/
 import { groupName, groupRows } from '../../../shared/lib/list-groups.js';
 import { AssetTile, LoadState, StatusChip, useAssetSummary } from '../components/AssetsUi.js';
 import { AssetSheet } from '../components/AssetSheet.js';
-import { rutaBaseBienes, useAssetSheet } from '../model/routes.js';
+import { rutaBaseBienes, useAssetSheet, rutasBienes } from '../model/routes.js';
 import { Select } from '../../../shared/components/Select.js';
 import { FilterChips } from '../../../shared/components/FilterChips.js';
 import { Combobox, plain, type ComboOption } from '../../../shared/components/Combobox.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { Paginacion } from '../../../shared/components/Paginacion.js';
 import '../assets.css';
-import '../../compras/records.css';
 
 // Los filtros viven en la URL para volver al mismo listado (q, tipo, estado, ubicacion, responsable, vista, pagina, porPagina).
 function useInventoryParams() {
@@ -191,7 +190,7 @@ export function Inventario() {
             <h3>{filtered ? 'No encontramos bienes con estos filtros' : 'Aún no hay bienes registrados'}</h3>
             <p>{filtered ? 'Prueba con otra palabra: serie, marca, ubicación o el nombre del responsable.' : 'Registra el primer bien para empezar su trazabilidad.'}</p>
             {filtered ? <button type="button" className="cenit-button" onClick={clear}>Quitar filtros</button>
-              : <Link className="cenit-button cenit-button--primary" to="/administracion/bienes/nuevo">Registrar bien</Link>}
+              : <Link className="cenit-button cenit-button--primary" to={rutasBienes.nuevoBien.path}>Registrar bien</Link>}
           </div> : view === 'cuadricula' ? <ul className="assets-cards" aria-label="Inventario de bienes">
             {data.data.map(asset => <li key={asset.id}><AssetCard asset={asset} to={sheet.detail(asset.id)} selected={asset.id === sheet.selectedId} /></li>)}
           </ul> : <DataList label="Inventario de bienes" columns={listColumns} sections={sectionsOf(data.data)} rowKey={asset => asset.id} selectedKey={sheet.selectedId ?? null} onRowClick={(event, asset) => open(event, asset.id)} />)}

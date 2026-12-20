@@ -12,7 +12,7 @@ const input: LeaveRequest = {
   from: '2026-11-20', to: '2026-11-20', totalDays: '1', hours: '', minutes: '', startTime: '', endTime: '', recoveryDate: '', notes: 'Trámite personal',
 };
 const auth = { session: async (cookie: string | undefined) => cookie ? { data: { account: { id: 'test', role: cookie } } } : null } as unknown as AuthService;
-const app = crearAplicacionApi({ repository: {} as AcademicReadRepository, auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: false } } });
+const app = crearAplicacionApi({ repositorioAcademico: {} as AcademicReadRepository, auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: false } } });
 const url = '/api/v1/personnel/leave-requests/pdf';
 const request = (payload: object, role = 'administrativo', requestOrigin = origin) => app.inject({
   method: 'POST', url, headers: { cookie: `cenit_session=${role}`, origin: requestOrigin }, payload,

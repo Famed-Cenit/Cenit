@@ -46,11 +46,12 @@ const api = (path: string, method = 'GET', body?: unknown) => fetch(`${base}/api
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
 
 const newPerson = async (name: string) => (await (await api('/people', 'POST', { name, rut: null, unit: 'Docencia', position: null })).json()).data as { id: string };
+const assetBody = (description: string, custodianId: string | null = null) => ({
+  operationId: randomUUID(), kind: 'equipo', quantity: 1, description, inventoryNumber: null, brand: 'Marca', model: 'Modelo', serialNumber: null, furnitureType: null, material: null,
+  dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, unitValue: null, location: 'Docencia', custodianId, registeredOn: today(),
+});
 const newAsset = async (description: string, custodianId: string | null = null) => {
-  const response = await api('/', 'POST', {
-    operationId: randomUUID(), kind: 'equipo', quantity: 1, description, inventoryNumber: null, brand: 'Marca', model: 'Modelo', serialNumber: null, furnitureType: null, material: null,
-    dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, unitValue: null, location: 'Docencia', custodianId, registeredOn: today(),
-  });
+  const response = await api('/', 'POST', assetBody(description, custodianId));
   expect(response.status).toBe(201);
   return (await response.json()).data as { id: string };
 };
@@ -144,6 +145,57 @@ describe('Bienes: préstamos simultáneos', () => {
       { document: { id: latest.id } }, { document: { id: oldId } },
     ]);
   });
+});
+
+it('repite altas, entregas y préstamos simultáneos sin duplicar y rechaza cambios de la misma operación', async () => {
+  const person = await newPerson('Responsable para reintentos ficticios');
+  const asset = await newAsset('Bien para reintentos de documentos');
+  const operations = [
+    { path: '/', input: assetBody('Alta para reintento'), changed: { description: 'Otra descripción' } },
+    { path: '/deliveries', input: { operationId: randomUUID(), receiverId: person.id, deliveredOn: today(),
+      reason: 'Prueba de reintento', destination: null, giverName: 'Entrega Ficticio', giverPosition: null,
+      giverUnit: null, notes: null, items: [{ assetId: asset.id }] }, changed: { reason: 'Otro motivo' } },
+    { path: '/loans', input: loanBody(person.id, [asset.id]), changed: { notes: 'Otra nota' } },
+  ];
+  for (const { path, input, changed } of operations) {
+    const responses = await Promise.all([api(path, 'POST', input), api(path, 'POST', input)]);
+    expect(responses.map(response => response.status).sort()).toEqual([200, 201]);
+    const [first, second] = await Promise.all(responses.map(response => response.json()));
+    expect(first.data.id).toBe(second.data.id);
+    const conflict = await api(path, 'POST', { ...input, ...changed });
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).error.code).toBe('OPERATION_CONFLICT');
+  }
+});
+
+it('conserva los datos emitidos y no recorta folios ni códigos largos', async () => {
+  const receiver = await newPerson('Persona para documentos ficticios');
+  const asset = await newAsset('Equipo antes de su edición');
+  await db.query(`SELECT setval(pg_get_serial_sequence('cenit.assets', 'number'), 9999)`);
+  const large = await newAsset('Bien con código largo');
+  expect((await (await api(`/${large.id}`)).json()).data.code).toBe('BN-10000');
+  const deliveredOn = '2040-03-01';
+  const delivery = await api('/deliveries', 'POST', {
+    operationId: randomUUID(), receiverId: receiver.id, deliveredOn, reason: 'Prueba', destination: null,
+    giverName: 'Entrega Ficticio', giverPosition: null, giverUnit: null, notes: null, items: [{ assetId: asset.id }],
+  });
+  expect(delivery.status).toBe(201);
+  const issuedDelivery = (await delivery.json()).data;
+  await db.query('UPDATE cenit.asset_deliveries SET number = 999 WHERE id = $1', [issuedDelivery.id]);
+  const nextDelivery = await api('/deliveries', 'POST', {
+    operationId: randomUUID(), receiverId: receiver.id, deliveredOn, reason: 'Prueba', destination: null,
+    giverName: 'Entrega Ficticio', giverPosition: null, giverUnit: null, notes: null, items: [{ assetId: large.id }],
+  });
+  expect(nextDelivery.status).toBe(201);
+  expect((await nextDelivery.json()).data.number).toBe('1000/2040');
+  const loan = await api('/loans', 'POST', loanBody(receiver.id, [asset.id]));
+  expect(loan.status).toBe(201);
+  const issuedLoan = (await loan.json()).data;
+  await db.query("UPDATE cenit.assets SET description = 'Equipo editado', brand = 'Nueva marca', quantity = 3 WHERE id = $1", [asset.id]);
+  for (const [path, original] of [[`/deliveries/${issuedDelivery.id}`, issuedDelivery], [`/loans/${issuedLoan.id}`, issuedLoan]]) {
+    expect((await (await api(path)).json()).data.items).toEqual(original.items);
+    expect((await api(`${path}/pdf`)).headers.get('content-type')).toContain('application/pdf');
+  }
 });
 
 describe('Bienes: «por revisar» y responsables', () => {

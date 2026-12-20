@@ -7,22 +7,22 @@ import { Loans } from './pages/Loans.js';
 import { LoanCreate } from './pages/LoanCreate.js';
 import { People } from './pages/People.js';
 import { MarcoBienes } from './pages/MarcoBienes.js';
-import { rutaBaseBienes } from './model/routes.js';
+import { rutasBienes } from './model/routes.js';
 
 export function rutasDeBienes() {
   return <>
     <Route element={<MarcoBienes />}>
-      <Route path={rutaBaseBienes} element={<Inventario />} />
-      <Route path={`${rutaBaseBienes}/entregas`} element={<Deliveries />} />
-      <Route path={`${rutaBaseBienes}/entregas/:id`} element={<Deliveries />} />
-      <Route path={`${rutaBaseBienes}/prestamos`} element={<Loans />} />
-      <Route path={`${rutaBaseBienes}/prestamos/:id`} element={<Loans />} />
-      <Route path={`${rutaBaseBienes}/responsables`} element={<People />} />
-      <Route path={`${rutaBaseBienes}/:id`} element={<Inventario />} />
+      <Route path={rutasBienes.inventario.path} element={<Inventario />} />
+      <Route path={rutasBienes.entregas.path} element={<Deliveries />} />
+      <Route path={rutasBienes.fichaEntrega.path} element={<Deliveries />} />
+      <Route path={rutasBienes.prestamos.path} element={<Loans />} />
+      <Route path={rutasBienes.fichaPrestamo.path} element={<Loans />} />
+      <Route path={rutasBienes.responsables.path} element={<People />} />
+      <Route path={rutasBienes.fichaBien.path} element={<Inventario />} />
     </Route>
-    <Route path={`${rutaBaseBienes}/nuevo`} element={<AssetForm key="new" />} />
-    <Route path={`${rutaBaseBienes}/entregas/nueva`} element={<DeliveryCreate />} />
-    <Route path={`${rutaBaseBienes}/prestamos/nuevo`} element={<LoanCreate />} />
-    <Route path={`${rutaBaseBienes}/:id/editar`} element={<AssetForm key="edit" />} />
+    <Route path={rutasBienes.nuevoBien.path} element={<AssetForm key="new" />} />
+    <Route path={rutasBienes.nuevaEntrega.path} element={<DeliveryCreate />} />
+    <Route path={rutasBienes.nuevoPrestamo.path} element={<LoanCreate />} />
+    <Route path={rutasBienes.editarBien.path} element={<AssetForm key="edit" />} />
   </>;
 }

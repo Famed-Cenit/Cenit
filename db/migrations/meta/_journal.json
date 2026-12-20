@@ -169,6 +169,20 @@
       "when": 1797308471879,
       "tag": "0021_personnel_funding_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797798112849,
+      "tag": "0024_asset_items_at_issue",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797798321001,
+      "tag": "0025_asset_operation_hash",
+      "breakpoints": true
     }
   ]
 }
