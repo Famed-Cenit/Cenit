@@ -237,9 +237,12 @@ test('cambiar el filtro de pago conserva el borrador de fecha', async ({ page })
   await page.getByRole('button', { name: 'Más filtros', exact: true }).click();
   const from = page.getByRole('textbox', { name: 'Rango de fechas: desde', exact: true });
   await from.fill('24');
-  await page.getByRole('button', { name: /^Pendientes/ }).click();
+  const pending = page.getByRole('button', { name: /^Pendientes/ });
+  await pending.focus();
+  await pending.click();
   await expect(page).toHaveURL(/paymentSituation=PENDIENTE/);
   await expect(from).toHaveValue('24');
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('fechas segmentadas: placeholders, errores, rangos y calendario coherentes', async ({ page }) => {
