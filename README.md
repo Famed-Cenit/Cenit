@@ -18,12 +18,12 @@ Cenit complementa los sistemas institucionales: no usa la API de Oracle, no camb
 | Necesidad | Documento |
 | --- | --- |
 | Instalar, configurar y ejecutar localmente | [Entorno local](deploy/LOCAL.md) |
-| Comprender módulos, componentes, contratos y límites | [Diseño de software (SDD) y diagramas](Docs/ARQUITECTURA.md) |
+| Comprender módulos, componentes, contratos y límites | [Diseño de software (SDD)](Docs/ARQUITECTURA.md) y [mapa de composición](Docs/ARQUITECTURA.md#composición-y-dependencias-entre-módulos) |
 | Consultar el índice del SDD restaurado y el mapa del código | [SDD](AGENTS/SDD.md) y [Estructura](AGENTS/ESTRUCTURA.md) |
 | Revisar criterios, pruebas y resultados | [Pruebas y aceptación](Docs/PRUEBAS-Y-ACEPTACION.md) |
-| Entender CI/CD y el flujo de una release | [Flujo de entrega Azure](deploy/azure/README.md#flujo-de-una-entrega-y-controles) |
-| Diagnosticar y recuperar el destino | [Operación Azure](deploy/azure/README.md#diagnóstico-y-recuperación) |
-| Cargar la malla en staging o producción | [Publicación explícita del catálogo](deploy/azure/README.md#publicar-el-catálogo-académico-operación-explícita) |
+| Entender CI/CD y el flujo de una release | [Entrega en AWS](deploy/aws/README.md#entrega) |
+| Diagnosticar y recuperar el destino | [Verificación en AWS](deploy/aws/README.md#verificación-de-seguridad) y [respaldo y recuperación](deploy/aws/README.md#respaldo-cifrado-y-recuperación) |
+| Cargar los catálogos de Nutrición en staging | [Operación académica explícita](deploy/aws/README.md#importar-nutrición-en-staging) |
 | Contribuir, preparar commits y revisar cambios | [Guía de colaboración](CONTRIBUTING.md) |
 | Trabajar con un agente | [Instrucciones para agentes](AGENTS.md) |
 | Reproducir la investigación OCR | [Experimentos de compras](experiments/purchases/README.md) |
@@ -73,7 +73,7 @@ Integración y navegador necesitan PostgreSQL exclusivo de pruebas; consultar su
 
 ## Entregas y pendientes
 
-`develop` integra y entrega staging en `https://develop.cenit.dpdns.org`; `main` entrega producción de la demostración en `https://cenit.dpdns.org`, mediante PR, revisión y CI. Un workflow correcto acredita su ejecución; los recorridos y la recuperación en el destino se comprueban por separado.
+`develop` integra y entrega staging. `main` entrega producción de la demostración, mediante PR, revisión y CI. Los dominios que usa el workflow están en la configuración versionada de AWS. Comprobar los recorridos y la recuperación en el destino junto al SHA instalado. [Configuración de AWS](deploy/aws/config.json).
 
 El [estado de implementación del SDD](Docs/ARQUITECTURA.md#estado-de-la-implementación) separa funciones implementadas, herramientas preparadas y pendientes. Que el despliegue esté listo no acredita cuentas ni malla cargadas: su preparación es explícita por entorno. `/health/ready` comprueba PostgreSQL y esquema, no datos de demo ni la disponibilidad de OCR. El catálogo vigente interpreta el diagrama mediante revisión del equipo; eso no equivale a aceptación institucional.
 

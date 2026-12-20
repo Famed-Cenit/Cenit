@@ -7,26 +7,21 @@ import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users';
 import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import type { Account } from '@cenit/contracts/auth';
-import { SessionWarning } from '../features/auth/components/SessionWarning.js';
-import { AccountProfileLink } from '../features/auth/components/AccountProfileLink.js';
-import { usePurchaseReturnTo } from '../features/purchases/model/location.js';
-import { usePurchaseGuard } from '../features/purchases/model/guard.js';
-import { assetsListPath } from '../features/assets/model/routes.js';
+import { SessionWarning } from '../features/acceso/components/SessionWarning.js';
+import { AccountProfileLink } from '../features/acceso/components/AccountProfileLink.js';
+import { usePurchaseReturnTo } from '../features/compras/model/location.js';
+import { useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
+import { rutaBaseBienes, rutaListadoBienes, tituloDeBienes } from '../features/bienes/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../shared/components/WorkspaceShell.js';
+import '../shared/components/administrative-records.css';
 import './administration.css';
 const navigation = [
   { to: '/administracion', label: 'Inicio', end: true, icon: HouseIcon },
   { to: '/administracion/compras', label: 'Registro de compras', end: false, icon: ShoppingCartSimpleIcon },
   { to: '/administracion/personal', label: 'Personal', end: false, icon: UsersIcon },
-  { to: '/administracion/bienes', label: 'Bienes', end: false, icon: PackageIcon },
+  { to: rutaBaseBienes, label: 'Bienes', end: false, icon: PackageIcon },
 ];
-// Pantallas de Bienes: nombre de la página y si cuelga de la entrada del módulo.
-function assetPage(path: string) {
-  const rest = path.slice('/administracion/bienes'.length);
-  const fixed: Record<string, string> = { '': 'Bienes', '/nuevo': 'Registrar bien', '/entregas': 'Entregas', '/entregas/nueva': 'Nueva entrega', '/prestamos': 'Préstamos', '/prestamos/nuevo': 'Nuevo préstamo', '/responsables': 'Responsables' };
-  return fixed[rest] ?? (rest.startsWith('/entregas/') ? 'Entrega' : rest.startsWith('/prestamos/') ? 'Préstamo' : rest.endsWith('/editar') ? 'Editar bien' : 'Ficha del bien');
-}
 // Documentos de Personal: su ruta superior sale de Personal.
 const personnelDocuments: Record<string, string> = {
   '/administracion/personal/comision': 'Comisión de servicios', '/administracion/personal/permiso': 'Solicitud de permiso',
@@ -38,7 +33,7 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   const location = useLocation(), main = useRef<HTMLElement>(null);
   const focusedPath = useRef('');
   const returnTo = usePurchaseReturnTo();
-  const guard = usePurchaseGuard(), navigate = useNavigate();
+  const guard = useUnsavedChanges(), navigate = useNavigate();
   function revealFocus(target: HTMLElement) {
     if (!target.matches('input, textarea, select, button, summary, a')) return;
     requestAnimationFrame(() => {
@@ -73,13 +68,12 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
     : location.pathname === '/administracion/compras/laboratorio' ? 'Revisar datos'
     : /\/administracion\/compras\/[^/]+\/editar$/.test(location.pathname) ? 'Editar compra'
     : location.pathname.startsWith('/administracion/compras/') ? 'Detalle del registro'
-    : location.pathname.startsWith('/administracion/bienes') ? assetPage(location.pathname)
-    : personnelDocuments[location.pathname] ?? current?.label ?? 'Inicio';
+    : tituloDeBienes(location.pathname) ?? personnelDocuments[location.pathname] ?? current?.label ?? 'Inicio';
   const parent = project ? { label: 'Inicio', to: `/administracion${search.size ? `?${search}` : ''}` } : location.pathname === '/administracion/perfil' || page === current?.label ? null : current?.to === '/administracion/personal' ? { label: 'Personal', to: current.to }
-    : current?.to === '/administracion/bienes' ? { label: 'Bienes', to: current.to } : { label: 'Compras', to: returnTo };
+    : current?.to === rutaBaseBienes ? { label: 'Bienes', to: current.to } : { label: 'Compras', to: returnTo };
   const purchaseRegister = location.pathname === '/administracion/compras' || page === 'Detalle del registro';
   // Los listados de Bienes comparten encabezado, y su ficha abierta es un panel sobre el listado: ni el cambio de pestaña ni abrir una ficha repiten la animación de entrada.
-  const assetsList = assetsListPath(location.pathname);
+  const assetsList = rutaListadoBienes(location.pathname);
   const contentPath = purchaseRegister ? '/administracion/compras' : assetsList ?? location.pathname;
   useEffect(() => { document.title = `Cenit · ${page}`; return () => { document.title = 'Cenit'; }; }, [page]);
   useEffect(() => {

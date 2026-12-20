@@ -4,8 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Pool } from 'pg';
 import type { AssetKind, CreateAsset } from '@cenit/contracts/assets';
 import { createPool, databaseUrl } from '../../apps/api/src/infrastructure/database/connection.js';
-import { AssetRepository } from '../../apps/api/src/modules/assets/repositories/assets.js';
-import { mindicadorUf } from '../../apps/api/src/modules/assets/services/uf.js';
+import { RepositorioBienes } from '../../apps/api/src/modules/bienes/repositories/bienes.js';
+import { mindicadorUf } from '../../apps/api/src/modules/bienes/services/uf.js';
 import { privateDemoCredentials } from './auth-demo.js';
 
 // Bienes ficticios para la demo local. Personas, series, números de inventario y ubicaciones son inventados;
@@ -90,7 +90,7 @@ const loans: [number, number | null, P, number[], string, number | null][] = [
 export async function seedAssetDemo(pool: Pool, accountId: string) {
   if (!['demo', 'test'].includes(process.env.APP_ENV ?? '')) throw new Error('Preparación exclusiva de demo/pruebas.');
   if ((await pool.query('SELECT 1 FROM cenit.assets WHERE created_by = $1 AND operation_id = $2', [accountId, op(1, 0)])).rowCount) return { created: false };
-  const repository = new AssetRepository(pool, mindicadorUf());
+  const repository = new RepositorioBienes(pool, mindicadorUf());
   const personIds = new Map<string, string>();
   for (const person of people) personIds.set(person.name, (await repository.createPerson(person, accountId)).id);
   const purchases = (await pool.query("SELECT id FROM cenit.purchase_requests ORDER BY sent_date DESC LIMIT 3")).rows.map(row => row.id as string);

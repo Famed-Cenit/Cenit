@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type pg from 'pg';
 import { createPool } from '../../apps/api/src/infrastructure/database/connection.js';
-import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/auth/repositories/users.js';
+import { USER_MANAGEMENT_LOCK } from '../../apps/api/src/modules/acceso/repositories/users.js';
 
 // Explicit operator action, never called by migrations, application startup or deployment.
 export async function bootstrapAdministrator(pool: pg.Pool, id: string): Promise<void> {

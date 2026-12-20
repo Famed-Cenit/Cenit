@@ -1,3 +1,4 @@
+import './side-sheet.css';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
@@ -56,7 +57,7 @@ function revealBehind(sheet: HTMLDialogElement) {
 /**
  * Ficha lateral: un <dialog> modal que se abre sobre el listado, desde un borde y con el fondo oscurecido.
  * Pone el marco (barra con «anterior / siguiente» (también con ← y → del teclado) y cerrar, encabezado, cuerpo con desplazamiento y pie) y deja el contenido a quien la usa.
- * Los estilos son los `purchase-sheet*` de `features/purchases/records.css`, el mismo diseño que la ficha de una compra.
+ * Comparte el marco, sus estilos y la navegación lateral entre Compras y Bienes.
  */
 export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loadingLabel, neighbours, navigationLabels, onNavigate, onClose, tone = 'neutral', header, summary, footer, arrival = false, aside, onAsideClose, children }: {
   /** Registro abierto; al cambiarlo el contenido hace la transición entre fichas. */
@@ -128,7 +129,7 @@ export function SideSheet({ id, side = 'right', state, titleId, eyebrow, loading
       <div className="purchase-sheet__top" ref={top$} style={loading ? { minHeight: previousTopHeight } : undefined}>
       <header className={`purchase-sheet__header${summary && state !== 'error' ? ' purchase-sheet__header--summary' : ''}`}>
         <div className="purchase-sheet__bar">
-          <p className="purchase-sheet__eyebrow" role="status">{ready ? eyebrow : loading && <><span className="purchase-sr-only">{loadingLabel}</span><Skeleton className="purchase-sheet__placeholder" width="16rem" height="18px" /></>}</p>
+          <p className="purchase-sheet__eyebrow" role="status">{ready ? eyebrow : loading && <><span className="side-sheet__sr">{loadingLabel}</span><Skeleton className="purchase-sheet__placeholder" width="16rem" height="18px" /></>}</p>
           {neighbours.length > 1 && index >= 0 && <div className="purchase-sheet__nav" role="group" aria-label={navigationLabels.group}>
             <button type="button" className="cenit-button cenit-button--icon" aria-label={navigationLabels.previous} aria-disabled={index <= 0} onClick={() => go(-1)}><CaretLeftIcon size={16} aria-hidden="true" /></button>
             <span>{index + 1} de {neighbours.length}</span>

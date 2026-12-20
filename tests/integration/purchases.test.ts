@@ -10,18 +10,18 @@ import { PurchaseResponseSchema, PurchaseListResponseSchema, PurchaseSummaryResp
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 import { createTestPool, closeTestPool } from './support/postgres.js';
 import { createDemoCredentials, prepareDemoAccounts } from '../../db/seeds/auth-demo.js';
-import { buildAcademicApp } from '../../apps/api/src/app.js';
-import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
-import { PurchaseRepository } from '../../apps/api/src/modules/purchases/repositories/purchases.js';
+import { crearAplicacionApi } from '../../apps/api/src/app.js';
+import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
+import { PurchaseRepository } from '../../apps/api/src/modules/compras/repositories/purchases.js';
 import { purchaseDemoExamples, seedPurchaseDemo } from '../../db/seeds/purchases-demo.js';
-import { AuthRepository } from '../../apps/api/src/modules/auth/repositories/auth.js';
-import { AuthService } from '../../apps/api/src/modules/auth/services/auth.js';
-import { CaptureReceipts } from '../../apps/api/src/modules/purchases/services/capture-receipts.js';
-import { ExtractionService, httpExtractionProcessor } from '../../apps/api/src/modules/purchases/services/extractions.js';
+import { AuthRepository } from '../../apps/api/src/modules/acceso/repositories/auth.js';
+import { AuthService } from '../../apps/api/src/modules/acceso/services/auth.js';
+import { CaptureReceipts } from '../../apps/api/src/modules/compras/services/capture-receipts.js';
+import { ExtractionService, httpExtractionProcessor } from '../../apps/api/src/modules/compras/services/extractions.js';
 import { createReviewDraft, draftFromExtraction, validateExtractionResponse } from '../../packages/contracts/src/purchases/index.js';
 import { extractionExamples } from '../../packages/contracts/src/purchases/examples.js';
-import { PurchaseSheetsRepository } from '../../apps/api/src/modules/purchases/repositories/sheets.js';
-import { GoogleSheetsWriter } from '../../apps/api/src/modules/purchases/services/sheets.js';
+import { PurchaseSheetsRepository } from '../../apps/api/src/modules/compras/repositories/sheets.js';
+import { GoogleSheetsWriter } from '../../apps/api/src/modules/compras/services/sheets.js';
 import { FakeGoogleSheets } from '../support/google-sheets.js';
 import ExcelJS from 'exceljs';
 
@@ -37,7 +37,7 @@ const pools: ReturnType<typeof createTestPool>[] = [];
 const credentials = createDemoCredentials();
 const cookies: Record<string, string> = {};
 const origin = 'http://127.0.0.1:3000';
-let app: ReturnType<typeof buildAcademicApp>, repository: PurchaseRepository;
+let app: ReturnType<typeof crearAplicacionApi>, repository: PurchaseRepository;
 const body = () => ({ ...structuredClone(manualPurchaseExample), operationId: randomUUID() });
 // Una compra guardada con la forma anterior (cabecera, seguimiento e ítems) antes de la migración al registro de gastos.
 const historical = { operationId: randomUUID(), ...createReviewDraft(extractionExamples[0].response) };
@@ -81,7 +81,7 @@ beforeAll(async () => {
     finally { unlinkSync(file); }
   }
   repository = new PurchaseRepository(pools[0]!);
-  app = buildAcademicApp({ purchaseCapabilities: { sheetsSyncEnabled: false }, captureReceipts, extraction: new ExtractionService(process.env.OCR_TEST_URL ? httpExtractionProcessor(process.env.OCR_TEST_URL) : async (image, name, mime) => { const result = structuredClone(extractionExamples[0]!.response); result.data.captureLayout = { status: 'compatible', signals: ['request_title', 'header_fields', 'line_section', 'eight_column_table'] }; result.data.input = { name, mimeType: mime as 'image/png', bytes: image.length, width: 1000, height: 700 }; return result; }, captureReceipts), repository: new AcademicRepository(pools[0]!), purchases: repository, auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });
+  app = crearAplicacionApi({ purchaseCapabilities: { sheetsSyncEnabled: false }, captureReceipts, extraction: new ExtractionService(process.env.OCR_TEST_URL ? httpExtractionProcessor(process.env.OCR_TEST_URL) : async (image, name, mime) => { const result = structuredClone(extractionExamples[0]!.response); result.data.captureLayout = { status: 'compatible', signals: ['request_title', 'header_fields', 'line_section', 'eight_column_table'] }; result.data.input = { name, mimeType: mime as 'image/png', bytes: image.length, width: 1000, height: 700 }; return result; }, captureReceipts), repositorioAcademico: new AcademicRepository(pools[0]!), purchases: repository, auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });
   await app.ready();
 });
 
@@ -204,7 +204,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
   it('exportación mantiene cabeceras, ítems y total en el mismo snapshot ante altas concurrentes', async () => {
     const input = body(); input.record.description = 'EXPORT-SNAPSHOT'; input.record.totalAmount = '100';
     const saved = (await request('POST', '/api/v1/purchases', input)).json().data;
-    const batches: import('../../apps/api/src/modules/purchases/services/export.js').PurchaseExportBatch[] = [];
+    const batches: import('../../apps/api/src/modules/compras/services/export.js').PurchaseExportBatch[] = [];
     try {
       await repository.export({ page: 1, pageSize: 20, q: 'EXPORT-SNAPSHOT' }, async batch => {
         batches.push(batch);
@@ -612,7 +612,7 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     expect(current.pagination.total).toBe(2); expect(current.totals.documentTotal).toBe('300');
   });
   it('fallos inesperados no exponen SQL y logout impide consultas posteriores', async () => {
-    const failed = buildAcademicApp({ repository: new AcademicRepository(pools[0]!), purchases: { get: async () => { throw new Error('SELECT password_hash FROM private_table: internal stack'); } } as unknown as PurchaseRepository, authenticate: async () => ({ accountId: randomUUID(), role: 'administrativo' }) });
+    const failed = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(pools[0]!), purchases: { get: async () => { throw new Error('SELECT password_hash FROM private_table: internal stack'); } } as unknown as PurchaseRepository, authenticate: async () => ({ accountId: randomUUID(), role: 'administrativo' }) });
     try {
       const response = await failed.inject({ url: `/api/v1/purchases/${randomUUID()}` });
       expect(response.statusCode).toBe(500); expect(response.body).not.toMatch(/SELECT|password_hash|stack|private_table/);
@@ -844,7 +844,7 @@ describe('capture provenance and explicit persistence', () => {
 
 describe('registro histórico y sincronización durable de Sheets', () => {
   it('lista compras pendientes y pagadas juntas, sin segunda revisión, y expone el estado de Sheets', async () => {
-    const disabled = buildAcademicApp({ repository: new AcademicRepository(pools[0]!), purchases: repository,
+    const disabled = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(pools[0]!), purchases: repository,
       auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });
     try {
       const account = credentials.find(account => account.role === 'administrativo')!;
@@ -871,7 +871,7 @@ describe('registro histórico y sincronización durable de Sheets', () => {
       for (const role of ['docente', 'estudiante']) for (const path of ['capabilities', 'sheets-sync']) {
         expect((await disabled.inject({ url: `/api/v1/purchases/${path}`, headers: { cookie: cookies[role] } })).statusCode).toBe(403);
       }
-      const enabled = buildAcademicApp({ repository: new AcademicRepository(pools[0]!), purchases: repository,
+      const enabled = crearAplicacionApi({ repositorioAcademico: new AcademicRepository(pools[0]!), purchases: repository,
         purchaseCapabilities: { sheetsSyncEnabled: true },
         sheets: { repository: new PurchaseSheetsRepository(pools[0]!, repository), spreadsheetId: 'fake_status_only' },
         auth: { service: new AuthService(new AuthRepository(pools[0]!)), config: { allowedOrigins: [origin], cookieSecure: false } } });

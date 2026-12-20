@@ -2,8 +2,8 @@ import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import type { Pool } from 'pg';
 import { PrerequisiteSchema, type AcademicPlan, type Prerequisite } from '@cenit/contracts/academic';
-import { AcademicRepository } from '../../apps/api/src/modules/academic/repositories/academic.js';
-import { validateCatalog } from '../../apps/api/src/modules/academic/services/catalog.js';
+import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
+import { validateCatalog } from '../../apps/api/src/modules/academico/services/catalog.js';
 import { loadCatalog } from '../seeds/load-academic.js';
 
 const hash=Type.String({pattern:'^[0-9a-f]{64}$'});

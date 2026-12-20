@@ -1,28 +1,21 @@
 import { Navigate, Route, Routes, matchPath, useLocation } from 'react-router';
-import { useAuth } from '../features/auth/model/session.js';
-import { Login } from '../features/auth/pages/Login.js';
-import { Users } from '../features/auth/pages/Users.js';
-import { Profile, AcademicProfile } from '../features/auth/pages/Profile.js';
-import { PurchaseCapture } from '../features/purchases/pages/PurchaseCapture.js';
-import { Purchases } from '../features/purchases/pages/Purchases.js';
-import { PurchaseCreate } from '../features/purchases/pages/PurchaseCreate.js';
-import { PurchaseEdit } from '../features/purchases/pages/PurchaseEdit.js';
+import { useAuth } from '../features/acceso/model/session.js';
+import { Login } from '../features/acceso/pages/Login.js';
+import { Users } from '../features/acceso/pages/Users.js';
+import { Profile, AcademicProfile } from '../features/acceso/pages/Profile.js';
+import { PurchaseCapture } from '../features/compras/pages/PurchaseCapture.js';
+import { Purchases } from '../features/compras/pages/Purchases.js';
+import { PurchaseCreate } from '../features/compras/pages/PurchaseCreate.js';
+import { PurchaseEdit } from '../features/compras/pages/PurchaseEdit.js';
 import { AdministrativeLayout } from './AdministrativeLayout.js';
-import { Home } from '../features/administration/pages/Home.js';
-import { ServiceCommission } from '../features/personnel/pages/ServiceCommission.js';
-import { LeaveRequest } from '../features/personnel/pages/LeaveRequest.js';
-import { Personnel } from '../features/personnel/pages/Personnel.js';
-import { Inventory } from '../features/assets/pages/Inventory.js';
-import { AssetForm } from '../features/assets/pages/AssetForm.js';
-import { Deliveries } from '../features/assets/pages/Deliveries.js';
-import { DeliveryCreate } from '../features/assets/pages/DeliveryCreate.js';
-import { Loans } from '../features/assets/pages/Loans.js';
-import { LoanCreate } from '../features/assets/pages/LoanCreate.js';
-import { People } from '../features/assets/pages/People.js';
-import { AssetsLayout } from '../features/assets/pages/AssetsLayout.js';
-import { AccessLayout } from '../features/auth/components/AccessLayout.js';
-import { Academic } from '../features/academic/pages/Academic.js';
-import { PurchaseGuardProvider, usePurchaseGuard } from '../features/purchases/model/guard.js';
+import { Home } from '../features/administracion/pages/Home.js';
+import { ServiceCommission } from '../features/personal/pages/ServiceCommission.js';
+import { LeaveRequest } from '../features/personal/pages/LeaveRequest.js';
+import { Personnel } from '../features/personal/pages/Personnel.js';
+import { rutasDeBienes } from '../features/bienes/RutasBienes.js';
+import { AccessLayout } from '../features/acceso/components/AccessLayout.js';
+import { Academic } from '../features/academico/pages/Academic.js';
+import { UnsavedChangesProvider, useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { StatusNotice } from '../shared/components/StatusNotice.js';
 import { LoadingLabel, Skeleton, TableSkeleton } from '../shared/components/Skeleton.js';
 
@@ -41,7 +34,7 @@ function WorkspaceSessionLoading() {
 }
 
 function AdministrativeArea() {
-  const auth = useAuth(), guard = usePurchaseGuard();
+  const auth = useAuth(), guard = useUnsavedChanges();
   const session = auth.session!;
   const logout = async (origin?: HTMLElement) => { guard.request(() => { void auth.logout(); }, origin ?? null); };
   return <AdministrativeLayout account={session.account} expiresAt={session.expiresAt} logout={logout}>
@@ -57,19 +50,7 @@ function AdministrativeArea() {
       <Route path="/administracion/personal" element={<Personnel />} />
       <Route path="/administracion/personal/comision" element={<ServiceCommission />} />
       <Route path="/administracion/personal/permiso" element={<LeaveRequest />} />
-      <Route element={<AssetsLayout />}>
-        <Route path="/administracion/bienes" element={<Inventory />} />
-        <Route path="/administracion/bienes/entregas" element={<Deliveries />} />
-        <Route path="/administracion/bienes/entregas/:id" element={<Deliveries />} />
-        <Route path="/administracion/bienes/prestamos" element={<Loans />} />
-        <Route path="/administracion/bienes/prestamos/:id" element={<Loans />} />
-        <Route path="/administracion/bienes/responsables" element={<People />} />
-        <Route path="/administracion/bienes/:id" element={<Inventory />} />
-      </Route>
-      <Route path="/administracion/bienes/nuevo" element={<AssetForm key="new" />} />
-      <Route path="/administracion/bienes/entregas/nueva" element={<DeliveryCreate />} />
-      <Route path="/administracion/bienes/prestamos/nuevo" element={<LoanCreate />} />
-      <Route path="/administracion/bienes/:id/editar" element={<AssetForm key="edit" />} />
+      {rutasDeBienes()}
       <Route path="*" element={<Navigate to="/administracion" replace />} />
     </Routes>
   </AdministrativeLayout>;
@@ -97,6 +78,6 @@ export function App() {
     <Login checking={checking} />
     {!checking && !matchPath('/login', pathname) && <Navigate to="/login" replace />}
   </>;
-  if (auth.status === 'authenticated' && auth.session && ['administrativo', 'administrador'].includes(auth.session.account.role)) return <PurchaseGuardProvider key={auth.session.account.id}><AdministrativeArea /></PurchaseGuardProvider>;
+  if (auth.status === 'authenticated' && auth.session && ['administrativo', 'administrador'].includes(auth.session.account.role)) return <UnsavedChangesProvider key={auth.session.account.id}><AdministrativeArea /></UnsavedChangesProvider>;
   return <AccessLayout>{content}</AccessLayout>;
 }

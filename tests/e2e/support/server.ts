@@ -4,14 +4,14 @@ import { resolve } from 'node:path';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createTestPool, closeTestPool } from '../../integration/support/postgres.js';
 import { createDemoCredentials, prepareDemoAccounts, prepareDemoStudentAccounts } from '../../../db/seeds/auth-demo.js';
-import { buildAcademicApp } from '../../../apps/api/src/app.js';
-import { AcademicRepository } from '../../../apps/api/src/modules/academic/repositories/academic.js';
-import { AuthRepository } from '../../../apps/api/src/modules/auth/repositories/auth.js';
-import { AuthService } from '../../../apps/api/src/modules/auth/services/auth.js';
+import { crearAplicacionApi } from '../../../apps/api/src/app.js';
+import { AcademicRepository } from '../../../apps/api/src/modules/academico/repositories/academic.js';
+import { AuthRepository } from '../../../apps/api/src/modules/acceso/repositories/auth.js';
+import { AuthService } from '../../../apps/api/src/modules/acceso/services/auth.js';
 import { loadCatalog, readCatalog } from '../../../db/seeds/load-academic.js';
 import { createAcademicDemoAccounts, academicDemoStudents } from '../../../db/seeds/academic-fixtures.js';
 import { seedAcademicDemo } from '../../../db/seeds/academic-demo.js';
-import { PurchaseRepository } from '../../../apps/api/src/modules/purchases/repositories/purchases.js';
+import { PurchaseRepository } from '../../../apps/api/src/modules/compras/repositories/purchases.js';
 
 process.env.APP_ENV = 'test';
 process.env.CENIT_PURCHASE_SHEETS_SYNC_ENABLED = 'false';
@@ -32,7 +32,7 @@ const root = resolve('tmp/e2e-auth');
 const migrationFile = resolve(root, `migration-${suffix}`);
 const credentialsFile = resolve(root, 'credentials.json');
 let pool: ReturnType<typeof createTestPool> | undefined;
-let app: ReturnType<typeof buildAcademicApp> | undefined;
+let app: ReturnType<typeof crearAplicacionApi> | undefined;
 let webProcess: ChildProcess | undefined;
 let closing = false;
 let shutdownTimer: ReturnType<typeof setInterval> | undefined;
@@ -89,7 +89,7 @@ async function main() {
     // The child receives only runtime credentials; migration credentials are no longer needed.
   } else {
     rmSync(migrationFile, { force: true });
-    app = buildAcademicApp({ purchaseCapabilities: { sheetsSyncEnabled: false }, repository: new AcademicRepository(pool), purchases: new PurchaseRepository(pool), auth: {
+    app = crearAplicacionApi({ purchaseCapabilities: { sheetsSyncEnabled: false }, repositorioAcademico: new AcademicRepository(pool), purchases: new PurchaseRepository(pool), auth: {
       service: new AuthService(new AuthRepository(pool)), config: { cookieSecure: false, allowedOrigins: ['http://127.0.0.1:5174'] },
     } });
     // Browser scenarios share one proxy IP. Only this disposable server gets a

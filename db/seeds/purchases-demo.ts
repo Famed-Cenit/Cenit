@@ -5,8 +5,8 @@ import type { Pool } from 'pg';
 import type { CreatePurchase } from '@cenit/contracts/purchases';
 import { itemFromAccount, rutCheckDigit } from '../../packages/contracts/src/purchases/suggestions.js';
 import { createPool, databaseUrl } from '../../apps/api/src/infrastructure/database/connection.js';
-import { PurchaseService } from '../../apps/api/src/modules/purchases/services/purchases.js';
-import { PurchaseRepository } from '../../apps/api/src/modules/purchases/repositories/purchases.js';
+import { PurchaseService } from '../../apps/api/src/modules/compras/services/purchases.js';
+import { PurchaseRepository } from '../../apps/api/src/modules/compras/repositories/purchases.js';
 import { ApiError } from '../../apps/api/src/infrastructure/errors.js';
 import { privateDemoCredentials } from './auth-demo.js';
 

@@ -30,3 +30,7 @@ export function displayDateTime(value: string) {
   const parts = instantParts(value);
   return parts ? `${parts.day}/${parts.month}/${parts.year}, ${parts.hour}:${parts.minute}` : value;
 }
+
+export const diaEnSantiago = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+const dayNumber = (value: string) => Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))) / 86_400_000;
+export const diasDesdeHoyEnSantiago = (value: string) => dayNumber(value) - dayNumber(diaEnSantiago());

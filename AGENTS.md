@@ -6,7 +6,7 @@ Cenit es un monolito modular para la Facultad de Medicina de la UCN. El proyecto
 
 - Leer [CONTRIBUTING.md](CONTRIBUTING.md), revisar Git y conservar el trabajo existente.
 - Consultar la tarea y sus asignaciones vigentes en Jira. Trabajar sólo en el alcance solicitado; registrar las dependencias ajenas sin asumir su implementación ni su cierre.
-- Antes de modificar una funcionalidad, leer su sección de Arquitectura y sus contratos/código. Para operaciones, consultar [entorno local](deploy/LOCAL.md), [Azure](deploy/azure/README.md) o [servidor anterior](deploy/README.md), según el destino.
+- Antes de modificar una funcionalidad, leer su sección de Arquitectura y sus contratos/código. Para operaciones, consultar [entorno local](deploy/LOCAL.md), [AWS](deploy/aws/README.md) o [servidor anterior](deploy/README.md), según el destino. Los procedimientos de Azure siguen en su [guía de referencia](deploy/azure/README.md).
 - Identificar resultado observable, archivos afectados y comprobaciones necesarias antes de editar. Explicar y consultar contradicciones que afecten alcance, permisos o reglas de negocio; continuar el trabajo independiente.
 - Usar los mismos prefijos del equipo (`feat/`, `fix/`, `test/`, `docs/`). No crear tickets, PR, merges, mensajes a compañeros o cambios de Jira sin autorización explícita.
 - En los commits y PR autorizados, usar la identidad Git/GitHub configurada por la persona responsable. No añadir a Codex ni a otros asistentes como autores, coautores o contribuidores, incluidos los trailers `Co-authored-by` y las menciones de crédito en el PR.
@@ -43,6 +43,6 @@ Cenit es un monolito modular para la Facultad de Medicina de la UCN. El proyecto
 
 ## Entrega y operación
 
-`develop` integra y entrega staging; `main` entrega producción de la demostración. Mantener PR, revisión independiente y CI sobre el SHA integrado. Las imágenes se verifican y fijan por digest; runtime y migrador usan secretos distintos. Las actualizaciones habituales se realizan mediante Actions/Azure, no con builds o `git pull` manuales en la VM.
+`develop` integra y entrega staging; `main` entrega producción de la demostración. Mantener PR, revisión independiente y CI sobre el SHA integrado. Las imágenes se verifican y fijan por digest; runtime y migrador usan secretos distintos. Las actualizaciones habituales se realizan mediante GitHub Actions y AWS, no con builds o `git pull` manuales en la VM.
 
 No retirar el servidor anterior antes de verificar respaldo, transferencia y recorridos; no tocar Zableke/Jenkins ni servicios ajenos. No borrar volúmenes, hacer prune global o restaurar datos automáticamente para recuperar una imagen. Un bootstrap, un workflow versionado o un timer en espera no acreditan una entrega operativa.
