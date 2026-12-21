@@ -8,7 +8,7 @@ const credits = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
 
 /**
  * Counts what the record already says; it does not infer prerequisites or project progress.
- * SCT are shown only when every course in the plan has credits, so the bar never rests on guesses.
+ * The bar is shown only when every course in the plan has credits, so it never rests on guesses.
  */
 export function StudentProgressSummary({ plan, progress, onClear }: { plan: AcademicPlan; progress: ProgressResponse['data']; onClear?: () => void }) {
   const status = new Map(progress.courses.map(course => [course.code, course.status]));
@@ -23,17 +23,18 @@ export function StudentProgressSummary({ plan, progress, onClear }: { plan: Acad
       {onClear && <button type="button" className="cenit-button cenit-button--icon academic-student-summary__clear" aria-label="Ver sólo catálogo" onClick={onClear}><XIcon size={14} aria-hidden="true" /></button>}
     </div>
     <div className="academic-student-card academic-student-summary__credits">
-      {imported ? <>
-        <p>Historial parcial · Catálogo {source?.catalog}</p>
-        {source?.totalRows === 0 && <p>Sin registros de historial para este estudiante.</p>}
-      </> : known && total > 0 ? <>
-        <p><span>Créditos SCT aprobados</span><span><strong>{credits.format(passed)}</strong> de {credits.format(total)}</span></p>
-        <div className="academic-student-summary__bar" role="img" aria-label={`${credits.format(passed)} de ${credits.format(total)} créditos aprobados; ${credits.format(ongoing)} en curso`}><i data-status="passed" style={{ width: `${passed / total * 100}%` }} /><i data-status="inProgress" style={{ width: `${ongoing / total * 100}%` }} /></div>
+      {known && total > 0 ? <>
+        <p><span>SCT aprobados</span><span><strong>{credits.format(passed)}</strong> de {credits.format(total)}</span></p>
+        <div className="academic-credits-hover" tabIndex={0} aria-label={`${credits.format(passed)} SCT aprobados; ${credits.format(ongoing)} SCT en curso`}>
+          <div className="academic-student-summary__bar" role="img" aria-label={`${credits.format(passed)} de ${credits.format(total)} créditos aprobados; ${credits.format(ongoing)} en curso`}><i data-status="passed" style={{ width: `${passed / total * 100}%` }} /><i data-status="inProgress" style={{ width: `${ongoing / total * 100}%` }} /></div>
+          <span className="academic-credits-tooltip" aria-hidden="true">{credits.format(passed)} aprobados · {credits.format(ongoing)} en curso</span>
+        </div>
       </> : <p>Créditos no informados</p>}
+      {imported && source?.totalRows === 0 && <p>Sin registros de historial para este estudiante.</p>}
     </div>
     <div className="academic-student-card">
       {/* Each count carries the status color, so it doubles as the legend for the board. */}
-      <ul className="academic-student-summary__counts" aria-label="Asignaturas por estado">{order.filter(key=>key!=='unknown' || imported).map(key => <li key={key} data-status={key}><span className={`academic-progress-dot academic-progress-dot--${key}`} aria-hidden="true" /><strong>{counts[key]}</strong><span>{progressLabels[key].toLocaleLowerCase('es-CL').replace(/a$/, counts[key] === 1 ? 'a' : 'as')}</span></li>)}</ul>
+      <ul className="academic-student-summary__counts" aria-label="Asignaturas por estado">{order.filter(key=>key!=='unknown' || (imported && counts.unknown > 0)).map(key => <li key={key} data-status={key}><span className={`academic-progress-dot academic-progress-dot--${key}`} aria-hidden="true" /><strong>{counts[key]}</strong><span>{progressLabels[key].toLocaleLowerCase('es-CL').replace(/a$/, counts[key] === 1 ? 'a' : 'as')}</span></li>)}</ul>
     </div>
   </section>;
 }

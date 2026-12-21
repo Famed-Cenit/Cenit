@@ -100,7 +100,7 @@ it('refuses the demo destination before writing',async()=>{
   await expect(loadArgosPilot(pool,payload,'cenit_demo')).rejects.toThrow('piloto');
   expect((await pool.query('SELECT count(*)::int n FROM cenit.accounts')).rows[0].n).toBe(0);
 });
-it('imports once, preserves evidence and marks absent history unknown',async()=>{
+it('imports once, preserves evidence and marks absent attempts not taken',async()=>{
   expect((await loadArgosPilot(pool,payload,database)).status).toBe('loaded');
   const account=(await pool.query('SELECT id,role,password_hash FROM cenit.accounts')).rows[0];
   expect(account.role).toBe('estudiante');expect(account.password_hash).toBeNull();
@@ -111,8 +111,14 @@ it('imports once, preserves evidence and marks absent history unknown',async()=>
   expect(Value.Check(ProgressResponseSchema,progress)).toBe(true);
   expect(progress!.data.origin).toBe('imported');
   expect(progress!.data.importSummary).toMatchObject({totalRows:3,projectedAttempts:1,excludedRows:1,unmappedRows:1});
-  expect(progress!.data.courses.filter(c=>c.status==='unknown')).toHaveLength(51);
+  expect(progress!.data.otherCourses).toMatchObject([{code:'SIN-MAPA',status:'inProgress',attemptCount:1}]);
+  expect(progress!.data.courses.filter(c=>c.status==='notTaken')).toHaveLength(51);
   expect(progress!.data.courses[0]!.attempts[0]!.grade).toBe('5,2');
+  await pool.query(`INSERT INTO cenit.academic_import_records(id,batch_id,student_id,source_id,source_course,period,source_status,grade,excluded,disposition)
+    SELECT gen_random_uuid(),batch_id,student_id,'ffffffffffffffffffffffff','FICT-01','202710','APROBADO',10,false,'conflict' FROM cenit.academic_import_students WHERE student_id=$1`,[studentId]);
+  const conflicted=await repository.progress(studentId!);
+  expect(conflicted!.data.courses[0]).toMatchObject({status:'unknown',attemptCount:1});
+  await pool.query("DELETE FROM cenit.academic_import_records WHERE source_id='ffffffffffffffffffffffff'");
   expect((await loadArgosPilot(pool,payload,database)).status).toBe('unchanged');
   expect((await pool.query('SELECT count(*)::int n FROM cenit.accounts')).rows[0].n).toBe(1);
 });

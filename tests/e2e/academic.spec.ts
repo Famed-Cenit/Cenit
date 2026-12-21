@@ -5,6 +5,28 @@ import { relationPlan, relationProgress } from './support/academic-relations.js'
 
 const courses = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Ver asignatura:/ });
 
+test('muestra el ramo de otra malla en su semestre sin declararlo equivalente', async ({page}) => {
+  const current={...relationPlan,version:'argos-202610-r2',isExample:false};
+  const oldCourse={...relationPlan.courses[0]!,code:'ANT-001',officialCode:'OLD-001',name:'BIOESTADÍSTICA ANTIGUA',semester:2,semesterEnd:2,prerequisites:{kind:'pending',description:'Pendiente de revisión'}};
+  const old={...relationPlan,version:'argos-201810',isExample:false,courses:[oldCourse],prerequisiteEdges:[]};
+  const progress={...relationProgress,origin:'imported',plan:{planId:current.planId,version:current.version},
+    importSummary:{catalog:'202610',status:'partial',totalRows:1,projectedAttempts:0,excludedRows:0,unmappedRows:1,conflictRows:0},
+    courses:current.courses.map((course,index)=>({code:course.code,status:index===0?'passed':'notTaken',attemptCount:index===0?1:0,passingGrade:index===0?'6':null,attempts:index===0?[{attemptNumber:1,status:'passed',grade:'6'}]:[]})),
+    otherCourses:[{code:'OLD-001',status:'passed',attemptCount:1,passingGrade:'5',attempts:[{attemptNumber:1,status:'passed',grade:'5'}]}]};
+  await page.route('**/api/v1/academic/plans',route=>route.fulfill({json:{data:[{planId:current.planId,name:current.name,versions:[{version:current.version,isExample:false},{version:old.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/*',route=>route.fulfill({json:{data:route.request().url().endsWith(old.version)?old:current}}));
+  await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:progress}}));
+  await login(page,'estudiante');
+  const card=page.getByRole('button',{name:/Bioestadística antigua, malla antigua/});
+  await expect(page.getByRole('region',{name:'Asignaturas por semestre'}).getByRole('region',{name:'Semestre II'}).locator('[data-course-code="ANT-001"]')).toContainText('Malla antigua');
+  await expect(card).toContainText('Aprobada');
+  const baseCredits=current.courses.reduce((total,course)=>total+(course.credits ?? 0),0);
+  await expect(page.getByRole('img',{name:`${current.courses[0]!.credits} de ${baseCredits} créditos aprobados; 0 en curso`})).toBeVisible();
+  await card.click();
+  await expect(page.getByRole('dialog')).toContainText('Nota 5');
+  await expect(page.getByRole('dialog')).toContainText('SCT');
+});
+
 test('conexiones muestra lo anterior, este ramo y lo siguiente sin duplicar ni marcar indirectas', async ({page}) => {
   await login(page,'estudiante');
   await page.getByRole('button',{name:'Ver asignatura: Inocuidad alimentaria',exact:true}).click();
@@ -54,6 +76,7 @@ test('estudiante del plan antiguo ve su catálogo aunque la malla actual esté p
   await expect(courses(page)).toHaveCount(legacy.courses.length);
   await expect(page.getByRole('button',{name:/^Malla previsualizada:/})).toHaveCount(0);
   await expect(page.getByLabel('Malla previsualizada',{exact:true})).toHaveText('Malla antigua · 201810');
+  await expect(page.getByText('SCT aprobados',{exact:true})).toBeVisible();
   await expect(courses(page).first()).toContainText('Anatomía y morfología');
   await expect(page.getByRole('region',{name:'Avance curricular',exact:true})).toContainText('Sin registros de historial para este estudiante.');
   await courses(page).first().click();
@@ -151,10 +174,9 @@ test('piloto importado usa su catálogo y distingue historial ausente', async ({
   await page.route('**/api/v1/academic/plans/*/versions/*',route=>route.fulfill({json:{data:route.request().url().endsWith(importedPlan.version)?importedPlan:{...relationPlan,version:'diagrama-r2'}}}));
   await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:importedProgress}}));
   await login(page,'estudiante');
-  await expect(page.getByText('Historial parcial · Catálogo 202610',{exact:true})).toBeVisible();
   await expect(page.getByText(/registros excluidos|no significa no cursada/)).toHaveCount(0);
   await expect(page.locator('.academic-progress-dot--unknown')).not.toHaveCount(0);
-  await expect(page.getByText('Créditos SCT aprobados',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('SCT aprobados',{exact:true})).toBeVisible();
   await expect(page.locator('.academic-course--unknown .academic-progress-badge')).toHaveCount(0);
   await expect(courses(page).first().locator('.academic-course__name')).toHaveText('Nutr. clínica: adulto y mayores');
   await expect(courses(page).nth(1).locator('.academic-course__name')).toHaveText('Inocuidad alimentaria');

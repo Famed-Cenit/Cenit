@@ -213,6 +213,16 @@ Se listan todas las opciones registradas, aunque no aparezcan cursadas. Los cont
 
 ## Cobertura de historiales, sin datos personales
 
+### Revisión de códigos pendientes entre ambas mallas
+
+El cotejo local de los 208 registros sin correspondencia de los lotes cargados encontró 67 del catálogo 201810 (27 opciones de un solo bloque sin cotejo completo y 40 códigos fuera de malla y opciones) y 141 de 202610 (cinco opciones compartidas y 136 códigos fuera de malla y opciones). De los 141, 117 usan directamente un código de la malla antigua; ocho de los 67 antiguos usan un código directo de la nueva. Ninguno de los 208 tenía una referencia explícita al otro código en los campos de equivalencias de los cursos del respaldo. La coincidencia de código identifica un ramo del catálogo de origen, pero no demuestra convalidación para la matrícula de destino.
+
+El contraste por nombre propone preguntas, no equivalencias: Bioestadística I y II del catálogo 201810 tienen dos créditos cada una, mientras Bioestadística de 202610 tiene tres; sus nombres se parecen, pero esto no demuestra si se convalidan por separado o en conjunto. También «Inglés 3» se parece textualmente a «Inglés 1», ejemplo de una coincidencia que no debe tratarse como equivalencia. Las correspondencias, su vigencia y su aplicación individual requieren confirmación académica. Los agregados no identifican estudiantes ni sustituyen esa validación.
+
+En los 67 registros antiguos, 37 usan códigos sin definición en la colección `courses`; siete coinciden con una fila de avance en estudiante, curso y período, pero no superan la comparación completa del cotejador. En los 141 nuevos, ocho usan códigos sin definición. Una comparación textual exploratoria encontró nombres parecidos para 34 registros nuevos, sin comprobar equivalencia; incluye 14 de Bioestadística I, 11 de Bioestadística II, ocho de Inglés 3 y uno de Introducción a la Enfermería. En el piloto, 19 estudiantes del catálogo antiguo y 24 del nuevo tienen al menos un registro sin correspondencia; dos estudiantes del nuevo no tienen filas de historial. Son conteos del respaldo y de la carga local, no evidencia de que las ausencias representen convalidaciones.
+
+La presentación híbrida muestra por código los intentos inequívocos de la otra malla en su semestre de origen, con una marca visual. Los registros que no tienen un código único en el otro catálogo y los conflictos siguen pendientes. Las asignaturas sin intento para su propio código se presentan como «No cursada», según la aclaración del responsable; un conflicto para ese código conserva «Sin información».
+
 De los 110 estudiantes del catálogo antiguo, 109 tienen filas de historial y uno no tiene filas en esta colección. Hay 5049 filas: 674 excluidas en la fuente y 4375 no excluidas. La ausencia de filas no significa que no haya cursado asignaturas.
 
 | Clasificación de filas no excluidas | Filas |
