@@ -57,7 +57,19 @@
   --color-place: #764b2b;
   --color-place-soft: #fffaf6;
   --color-place-line: #e7d8cb;
-  --color-chart-bar: #a5b4d8;
+  /* Paleta de gráficos: del azul de Cenit (más gasto) a celestes limpios (menos), sin tonos grisáceos al medio. */
+  --color-board-1: #1f2e66;
+  --color-board-2: #2f468c;
+  --color-board-3: #405ca9;
+  --color-board-4: #506fc0;
+  --color-board-5: #7797de;
+  --color-board-6: #9bb4ea;
+  --color-board-7: #c2d2f4;
+  --color-board-8: #e9effc;
+  --color-board-ink: #1c2033;
+  /* Barras de los gráficos y, en `strong`, la que se destaca y las cabeceras de las fichas de cuenta. */
+  --color-chart-bar: var(--color-board-7);
+  --color-chart-strong: var(--color-board-4);
   --color-avatar-from: #91a2de;
   --color-avatar-via: #cfb9e4;
   --color-avatar-to: #eab9c9;
@@ -103,4 +115,19 @@
 @layer base {
   body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
   :where(a, button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+}
+
+/* Con el mouse no queda el recuadro de foco; los campos de texto conservan el suyo (ver shared/lib/focus-ring). */
+:root[data-pointer] :focus-visible:not(input, textarea, [contenteditable="true"]) { outline: none; }
+
+/* Barra de desplazamiento sutil y siempre visible: avisa que la lista trae más filas de las que caben. Sólo aparece
+   cuando hay algo que desplazar. `.admin-content` define `scrollbar-color`, que se hereda y anula ::-webkit-scrollbar:
+   se restablece aquí para que el navegador no la oculte (macOS la deja flotante y escondida). Firefox usa lo estándar. */
+.home-fit__scroll, .home-project-options, .assets-scroll { scrollbar-color: auto; scrollbar-width: auto; }
+.home-fit__scroll::-webkit-scrollbar, .home-project-options::-webkit-scrollbar, .assets-scroll::-webkit-scrollbar { width: 8px; }
+.home-fit__scroll::-webkit-scrollbar-track, .home-project-options::-webkit-scrollbar-track, .assets-scroll::-webkit-scrollbar-track { background: transparent; }
+.home-fit__scroll::-webkit-scrollbar-thumb, .home-project-options::-webkit-scrollbar-thumb, .assets-scroll::-webkit-scrollbar-thumb { border-radius: 4px; background: color-mix(in srgb, var(--color-ink-subtle) 40%, transparent); }
+.home-fit__scroll::-webkit-scrollbar-thumb:hover, .home-project-options::-webkit-scrollbar-thumb:hover, .assets-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-ink-subtle); }
+@supports not selector(::-webkit-scrollbar) {
+  .home-fit__scroll, .home-project-options, .assets-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-ink-subtle) 40%, transparent) transparent; }
 }

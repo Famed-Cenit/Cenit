@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { normalizeRutSearch, formatAcademicGrade } from '../../apps/api/src/modules/academic/services/progress.js';
+import { normalizeRutSearch, formatAcademicGrade } from '../../apps/api/src/modules/academico/services/progress.js';
 import type { Attempt } from '@cenit/contracts/academic';
 import { AttemptSchema, isValidRut, formatRutInput } from '@cenit/contracts/academic';
 import { Value } from '@sinclair/typebox/value';

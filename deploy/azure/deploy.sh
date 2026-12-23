@@ -11,9 +11,10 @@ install -d -m 700 "$root" "$root/backups"
 cd "$root"
 dc() { docker compose --env-file .env -f compose.yaml "$@"; }
 registry=$(mktemp -d /run/cenit-registry.XXXXXX)
-activated=false
 configured=false
 caddy_configured=false
+migration_started=false
+app_stopped=false
 recover() {
   result=$?
   trap - EXIT
@@ -23,11 +24,21 @@ recover() {
     systemctl reload caddy || echo 'Caddy recovery requires inspection.' >&2
   fi
   if (( result != 0 )) && $configured; then
-    if [[ -f previous.env && -f previous.compose.yaml ]]; then
+    if $migration_started; then
+      python3 - "$CENIT_COMMIT" "$CENIT_APP_IMAGE" <<'PY'
+import json,sys
+from pathlib import Path
+Path('recovery-required.json.tmp').write_text(json.dumps({
+    'commit': sys.argv[1], 'image': sys.argv[2], 'reason': 'schema-may-have-changed'
+})+'\n')
+Path('recovery-required.json.tmp').replace('recovery-required.json')
+PY
+      echo 'Migration may have committed; preserving candidate config and blocking later deliveries until recovery is verified.' >&2
+    elif [[ -f previous.env && -f previous.compose.yaml ]]; then
       cp previous.env .env
       cp previous.compose.yaml compose.yaml
-      if $activated; then
-        dc up -d --pull never --wait --wait-timeout 180 app || echo 'Recovery requires inspection.' >&2
+      if $app_stopped; then
+        dc up -d --pull never --wait --wait-timeout 180 app || echo 'Previous application requires inspection.' >&2
       fi
     else
       dc stop app ocr || true
@@ -36,6 +47,9 @@ recover() {
   exit "$result"
 }
 trap recover EXIT
+trap 'exit 143' TERM
+[[ ! -f recovery-required.json ]] || { echo 'Verify and complete the recorded schema recovery before another delivery.' >&2; exit 1; }
+[[ ! -f migration-blocked ]] || { echo 'Inspect the previous interrupted/failed migration before retrying.' >&2; exit 1; }
 # Each environment has an independent sequence; older queued runs cannot replace newer ones.
 if [[ -f current.json ]]; then
   installed=$(python3 -c 'import json; print(json.load(open("current.json"))["runNumber"])')
@@ -54,7 +68,6 @@ PY
   fi
 fi
 [[ $(df -Pk "$root" | awk 'NR==2 {print $4}') -ge 4194304 ]]
-[[ ! -f migration-blocked ]] || { echo 'Inspect the previous interrupted/failed migration before retrying.' >&2; exit 1; }
 printf '%s' "$registry_token" | docker --config "$registry" login ghcr.io --username "$CENIT_ACTOR" --password-stdin >/dev/null
 unset registry_token
 docker --config "$registry" pull "$CENIT_APP_IMAGE"
@@ -92,15 +105,30 @@ EOF
 dc config --quiet
 dc pull db
 dc up -d --wait --wait-timeout 180 db
+trusted_proxy_ip=$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' "cenit-${CENIT_ENV}_default")
+python3 - "$trusted_proxy_ip" <<'PY'
+import ipaddress,sys
+from pathlib import Path
+address = ipaddress.ip_address(sys.argv[1])
+path = Path('.env')
+lines = [line for line in path.read_text().splitlines() if not line.startswith('CENIT_TRUSTED_PROXY_IP=')]
+lines.append('CENIT_TRUSTED_PROXY_IP='+str(address))
+path.write_text('\n'.join(lines)+'\n')
+PY
+dc config --quiet
+running_app=$(dc ps -q --status running app)
+if [[ -n $running_app ]]; then
+  app_stopped=true
+  dc stop app
+fi
 backup="backups/$CENIT_RUN_NUMBER-$(date -u +%Y%m%dT%H%M%SZ).dump"
 dc exec -T db pg_dump -U cenit_admin -d cenit_demo -Fc > "$backup.partial"
 dc exec -T db pg_restore --list < "$backup.partial" >/dev/null
 mv "$backup.partial" "$backup"
 # No seeds, no data restoration and no retry of a failed migration in this invocation.
 touch migration-blocked
+migration_started=true
 dc run --rm --no-deps migrate
-rm migration-blocked
-activated=true
 dc up -d --pull never --wait --wait-timeout 180 app
 curl --fail --silent "http://127.0.0.1:$CENIT_HTTP_PORT/health/ready" | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ready"}'
 curl --fail --silent "http://127.0.0.1:$CENIT_HTTP_PORT/login" -o /dev/null
@@ -119,4 +147,6 @@ data['runNumber'] = int(os.environ['CENIT_RUN_NUMBER'])
 Path('current.json.tmp').write_text(json.dumps(data)+'\n')
 Path('current.json.tmp').replace('current.json')
 PY
+rm migration-blocked
+migration_started=false
 echo "Cenit $CENIT_ENV ready at $CENIT_ORIGIN; account/data preparation is separate."

@@ -1,0 +1,13 @@
+[Unit]
+Description=Encrypted database backup for Cenit %i
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cenit/%i
+EnvironmentFile=/etc/cenit/backup/%i.env
+ExecStart=/usr/bin/flock --wait 1200 /run/lock/cenit-aws.lock /usr/bin/bash /usr/local/lib/cenit/backup.sh --scheduled %i
+TimeoutStartSec=40min
+UMask=0077

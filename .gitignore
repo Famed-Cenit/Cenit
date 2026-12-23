@@ -4,7 +4,18 @@
 !.env.example
 *.pem
 *.key
-.local/
+# Keep only the empty Argos input folders; every other local file stays private.
+.local/*
+!.local/academic/
+.local/academic/*
+!.local/academic/argos/
+.local/academic/argos/*
+!.local/academic/argos/original/
+!.local/academic/argos/extracted/
+.local/academic/argos/original/*
+.local/academic/argos/extracted/*
+!.local/academic/argos/original/.gitkeep
+!.local/academic/argos/extracted/.gitkeep
 
 # Dependencies and generated output
 node_modules/

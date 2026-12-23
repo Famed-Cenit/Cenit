@@ -1,37 +1,42 @@
 import Fastify from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { ApiError } from './infrastructure/errors.js';
-import { authRoutes, SESSION_COOKIE, type AuthConfig } from './modules/auth/routes/index.js';
-import type { AuthService } from './modules/auth/services/auth.js';
-import type { GoogleService } from './modules/auth/services/google.js';
-import { academicRoutes, type AuthenticateAcademic } from './modules/academic/routes/index.js';
-import { AcademicService, type AcademicReadRepository } from './modules/academic/services/academic.js';
+import { authRoutes, SESSION_COOKIE, type AuthConfig } from './modules/acceso/routes/index.js';
+import type { Authenticate } from './modules/acceso/services/principal.js';
+import type { AuthService } from './modules/acceso/services/auth.js';
+import type { GoogleService } from './modules/acceso/services/google.js';
+import { academicRoutes } from './modules/academico/routes/index.js';
+import { AcademicService, type AcademicReadRepository } from './modules/academico/services/academic.js';
 
-import { PurchaseRepository } from './modules/purchases/repositories/purchases.js';
-import { PurchaseService } from './modules/purchases/services/purchases.js';
-import { purchaseRoutes } from './modules/purchases/routes/index.js';
-import { personnelRoutes } from './modules/personnel/routes/index.js';
-import { assetRoutes } from './modules/assets/routes/index.js';
-import type { AssetRepository } from './modules/assets/repositories/assets.js';
+import { PurchaseRepository } from './modules/compras/repositories/purchases.js';
+import { PurchaseService } from './modules/compras/services/purchases.js';
+import { purchaseRoutes } from './modules/compras/routes/index.js';
+import { personnelRoutes } from './modules/personal/routes/index.js';
+import type { PersonnelRepository } from './modules/personal/repository.js';
+import { registrarRutasBienes } from './modules/bienes/routes/index.js';
+import type { RepositorioBienes } from './modules/bienes/repositories/bienes.js';
 import { registerFrontend } from './infrastructure/plugins/frontend.js';
-import type { ExtractionService } from './modules/purchases/services/extractions.js';
+import type { ExtractionService } from './modules/compras/services/extractions.js';
 import type { PurchaseCapabilities } from '@cenit/contracts/purchases';
-import { defaultPurchaseCapabilities } from './modules/purchases/services/config.js';
-import type { PurchaseSheetsRepository } from './modules/purchases/repositories/sheets.js';
-import type { CaptureReceipts } from './modules/purchases/services/capture-receipts.js';
+import { defaultPurchaseCapabilities } from './modules/compras/services/config.js';
+import type { PurchaseSheetsRepository } from './modules/compras/repositories/sheets.js';
+import { usersRoutes } from './modules/acceso/routes/users.js';
+import type { UsersRepository } from './modules/acceso/repositories/users.js';
+import type { CaptureReceipts } from './modules/compras/services/capture-receipts.js';
 
-export function buildAcademicApp(options: { repository: AcademicReadRepository; purchases?: PurchaseRepository; assets?: AssetRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: AuthenticateAcademic; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
+const normalizeAddress = (address: string) => address.toLowerCase().replace(/^::ffff:/, '');
+
+export function crearAplicacionApi(options: { repositorioAcademico: AcademicReadRepository; purchases?: PurchaseRepository; assets?: RepositorioBienes; personnel?: PersonnelRepository; users?: UsersRepository; purchaseCapabilities?: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService; captureReceipts?: CaptureReceipts; frontendRoot?: string; authenticate?: Authenticate; trustedProxyAddresses?: string[]; auth?: { service: AuthService; config: AuthConfig; google?: GoogleService } }) {
   if (options.auth && options.authenticate) throw new Error('No combinar sesión real con adaptador de identidad de prueba.');
-  const app = Fastify({ bodyLimit: 128 * 1024, genReqId: () => randomUUID(), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
-  // Query-only coercion keeps HTTP pagination usable without accepting role/body coercion.
-  app.addHook('preValidation', async request => {
-    if (request.routeOptions.url !== '/api/v1/academic/students') return;
-    const query = request.query as Record<string, unknown>;
-    query.page ??= 1; query.pageSize ??= 20;
-    for (const key of ['page', 'pageSize']) if (typeof query[key] === 'string' && /^[1-9][0-9]*$/.test(query[key])) query[key] = Number(query[key]);
-  });
+  const trustedProxyAddresses = new Set((options.trustedProxyAddresses ?? []).map(address => {
+    if (isIP(address) === 0) throw new Error('CENIT_TRUSTED_PROXY_IP inválida.');
+    return normalizeAddress(address);
+  }));
+  const trustProxy = trustedProxyAddresses.size ? (address: string, hop: number) => hop === 0 && trustedProxyAddresses.has(normalizeAddress(address)) : false;
+  const app = Fastify({ bodyLimit: 128 * 1024, trustProxy, genReqId: () => randomUUID(), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   app.addHook('onSend', async (request, reply) => { reply.header('X-Request-Id', request.id); reply.header('Cache-Control', 'no-store'); });
   app.setErrorHandler((error: Error & { validation?: unknown; code?: string }, request, reply) => {
     let status = 500; let code = 'INTERNAL_ERROR'; let message = 'No fue posible completar la solicitud.';
@@ -49,13 +54,14 @@ export function buildAcademicApp(options: { repository: AcademicReadRepository; 
     app.register(rateLimit, { global: false, errorResponseBuilder: () => Object.assign(new Error('Rate limit'), { code: 'AUTH_RATE_LIMIT', statusCode: 429 }) });
     app.register(authRoutes, { prefix: '/api/v1/auth', ...options.auth });
   }
-  const authenticate: AuthenticateAcademic = options.auth ? async request => {
+  const authenticate: Authenticate = options.auth ? async request => {
     const session = await options.auth!.service.session(request.cookies[SESSION_COOKIE]);
     return session ? { accountId: session.data.account.id, role: session.data.account.role } : null;
   } : options.authenticate ?? (async () => null);
-  app.register(academicRoutes, { prefix: '/api/v1/academic', service: new AcademicService(options.repository), authenticate });
-  app.register(personnelRoutes, { prefix: '/api/v1/personnel', authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
-  if (options.assets) app.register(assetRoutes, { prefix: '/api/v1/assets', repository: options.assets, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
-  if (options.purchases) app.register(purchaseRoutes, { prefix: '/api/v1/purchases', service: new PurchaseService(options.purchases, options.captureReceipts, options.purchaseCapabilities), capabilities: options.purchaseCapabilities ?? defaultPurchaseCapabilities, sheets: options.sheets, extraction: options.extraction, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
+  if (options.users) app.register(usersRoutes, { prefix: '/api/v1/users', repository: options.users, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
+  app.register(academicRoutes, { prefix: '/api/v1/academic', service: new AcademicService(options.repositorioAcademico), authenticate });
+  app.register(personnelRoutes, { prefix: '/api/v1/personnel', authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [], repository: options.personnel });
+  if (options.assets) app.register(registrarRutasBienes, { prefix: '/api/v1/assets', repository: options.assets, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
+  if (options.purchases) app.register(purchaseRoutes, { prefix: '/api/v1/purchases', service: new PurchaseService(options.purchases, options.captureReceipts), capabilities: options.purchaseCapabilities ?? defaultPurchaseCapabilities, sheets: options.sheets, extraction: options.extraction, authenticate, allowedOrigins: options.auth?.config.allowedOrigins ?? [] });
   return app;
 }

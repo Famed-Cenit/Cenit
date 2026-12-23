@@ -6,6 +6,67 @@ import { login } from './support/browser.js';
 
 const endpoint = '**/api/v1/personnel/service-commissions/pdf';
 const section = (page: Page, name: string) => page.getByRole('navigation', { name: 'Secciones' }).getByRole('button').filter({ hasText: name });
+
+test('Personal abre con Compras pendiente y conserva la geometría de las tarjetas', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  let releaseCapabilities!: () => void;
+  const capabilities = new Promise<void>(resolve => { releaseCapabilities = resolve; });
+  await page.route('**/api/v1/purchases/capabilities', async route => {
+    await capabilities;
+    await route.abort().catch(() => {});
+  });
+  let releaseImages!: () => void;
+  const images = new Promise<void>(resolve => { releaseImages = resolve; });
+  await page.route(/\/(?:commission|leave)-template[^/]*\.svg$/, async route => {
+    await images;
+    await route.continue().catch(() => {});
+  });
+  try {
+    await login(page, 'administrativo');
+    await page.getByRole('link', { name: 'Personal', exact: true }).click();
+    const cards = page.locator('.personnel-documents .cenit-form-template');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveAttribute('data-state', 'loading');
+    await expect(cards.last()).toHaveAttribute('data-state', 'loading');
+    const dimensions = () => cards.evaluateAll(items => items.map(el => [el.clientWidth, el.clientHeight]));
+    const waiting = await dimensions();
+    expect(waiting.every(([, height]) => height! > 200)).toBe(true);
+    releaseImages();
+    await expect(cards.first()).toHaveAttribute('data-state', 'ready');
+    await expect(cards.last()).toHaveAttribute('data-state', 'ready');
+    expect(await dimensions()).toEqual(waiting);
+  } finally {
+    releaseCapabilities();
+    releaseImages();
+  }
+});
+
+test('la vista previa de comisión conserva su tamaño mientras carga la plantilla', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  let releaseImage!: () => void;
+  const image = new Promise<void>(resolve => { releaseImage = resolve; });
+  await page.route(/\/commission-template[^/]*\.svg$/, async route => {
+    await image;
+    await route.continue().catch(() => {});
+  });
+  try {
+    // Abrir el formulario directamente evita reutilizar el SVG de la tarjeta de Personal.
+    await login(page, 'administrativo');
+    await page.goto('/administracion/personal/comision');
+    await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
+    const paper = page.getByRole('article', { name: 'Documento de comisión de servicios' });
+    await expect(paper.getByRole('status')).toHaveText('Cargando la plantilla del documento…');
+    const previewHeight = await paper.evaluate(el => el.clientHeight);
+    releaseImage();
+    await expect(paper.getByRole('img')).toBeVisible();
+    expect(await paper.evaluate(el => el.clientHeight)).toBe(previewHeight);
+  } finally {
+    releaseImage();
+  }
+});
+
 async function fillCommission(page: Page, signedIn = false) {
   if (!signedIn) await login(page, 'administrativo');
   await page.goto('/administracion/personal/comision');
@@ -56,9 +117,27 @@ test('comisión: valida con teclado y descarga el PDF real', async ({ page }) =>
   expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
   const content = pdfInstructions(pdf);
   expect(content).toContain('<4D4152CD4120454A454D504C4F> Tj');
-  expect(content).toContain('<424F525241444F52> Tj');
+  expect(content).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
   await expect(page.getByText('María Ejemplo', { exact: true }).first()).toBeVisible();
+  const next = await page.context().newPage();
+  await next.goto('/administracion/personal/permiso');
+  await next.getByLabel('Nombre del funcionario', { exact: true }).fill('ejemplo maria');
+  await next.getByRole('option', { name: /^María Ejemplo.*Facultad ficticia/ }).click();
+  await expect(next.getByLabel('Unidad en que trabaja', { exact: true })).toHaveValue('Facultad ficticia');
+  await expect(next.getByLabel('RUT', { exact: true })).toHaveValue('');
+  const nextCommission = await page.context().newPage();
+  await nextCommission.goto('/administracion/personal/comision');
+  await section(nextCommission, 'Financiamiento').click();
+  for (const [code, value] of Object.entries({ institución: '0001', organización: '02', unidad: '000003', proyecto: '00000004' })) {
+    const input = nextCommission.getByLabel(`Fuente 1, ${code}`, { exact: true });
+    await input.click();
+    await nextCommission.getByRole('option', { name: value, exact: true }).click();
+    await expect(input).toHaveValue(value);
+  }
+  await expect(nextCommission.getByLabel('Fuente 1, porcentaje', { exact: true })).toHaveValue('');
 });
+
+const unprintable = /un carácter que no se puede imprimir en el documento\./;
 
 test('comisión: errores del servidor enfocan el campo y el reintento conserva datos', async ({ page }) => {
   await fillCommission(page);
@@ -70,23 +149,23 @@ test('comisión: errores del servidor enfocan el campo y el reintento conserva d
   await page.getByRole('button', { name: 'Descargar', exact: true }).click();
   expect((await response).status()).toBe(422);
   await expect(page.getByLabel('Nombre completo', { exact: true })).toBeFocused();
-  await expect(page.getByText('Contiene caracteres que no admite el documento.')).toHaveCount(2);
+  await expect(page.getByText(unprintable)).toHaveCount(2);
   await page.getByLabel('Nombre completo', { exact: true }).fill('María Ejemplo');
   await expect(page.getByLabel('Cargo', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText('Contiene caracteres que no admite el documento.')).toHaveCount(1);
+  await expect(page.getByText(unprintable)).toHaveCount(1);
   await section(page, 'Revisión').click();
   await page.getByRole('button', { name: 'Descargar', exact: true }).click();
   await expect(page.getByLabel('Cargo', { exact: true })).toBeFocused();
-  await expect(page.getByText('Contiene caracteres que no admite el documento.')).toHaveCount(1);
+  await expect(page.getByText(unprintable)).toHaveCount(1);
   await page.getByLabel('Cargo', { exact: true }).fill('Docente');
-  await expect(page.getByText('Contiene caracteres que no admite el documento.')).toHaveCount(0);
+  await expect(page.getByText(unprintable)).toHaveCount(0);
   await page.getByLabel('Nombre completo', { exact: true }).fill('X'.repeat(500));
   await section(page, 'Revisión').click();
   const tooLong = page.waitForResponse(resp => resp.url().endsWith('/service-commissions/pdf'));
   await page.getByRole('button', { name: 'Descargar', exact: true }).click();
   expect((await tooLong).status()).toBe(422);
   await expect(page.getByLabel('Nombre completo', { exact: true })).toBeFocused();
-  await expect(page.getByText('El texto no cabe en la plantilla; acórtalo.')).toBeVisible();
+  await expect(page.getByText('El texto no cabe en el documento; acórtalo.')).toBeVisible();
   await expect(page.getByLabel('Nombre completo', { exact: true })).toHaveValue('X'.repeat(500));
   await page.getByLabel('Nombre completo', { exact: true }).fill('María Ejemplo');
   await section(page, 'Revisión').click();
@@ -142,7 +221,7 @@ test('comisión: financiamiento muestra todos los campos en cada ancho', async (
 test('comisión: cancelar una respuesta tardía y revisar la vista previa', async ({ page }) => {
   await fillCommission(page);
   await page.getByRole('button', { name: 'Vista previa', exact: true }).click();
-  await expect(page.getByText('Vista previa aproximada; el documento final se genera al descargar o imprimir.')).toBeVisible();
+  await expect(page.getByText('Vista previa; el documento se genera al descargar o imprimir.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Volver al formulario' }).click();
   let release!: () => void;
@@ -156,9 +235,13 @@ test('comisión: cancelar una respuesta tardía y revisar la vista previa', asyn
     finally { finished(); }
   });
   const pending = page.waitForRequest(endpoint);
+  const actions = page.locator('.personnel-download__actions');
+  const dimensions = () => actions.evaluate(el => [el.clientWidth, el.clientHeight]);
+  const readySize = await dimensions();
   await page.getByRole('button', { name: 'Descargar', exact: true }).click();
   await pending;
   await expect(page.getByRole('button', { name: 'Cancelar', exact: true })).toBeVisible();
+  expect(await dimensions()).toEqual(readySize);
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
   release();
   await handled;
@@ -249,9 +332,8 @@ const leaveEndpoint = '**/api/v1/personnel/leave-requests/pdf';
 async function fillLeave(page: Page) {
   await login(page, 'administrativo');
   await page.goto('/administracion/personal/permiso');
-  await page.getByLabel('Nombre del funcionario', { exact: true }).fill('Camila');
-  await page.getByRole('option', { name: /Camila Soto Araya/ }).click();
-  await expect(page.getByLabel('RUT', { exact: true })).toHaveValue('15.482.903-2');
+  await page.getByLabel('Nombre del funcionario', { exact: true }).fill('Camila Soto Araya');
+  await page.getByLabel('Unidad en que trabaja', { exact: true }).fill('Facultad ficticia');
   await page.getByLabel('RUT', { exact: true }).fill('154829032');
   await expect(page.getByLabel('RUT', { exact: true })).toHaveValue('15.482.903-2');
   await page.getByRole('button', { name: 'Continuar a Permiso' }).click();
@@ -285,7 +367,12 @@ test('permiso: valida con teclado, pide horario sólo por hora y descarga el PDF
   const content = pdfInstructions(pdf);
   expect(content).toContain('<43414D494C4120534F544F204152415941> Tj');
   expect(content).toContain('<30393A3135> Tj');
-  expect(content).toContain('<424F525241444F52> Tj');
+  expect(content).not.toContain('<424F525241444F52> Tj'); // sin marca «BORRADOR»
+  const next = await page.context().newPage();
+  await next.goto('/administracion/personal/comision');
+  await next.getByLabel('Nombre completo', { exact: true }).fill('15482903-2');
+  await next.getByRole('option', { name: /^Camila Soto Araya.*Facultad ficticia/ }).click();
+  await expect(next.getByLabel('Unidad o dependencia', { exact: true })).toHaveValue('Facultad ficticia');
 });
 
 test('permiso: errores del servidor vuelven al campo y conservan los datos', async ({ page }) => {

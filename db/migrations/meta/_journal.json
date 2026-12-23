@@ -92,6 +92,97 @@
       "when": 1794879248108,
       "tag": "0010_assets_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795211649331,
+      "tag": "0013_purchase_catalogs",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795391054183,
+      "tag": "0014_purchase_register",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796435100617,
+      "tag": "0015_deleted_purchase_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796864508858,
+      "tag": "0014_user_administration",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796864508859,
+      "tag": "0015_academic_pilot_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796867625562,
+      "tag": "0018_academic_import_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797129712488,
+      "tag": "0019_asset_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797297406761,
+      "tag": "0019_academic_import_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797300882743,
+      "tag": "0020_academic_elective_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797307886520,
+      "tag": "0020_personnel_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797308471879,
+      "tag": "0021_personnel_funding_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797798112849,
+      "tag": "0024_asset_items_at_issue",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797798321001,
+      "tag": "0025_asset_operation_hash",
+      "breakpoints": true
     }
   ]
 }

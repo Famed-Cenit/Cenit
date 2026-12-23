@@ -1,0 +1,143 @@
+@media (hover: hover) { .purchase-records .capture-drop:hover { border-color: var(--color-ink-muted); background: var(--color-surface-hover); } }
+.purchase-format__original { color: var(--color-ink-secondary); font-size: 14px; }
+.purchase-format__original summary { cursor: pointer; }
+.purchase-format__original p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.capture-preview { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--color-surface-subtle); }
+.capture-preview > p { margin: 12px 0 0; color: var(--admin-muted); font-size: 14px; }
+.capture-preview > p strong { color: var(--color-ink); font-weight: 600; }
+.capture-preview__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.capture-preview .capture-preview__toolbar button { min-height: 40px; padding: 9px 10px; font-size: 14px; }
+.capture-preview__viewport { height: min(65svh, 650px); min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--color-surface-muted); border-radius: 6px; }
+.capture-preview__stage { display: grid; place-items: center; }
+.capture-preview__image { position: relative; flex: none; }
+.capture-preview__image img { display: block; width: 100%; height: auto; outline: 1px solid oklch(0 0 0 / .1); outline-offset: -1px; }
+.purchase-records .capture-region { position: absolute; display: block; min-height: 0; padding: 0; border: 1px solid var(--color-primary); border-radius: 2px; background: #34343b0a; box-shadow: none; }
+.purchase-records button.capture-region { cursor: pointer; transition: background-color 150ms ease-out; }
+.purchase-records .capture-region--reference { border-style: dashed; background: transparent; pointer-events: none; }
+.purchase-records .capture-region[data-active="true"] { background: #34343b26; outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.capture-region:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+@media (hover: hover) { .purchase-records button.capture-region:hover { background: #34343b26; } }
+@media (max-width: 1000px) {
+  .capture-preview__viewport { height: 240px; }
+}
+
+/* Antes de subir, analizando y error: el panel derecho explica en vez de mostrar un formulario vacío. */
+.capture-panel { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 380px; padding: 32px; border: 1px solid var(--admin-line); border-radius: var(--radius-lg); background: var(--color-surface-subtle); }
+.capture-panel > h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.4px; }
+.capture-panel > p { max-width: 52ch; margin: 0; color: var(--color-ink-label); font-size: 14px; line-height: 1.6; }
+.capture-panel > .cenit-button { align-self: flex-start; min-height: 44px; margin-top: 6px; }
+.capture-panel__icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-focus); box-shadow: var(--shadow-control); }
+.capture-panel--problem { border-color: var(--color-danger-line); }
+.capture-panel--problem .capture-panel__icon { color: var(--color-danger-icon); }
+.capture-spin { animation: capture-spin 900ms linear infinite; }
+@keyframes capture-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .capture-spin { animation: none; } }
+
+/* Registrar capturas: elegir varias y revisarlas en cola. */
+/* Antes de subir nada: la misma pantalla sin datos de Inicio, con la zona completa para soltar capturas. */
+.admin-content:has(.capture-start) { padding: 20px 32px; }
+.capture-start { display: flex; flex: 1 0 auto; flex-direction: column; gap: 20px; }
+.capture-start .cenit-back-title p { margin: 2px 0 0; color: var(--admin-muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.capture-panel-drop { cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.capture-panel-drop.is-over { border-color: var(--color-primary); background: var(--color-surface-hover); }
+@media (hover: hover) { .capture-panel-drop:hover { border-color: var(--color-ink-muted); } }
+/* En ventanas bajas se quita el ícono para que todo siga entrando sin desplazar. */
+@media (max-height: 700px) {
+  .capture-panel-drop .cenit-empty__icon { display: none; }
+}
+.capture-tips { --panel-columns: 3; }
+.capture-tips li { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); font-size: 14px; color: var(--color-ink-muted); }
+.capture-tips b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--color-surface-chip); color: var(--color-ink); font-weight: 600; }
+.capture-tips strong { display: block; color: var(--color-ink); font-size: 14px; font-weight: 600; }
+
+/* El avance de la cola va al lado del título. */
+.capture-title { display: flex; align-items: center; gap: 12px; }
+.capture-title__progress { color: var(--color-ink-muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.capture-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--color-danger-line); border-radius: var(--radius-md); background: var(--color-danger-soft); color: var(--color-danger); font-size: 14px; line-height: 1.5; }
+.capture-notice > svg { flex: none; margin-top: 2px; color: var(--color-danger-icon); }
+.capture-notice > span { flex: 1; padding-top: 1px; }
+.capture-notice > button { flex: none; margin: -2px 0; }
+
+/* La cola ocupa el alto que queda de la pantalla: el panel de lectura crece con ella y no deja un vacío debajo. */
+.capture-queue-page { display: flex; flex: 1 0 auto; flex-direction: column; }
+.capture-queue { display: grid; flex: 1 0 auto; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.capture-queue__list { position: sticky; top: 16px; align-self: start; display: flex; flex-direction: column; gap: 8px; border-radius: var(--radius-lg); }
+.capture-queue__list[data-dragging] { outline: 2px dashed var(--color-primary); outline-offset: 4px; }
+.capture-queue__item { display: flex; align-items: center; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); }
+.capture-queue__item[aria-current="true"] { border-color: var(--color-focus); background: var(--color-info-soft); }
+.capture-queue__open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 4px 10px 14px; border: 0; background: transparent; color: var(--color-ink); font: inherit; text-align: left; cursor: pointer; }
+.capture-queue__open strong { overflow: hidden; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.capture-queue__provider { overflow: hidden; color: var(--color-ink-muted); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.capture-queue__status { display: flex; align-items: center; gap: 5px; margin-top: 1px; color: var(--color-ink-muted); font-size: 14px; }
+.capture-queue__item[data-status="ready"] .capture-queue__status { color: var(--color-success); }
+.capture-queue__item[data-status="failed"] .capture-queue__status { color: var(--color-warning); }
+.capture-queue__item[data-status="saved"] { opacity: .75; }
+.capture-queue__remove { flex: none; margin-right: 6px; }
+.capture-queue__add { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 1.5px dashed var(--color-line-dashed); border-radius: var(--radius-md); background: transparent; color: var(--color-ink-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.capture-queue__main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.capture-queue__main > :is(.capture-panel, .capture-done) { flex: 1; }
+.capture-queue__preview .capture-preview__viewport { height: min(55svh, 560px); }
+/* La lupa: el trozo de la captura del campo que se revisa, sobre la fila. */
+/* La lupa se queda arriba mientras se baja por la fila: así se ve de dónde sale cada campo, también los de más abajo. */
+.capture-lens { position: sticky; top: 0; z-index: 4; padding: 8px 10px 10px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface-subtle); box-shadow: 0 8px 12px -10px oklch(0 0 0 / .25); }
+.admin-content:has(.capture-queue-page) { scroll-padding-top: 200px; }
+.capture-lens__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--color-ink-muted); font-size: 14px; }
+.capture-lens__bar strong { color: var(--color-ink); font-weight: 600; }
+.capture-lens__chips { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; }
+.capture-lens__chip { min-height: 28px; padding: 0 12px; border: 1px solid var(--color-line-dashed); border-radius: 14px; background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: 14px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.capture-lens__chip[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+@media (hover: hover) { .capture-lens__chip[aria-pressed="false"]:hover { background: var(--color-surface-hover); } }
+.capture-lens__chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.capture-lens .capture-lens__open { min-height: 32px; padding: 4px 10px; font-size: 14px; gap: 6px; }
+.capture-lens__view { position: relative; overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
+.capture-lens__view img { position: absolute; max-width: none; height: auto; outline: 1px solid oklch(0 0 0 / .1); outline-offset: -1px; }
+.capture-lens__mark { position: absolute; border: 2px solid var(--color-primary); border-radius: 4px; background: #34343b0f; pointer-events: none; }
+.capture-lens__view > p { display: grid; place-items: center; height: 100%; margin: 0; color: var(--color-ink-muted); font-size: 14px; }
+/* La captura completa se abre en un panel lateral ancho, con zoom y recuadros. */
+.capture-sheet { width: min(1100px, calc(100vw - 32px)); }
+.capture-sheet__surface { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 14px 20px 16px; box-sizing: border-box; }
+.capture-sheet__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.capture-sheet__header h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.3px; }
+.capture-sheet .capture-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; border: 0; background: none; }
+.capture-sheet .capture-preview__toolbar { margin-top: 6px; }
+.capture-sheet .capture-preview__viewport { flex: 1; height: auto; }
+.capture-sheet .capture-preview > p { margin: 10px 0 0; font-size: 14px; }
+.capture-done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 24px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); text-align: center; }
+.capture-done h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.capture-done p { margin: 0; color: var(--color-ink-muted); }
+.capture-done > div { display: flex; gap: 8px; margin-top: 6px; }
+.capture-done__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--color-success-soft); color: var(--color-success-icon); }
+.capture-panel__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.capture-queue-page kbd { margin-left: 8px; padding: 0 6px; border: 1px solid #ffffff55; border-radius: 5px; font: inherit; font-size: 14px; }
+
+/* La cola es un riel angosto a la izquierda: número y estado de cada captura; el nombre completo va en el título. */
+.capture-queue__list { gap: 6px; }
+.capture-queue__item { position: relative; justify-content: center; }
+.capture-queue__open { align-items: center; padding: 8px 4px; text-align: center; }
+.capture-queue__open strong { max-width: 100%; font-size: 14px; }
+.capture-queue__provider { display: none; }
+.capture-queue__status { align-self: flex-start; margin: 0 0 0 6px; min-height: 24px; }
+.capture-queue__status-text, .capture-queue__add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.capture-queue__item .capture-queue__remove { position: absolute; right: 4px; bottom: 4px; margin: 0; width: 24px; min-width: 24px; height: 24px; min-height: 24px; opacity: .6; }
+.capture-queue__item:is(:hover, :focus-within) .capture-queue__remove { opacity: 1; }
+.capture-queue__add { min-height: 40px; }
+/* Con una sola capturas el riel sobra: la lista aparece desde la segunda. */
+.capture-queue__main { gap: 10px; }
+.capture-queue__main .capture-lens { position: static; box-shadow: none; padding: 8px 12px 10px; }
+.capture-lens__bar { margin-bottom: 6px; }
+@media (max-height: 960px) and (min-width: 1000px) {
+  .capture-queue__main .purchase-cell:not([data-field="unitCode"]) .purchase-cell__hint { display: none; }
+  .capture-queue-page .purchase-page-heading { margin-bottom: 8px; }
+  .capture-queue__main { gap: 8px; }
+  .capture-queue__main .purchase-row-card__heading { display: none; }
+  .capture-queue__main .purchase-b { gap: 10px; }
+  .capture-queue__main .capture-lens { padding: 6px 10px 8px; }
+}
+.capture-queue__open strong { padding: 2px 0; line-height: 20px; }
+.capture-queue__open { padding-top: 10px; padding-bottom: 4px; }
+
+/* Si sobra alto en la pantalla, la lupa lo aprovecha para mostrar más de la captura (hasta un tope). */
+.capture-queue__main .capture-lens { flex: 1 1 auto; display: flex; flex-direction: column; max-height: 440px; }
+.capture-queue__main .capture-lens__view { flex: 1 1 auto; }
+.capture-queue__main .purchase-record-form { flex: none; }

@@ -14,7 +14,7 @@
 .cenit-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 48px 16px; color: var(--color-ink-muted); text-align: center; }
 .cenit-empty__icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 14px; border-radius: var(--radius-xl); background: linear-gradient(145deg, var(--color-surface), var(--color-surface-hover)); color: var(--color-ink-subtle); box-shadow: var(--shadow-control); }
 .cenit-empty :is(h2, h3) { margin: 0; color: var(--color-ink); font-size: 15px; font-weight: 550; line-height: 1.5; }
-.cenit-empty > p { max-width: 46ch; margin: 0; font-size: 13px; line-height: 1.6; }
+.cenit-empty > p { max-width: 46ch; margin: 0; font-size: 14px; line-height: 1.6; }
 .cenit-empty > .cenit-button { margin-top: 14px; }
 .cenit-empty--page { justify-content: center; min-height: 440px; }
 .cenit-empty--page .cenit-empty__icon { width: 64px; height: 64px; margin-bottom: 20px; }
@@ -28,7 +28,7 @@ textarea.cenit-input { resize: vertical; }
 .cenit-input[aria-invalid="true"] { border-color: var(--color-danger-border); }
 .cenit-input:disabled { background: var(--color-surface-subtle); color: var(--color-ink-subtle); }
 .cenit-popover :is(button, select):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.cenit-dialog-note { margin-top: 12px !important; font-size: 12px; }
+.cenit-dialog-note { margin-top: 12px !important; font-size: 14px; }
 .cenit-popover { z-index: 90; padding: 12px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--color-surface); max-width: calc(100vw - 32px); max-height: var(--radix-popover-content-available-height); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow-popover); transition: opacity 300ms ease-out; }
 .cenit-date-field { position: relative; width: 100%; min-width: 0; }
 .cenit-date-field .cenit-date-input:not(.cenit-date-input--segmented) > input { padding-right: 42px !important; }
@@ -40,13 +40,13 @@ textarea.cenit-input { resize: vertical; }
 .cenit-calendar .rdp-day_button { position: relative; background: transparent; color: var(--color-ink-secondary); border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; font-variant-numeric: tabular-nums; padding: 0; cursor: pointer; transition: background-color 150ms ease-out; }
 .cenit-calendar .rdp-selected .rdp-day_button { color: var(--color-on-primary); background: var(--color-primary); }
 .cenit-calendar .rdp-button_previous, .cenit-calendar .rdp-button_next { color: var(--color-ink-muted); background: transparent; padding: 0; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
-.cenit-calendar .rdp-weekday { color: var(--color-ink-subtle); font-size: 12px; font-weight: 400; }
+.cenit-calendar .rdp-weekday { color: var(--color-ink-subtle); font-size: 14px; font-weight: 400; }
 .cenit-calendar .rdp-outside { opacity: .45; }
 .cenit-notice { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; margin-bottom: 20px; border: 1px solid var(--color-info-line); border-radius: var(--radius-md); background: var(--color-info-soft); }
 .cenit-notice > svg { flex: none; margin-top: 1px; color: var(--color-info-icon); }
 .cenit-notice > div { min-width: 0; }
-.cenit-notice strong { display: block; margin-bottom: 3px; font-size: 13px; font-weight: 550; }
-.cenit-notice p { margin: 0; font-size: 12px; color: var(--color-ink-label); overflow-wrap: anywhere; }
+.cenit-notice strong { display: block; margin-bottom: 3px; font-size: 14px; font-weight: 550; }
+.cenit-notice p { margin: 0; font-size: 14px; color: var(--color-ink-label); overflow-wrap: anywhere; }
 .cenit-notice .cenit-button { margin-top: 12px; }
 .cenit-notice--success { background: var(--color-success-soft); border-color: var(--color-success-line); }
 .cenit-notice--success > svg { color: var(--color-success-icon); }
@@ -56,15 +56,15 @@ textarea.cenit-input { resize: vertical; }
 .cenit-notice--error > svg { color: var(--color-danger-icon); }
 .cenit-session-warning { margin-bottom: 24px; }
 .cenit-toast[data-sonner-toast] { padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-toast); }
-.cenit-toast-title { font-size: 13px; font-weight: 550; }
-.cenit-toast-description { color: var(--color-ink-muted); font-size: 12px; }
+.cenit-toast[data-sonner-toast].cenit-toast--signed-out { background: var(--color-success-soft); border-color: var(--color-success-line); color: var(--color-success-icon); }
+.cenit-toast[data-sonner-toast].cenit-toast--expired { background: var(--color-warning-soft); border-color: var(--color-warning-line); color: var(--color-warning-icon); }
+.cenit-toast-title { font-size: 14px; font-weight: 550; }
+.cenit-toast-description { color: var(--color-ink-muted); font-size: 14px; }
 .cenit-toast-close { color: var(--color-ink-muted) !important; background: var(--color-surface) !important; min-height: 20px; }
-.cenit-page-enter { animation: cenit-enter-opacity 150ms ease-out both; }
 .academic-detail { transition: opacity 300ms ease-out; }
 .academic-detail--closing { opacity: 0; transition-duration: 150ms; }
 .cenit-closing { opacity: 0; pointer-events: none; transition-duration: 150ms; }
 @starting-style { .cenit-popover, .academic-detail[open] { opacity: 0; } }
-@keyframes cenit-enter-opacity { from { opacity: 0; } }
 @media (hover: hover) {
   .cenit-button:hover:not(:disabled), .cenit-date-field .cenit-date-trigger:hover:not(:disabled) { background: var(--color-surface-hover); }
   .cenit-button.cenit-button--primary:hover:not(:disabled) { border-color: var(--color-primary-hover); background: var(--color-primary-hover); }
@@ -115,7 +115,7 @@ textarea.cenit-input { resize: vertical; }
 
 .cenit-date-input { position: relative; min-width: 0; width: 100%; }
 .cenit-date-input > input, .cenit-date-mask { font-variant-numeric: tabular-nums; }
-.cenit-date-mask { position: absolute; left: 13px; top: 50%; translate: 0 -50%; white-space: pre; pointer-events: none; color: var(--color-ink-placeholder); font-size: 13px; line-height: 1.4; }
+.cenit-date-mask { position: absolute; left: 13px; top: 50%; translate: 0 -50%; white-space: pre; pointer-events: none; color: var(--color-ink-placeholder); font-size: 14px; line-height: 1.4; }
 .cenit-date-mask > span { visibility: hidden; }
 .cenit-date-input--segmented { display: flex; align-items: center; gap: 0; min-height: 42px; padding: 0 42px 0 12px; overflow: hidden; border: 1px solid var(--color-line-input); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
 .cenit-date-input--segmented:focus-within { border-color: var(--color-focus); box-shadow: 0 0 0 3px var(--color-focus-glow); }
@@ -163,6 +163,13 @@ textarea.cenit-input { resize: vertical; }
 /* Date text and its remaining mask share metrics at every breakpoint. */
 .cenit-date-input, .cenit-date-input > input, .cenit-date-mask { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .cenit-calendar .rdp-caption_label { display: inline-block; font-size: 14px; font-weight: 550; }
+/* Selectores de mes y año: cada uno se ve como un texto con flecha que reacciona al cursor; el <select> nativo queda encima, invisible. */
+.cenit-calendar .rdp-dropdowns { gap: 2px; margin-left: -6px; }
+.cenit-calendar .rdp-dropdown_root .rdp-caption_label { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: var(--radius-sm); color: var(--color-ink); transition: background-color 150ms ease-out; }
+.cenit-calendar .rdp-dropdown_root .rdp-chevron { color: var(--color-ink-muted); }
+.cenit-calendar .rdp-dropdown { cursor: pointer; }
+.cenit-calendar .rdp-dropdown:focus-visible ~ .rdp-caption_label { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+@media (hover: hover) { .cenit-calendar .rdp-dropdown_root:hover .rdp-caption_label { background: var(--color-surface-hover); } }
 .cenit-calendar .rdp-caption_label::first-letter { text-transform: uppercase; }
 .cenit-confirm--wide { width: min(380px, calc(100vw - 32px)); }
 .cenit-confirm-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-subtle); font-variant-numeric: tabular-nums; }
@@ -170,11 +177,74 @@ textarea.cenit-input { resize: vertical; }
 .cenit-confirm-summary dt { color: var(--color-ink-muted); }
 .cenit-confirm-summary dd { margin: 0; color: var(--color-ink); font-weight: 600; overflow-wrap: anywhere; }
 .cenit-export-options { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; border: 0; }
-.cenit-export-options legend { margin-bottom: 8px; padding: 0; color: var(--color-ink); font-size: 13px; font-weight: 600; }
+.cenit-export-options legend { margin-bottom: 8px; padding: 0; color: var(--color-ink); font-size: 14px; font-weight: 600; }
 .cenit-export-options label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
 .cenit-export-options label:has(:checked) { border-color: var(--color-focus); background: var(--color-info-soft); }
 .cenit-export-options input { margin: 3px 0 0; accent-color: var(--color-focus); }
 .cenit-export-options :is(strong, small), .cenit-export-scope :is(strong, small) { display: block; }
 .cenit-export-options strong, .cenit-export-scope strong { color: var(--color-ink); font-weight: 600; }
-.cenit-export-options small, .cenit-export-scope small { color: var(--color-ink-muted); font-size: 12px; overflow-wrap: anywhere; }
+.cenit-export-options small, .cenit-export-scope small { color: var(--color-ink-muted); font-size: 14px; overflow-wrap: anywhere; }
 .cenit-export-scope { margin-top: 14px !important; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
+.cenit-loading-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cenit-skeleton { display: block; max-width: 100%; height: .8rem; border-radius: var(--radius-sm); background: var(--color-surface-muted); }
+.cenit-table-skeleton > div { display: grid; grid-template-columns: var(--skeleton-columns); align-items: center; gap: 12px; min-height: var(--skeleton-row, 46px); padding: 0 14px; }
+.cenit-table-skeleton > div:first-child { min-height: 42px; background: var(--color-surface-header); }
+.cenit-table-skeleton > div + div { border-top: 1px solid var(--color-line-soft); }
+
+/* Pantalla sin datos que llena el alto (EmptyPanel): mensaje al centro y tarjetas abajo. */
+.cenit-panel { display: flex; flex: 1; flex-direction: column; gap: 24px; padding: 24px; border: 1px dashed var(--color-line-dashed); border-radius: var(--radius-lg); }
+.cenit-panel .cenit-panel__message { flex: 1; justify-content: center; padding: 16px; }
+.cenit-panel .cenit-panel__message h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.cenit-panel .cenit-panel__message > p { font-size: 15px; }
+.cenit-panel .cenit-empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.cenit-panel__cards { display: grid; grid-template-columns: repeat(var(--panel-columns, 4), minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+/* Título con flecha de regreso (BackTitle). La flecha es un cuadrado del alto del título más su línea de abajo. */
+.cenit-back-title { --back-title-size: clamp(24px, 1.8vw, 30px); display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.cenit-back-title .cenit-back-title__back { --back-size: calc(var(--back-title-size) * 1.25 + 22px); flex: none; width: var(--back-size); min-width: var(--back-size); height: var(--back-size); }
+.cenit-back-title--single { align-items: center; }
+.cenit-back-title--single .cenit-back-title__back { --back-size: calc(var(--back-title-size) * 1.25 + 4px); }
+.cenit-back-title__text { flex: 1; min-width: 0; }
+.cenit-back-title .cenit-back-title__text h1 { margin: 0; font-size: var(--back-title-size); line-height: 1.25; }
+
+/* Cambio de pantalla: sólo aparece, desde media luz y nunca desde blanco. Sin desplazamientos: nada se mueve al entrar. */
+@media (prefers-reduced-motion: no-preference) {
+  .cenit-page-enter, .cenit-arrival ~ * { animation: cenit-page-enter 220ms ease-out; }
+  .cenit-skeleton { animation: cenit-skeleton-pulse 1.1s ease-in-out infinite alternate; }
+}
+@keyframes cenit-skeleton-pulse { to { opacity: .45; } }
+@keyframes cenit-page-enter { from { opacity: .3; } }
+
+/* Al cambiar de registro sin cerrar (un bien, una compra, un ramo), el contenido entra con un fundido corto desde el costado. */
+.cenit-swap { transition: opacity 200ms ease-out, translate 200ms ease-out; }
+@starting-style { .cenit-swap { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { @starting-style { .cenit-swap { translate: 10px 0; } } }
+
+/* Campo con sugerencias (Combobox): lista bajo el campo; el foco se queda en el campo. */
+.cenit-popover.cenit-combobox { z-index: 110; }
+.cenit-combobox { width: max(460px, var(--radix-popover-trigger-width)); max-width: min(520px, calc(100vw - 32px)); }
+.cenit-combobox [role="option"] { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--color-ink-secondary); cursor: pointer; }
+.cenit-combobox [role="option"][data-active="true"] { background: var(--color-surface-hover); }
+@media (hover: hover) { .cenit-combobox [role="option"]:hover { background: var(--color-surface-hover); } }
+.cenit-combobox [role="option"][aria-selected="true"] { background: var(--color-surface-chip); color: var(--color-ink); }
+.cenit-combobox__value { flex: none; min-width: 72px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+.cenit-combobox__label { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.cenit-combobox__group { margin: 6px 10px 2px; color: var(--color-ink-subtle); font-size: 14px; }
+.cenit-combobox__empty { margin: 6px 10px; color: var(--color-ink-muted); font-size: 14px; }
+
+/* Chips de filtros activos (Compras y Bienes): cada chip quita su filtro; «Limpiar filtros» los quita todos. */
+.cenit-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cenit-filter-chips > .cenit-button { min-height: 32px; padding: 6px 10px; border-color: var(--color-shell-line); background: var(--color-surface-muted); color: var(--color-ink-secondary); box-shadow: none; font-size: 14px; overflow-wrap: anywhere; }
+.cenit-filter-chips > .cenit-filter-chips__clear { border-color: transparent; background: transparent; color: var(--color-ink-muted); }
+@media (hover: hover) { .cenit-filter-chips > .cenit-button:hover { background: var(--color-surface-hover); color: var(--color-ink); } }
+
+/* Tono de una ficha lateral según su estado, con los mismos colores suaves que usa el resto de la app. */
+[data-sheet-tone] { --tone-bg: var(--color-surface-chip); --tone-ink: var(--color-ink-secondary); --tone-line: var(--color-line-strong); }
+[data-sheet-tone="ok"] { --tone-bg: var(--color-success-soft); --tone-ink: var(--color-success); --tone-line: var(--color-success-line); }
+[data-sheet-tone="warn"] { --tone-bg: var(--color-warning-soft); --tone-ink: var(--color-warning); --tone-line: var(--color-warning-line); }
+[data-sheet-tone="info"] { --tone-bg: var(--color-info-soft); --tone-ink: var(--color-info-icon); --tone-line: var(--color-info-line); }
+[data-sheet-tone="danger"] { --tone-bg: var(--color-danger-soft); --tone-ink: var(--color-danger); --tone-line: var(--color-danger-line); }
+.cenit-button.cenit-button--copy { min-height: 34px; padding: 6px 12px; font-size: 14px; }
+
+/* Safari dibuja un botón de contactos dentro de algunos campos. */
+input::-webkit-contacts-auto-fill-button { display: none !important; visibility: hidden; pointer-events: none; }

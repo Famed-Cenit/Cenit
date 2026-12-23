@@ -6,6 +6,11 @@ import { join } from 'node:path';
 export function registerFrontend(app: FastifyInstance, root: string) {
   if (!existsSync(join(root, 'index.html'))) throw new Error('Falta el frontend compilado. Ejecuta npm run build.');
   app.register(staticFiles, { root, wildcard: false, index: false, dotfiles: 'deny' });
+  // Lo compilado lleva un código de su contenido en el nombre, así que el navegador puede guardarlo un año.
+  // La página, los datos y los errores siguen con el `no-store` general.
+  app.addHook('onSend', async (request, reply) => {
+    if (request.url.startsWith('/assets/') && [200, 304].includes(reply.statusCode)) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+  });
   app.setNotFoundHandler((request, reply) => {
     const path = request.url.split('?')[0]!;
     const reserved = /^\/(?:api|health|assets)(?:\/|$)/.test(path);

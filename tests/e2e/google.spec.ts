@@ -3,21 +3,26 @@ import { credential, login } from './support/browser.js';
 
 // Browser doubles cover UI states. Cryptographic and PostgreSQL checks run
 // separately in the Google unit and integration suites.
-async function googleBrowser(page: Page, failure?: 401 | 403 | 503) {
+async function googleBrowser(page: Page, linkFailure?: 401) {
   await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: `
     window.google = { accounts: { id: {
       initialize(options) {
         this.options = options;
-        window.addEventListener('test-google-callback', () => options.callback({credential: 'fictitious-browser-credential'}));
+        window.addEventListener('test-google-callback', event => {
+          event.preventDefault();
+          options.callback({credential: 'fictitious-browser-credential'});
+        });
       },
       renderButton(element, options) { this.optionsText = options.text;
         const button = document.createElement('button'); button.textContent = this.optionsText === 'signin_with' ? 'Iniciar sesión con Google' : 'Continuar con Google';
+        button.dataset.nonce = this.options.nonce;
         button.onclick = () => this.options.callback({credential: 'fictitious-browser-credential'});
         element.append(button);
       }, cancel() {}, disableAutoSelect() {}
     } } };
   ` }));
   let linked = false;
+  let challenges = 0;
   let accountRole = 'docente';
   page.on('request', request => {
     if (request.url().endsWith('/auth/login') && request.method() === 'POST') {
@@ -32,18 +37,17 @@ async function googleBrowser(page: Page, failure?: 401 | 403 | 503) {
     } } } });
   });
   await page.route('**/api/v1/auth/google', route => route.fulfill({ json: { data: { enabled: true, clientId: 'browser-demo.apps.googleusercontent.com' } } }));
-  await page.route('**/api/v1/auth/google/challenge', route => route.fulfill({ json: { data: { nonce: 'a'.repeat(64), expiresAt: new Date(Date.now() + 300000).toISOString() } } }));
+  await page.route('**/api/v1/auth/google/challenge', route => route.fulfill({ json: { data: { nonce: (++challenges).toString(16).padStart(64, '0'), expiresAt: new Date(Date.now() + 300000).toISOString() } } }));
   await page.route('**/api/v1/auth/google/link', async route => {
     if (route.request().method() === 'POST') {
       expect(route.request().postDataJSON()).toEqual({ credential: 'fictitious-browser-credential' });
-      if (failure) { await route.fulfill({ status: failure, json: { error: { code: 'GOOGLE_REJECTED', message: 'No se pudo verificar Google. Reintenta.', requestId: 'browser-test' } } }); return; }
+      if (linkFailure) { await route.fulfill({ status: linkFailure, json: { error: { code: 'GOOGLE_REJECTED', message: 'No se pudo verificar Google. Reintenta.', requestId: 'browser-test' } } }); return; }
       linked = true;
     }
     await route.fulfill({ json: { data: { linked } } });
   });
   await page.route('**/api/v1/auth/google/login', async route => {
     expect(route.request().postDataJSON()).toEqual({ credential: 'fictitious-browser-credential' });
-    if (failure) { await route.fulfill({ status: failure, json: { error: { code: 'GOOGLE_REJECTED', message: 'No se pudo verificar Google. Reintenta.', requestId: 'browser-test' } } }); return; }
     const account = credential('docente');
     const response = await page.request.post('/api/v1/auth/login', { headers: { origin: 'http://127.0.0.1:5174' }, data: { email: account.email, password: account.password } });
     expect(response.status()).toBe(200);
@@ -58,15 +62,107 @@ async function openLink(page: Page) {
   await expect(dialog).toBeVisible();
   return dialog;
 }
-test('Google apagado mantiene el acceso local', async ({ page }) => {
-  await page.goto('/login');
-  await expect(page.getByRole('button', { name: 'Iniciar sesión', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Iniciar sesión con Google/ })).toHaveCount(0);
+
+async function expectDiscardedGoogleCallback(page: Page, purpose: 'login' | 'link') {
+  const observation = await page.evaluate(purpose => {
+    const originalFetch = window.fetch;
+    let submissions = 0;
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+      if (url.pathname === `/api/v1/auth/google/${purpose}` && init?.method === 'POST') submissions++;
+      return originalFetch(input, init);
+    };
+    try {
+      // Sólo el doble de GIS cancela el evento, justo antes de entregar la credencial.
+      const delivered = !window.dispatchEvent(new Event('test-google-callback', { cancelable: true }));
+      return { delivered, submissions };
+    } finally { window.fetch = originalFetch; }
+  }, purpose);
+  expect(observation).toEqual({ delivered: true, submissions: 0 });
+}
+
+test('Google apagado deja el botón visible y el acceso local en la misma posición', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  let finishSession!: () => void;
+  const sessionPending = new Promise<void>(resolve => { finishSession = resolve; });
+  await page.route('**/api/v1/auth/session', async route => { await sessionPending; await route.continue(); });
+  const positions = () => page.locator('.cenit-access__heading, #email, #password, button[type="submit"], .google-access__action button, .cenit-access__institution')
+    .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  const submit = page.getByRole('button', { name: 'Iniciar sesión', exact: true });
+  const google = page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true });
+  const email = page.getByLabel('Correo electrónico', { exact: true });
+  const password = page.getByLabel('Contraseña', { exact: true });
+  try {
+    await page.goto('/');
+    await expect(page.getByRole('status')).toHaveText('Comprobando sesión…');
+    await expect(submit).toBeDisabled();
+    await expect(google).toBeVisible();
+    await expect(google).toBeDisabled();
+    const initial = await positions();
+    const initialEmail = await email.elementHandle();
+
+    finishSession();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(submit).toBeEnabled();
+    expect(await initialEmail?.evaluate(element => element.isConnected)).toBe(true);
+    await expect(google).toHaveAccessibleDescription('El acceso con Google no está habilitado.');
+    expect(await positions()).toEqual(initial);
+
+    await submit.click();
+    await expect(page.getByRole('alert')).toHaveCount(2);
+    expect(await positions()).toEqual(initial);
+
+    await email.fill('cuenta-inexistente@cenit.invalid');
+    await password.fill('clave-ficticia');
+    await submit.click();
+    await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos.');
+    expect(await positions()).toEqual(initial);
+  } finally {
+    finishSession();
+  }
+});
+test('el login mantiene su posición mientras se prepara el botón de Google', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await googleBrowser(page);
+  let showProvider!: () => void, showButton!: () => void;
+  const providerPending = new Promise<void>(resolve => { showProvider = resolve; });
+  const challengePending = new Promise<void>(resolve => { showButton = resolve; });
+  await page.route('**/api/v1/auth/google', async route => { await providerPending; await route.fallback(); });
+  await page.route('**/api/v1/auth/google/challenge', async route => { await challengePending; await route.fallback(); });
+  const positions = () => page.locator('.cenit-access__heading, .cenit-access__form, .cenit-access__institution')
+    .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  try {
+    await page.goto('/login');
+    await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeVisible();
+    const initial = await positions();
+
+    showProvider();
+    const cancel = page.getByRole('button', { name: 'Cancelar intento' });
+    await expect(cancel).toBeVisible();
+    const googleTop = (await cancel.boundingBox())?.y;
+    expect(await positions()).toEqual(initial);
+
+    showButton();
+    const googleButton = page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true });
+    await expect(googleButton).toBeVisible();
+    expect((await googleButton.boundingBox())?.y).toBe(googleTop);
+    expect(await positions()).toEqual(initial);
+  } finally {
+    showProvider();
+    showButton();
+  }
 });
 test('acceso Google de pantalla usa sesión Cenit y cierre confirmado', async ({ page }) => {
   await googleBrowser(page);
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true }).click();
+  const google = page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true });
+  await expect(google).toHaveAttribute('data-nonce', '1'.padStart(64, '0'));
+  await page.getByLabel('Correo electrónico', { exact: true }).fill('cuenta-inexistente@cenit.invalid');
+  await page.getByLabel('Contraseña', { exact: true }).fill('clave-ficticia');
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos.');
+  await expect(google).toHaveAttribute('data-nonce', '1'.padStart(64, '0'));
+  await google.click();
   await expect(page).toHaveURL(/\/academico$/);
   await page.goto('/academico?review=google');
   await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
@@ -75,17 +171,28 @@ test('acceso Google de pantalla usa sesión Cenit y cierre confirmado', async ({
   await page.goBack();
   await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeVisible();
 });
-for (const failure of [401, 403, 503] as const) test(`Google ${failure} permite reintentar y usar contraseña`, async ({ page }) => {
-  await googleBrowser(page, failure);
+test('un error transitorio de Google permite entrar tras reintentar con un desafío nuevo', async ({ page }) => {
+  await googleBrowser(page);
+  let attempts = 0;
+  await page.route('**/api/v1/auth/google/login', route => {
+    if (++attempts > 1) return route.fallback();
+    return route.fulfill({ status: 503, json: { error: { code: 'GOOGLE_UNAVAILABLE', message: 'No se pudo verificar Google. Reintenta.', requestId: 'browser-test' } } });
+  });
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true }).click();
+  const googleButton = page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true });
+  await expect(googleButton).toHaveAttribute('data-nonce', '1'.padStart(64, '0'));
+  await googleButton.click();
   await expect(page.getByRole('alert')).toContainText('No se pudo verificar Google');
-  await expect(page.getByRole('button', { name: 'Reintentar Google' })).toBeFocused();
+  const retry = page.getByRole('button', { name: 'Reintentar Google' });
+  await expect(retry).toBeFocused();
   await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeEnabled();
-  await login(page, 'docente');
+  await retry.press('Enter');
+  await expect(googleButton).toHaveAttribute('data-nonce', '2'.padStart(64, '0'));
+  await googleButton.click();
   await expect(page).toHaveURL(/\/academico$/);
+  expect(attempts).toBe(2);
 });
-test('cancelar descarta callbacks tardíos y restaura el formulario local', async ({ page }) => {
+test('cancelar un desafío pendiente mantiene disponible el acceso con contraseña', async ({ page }) => {
   await googleBrowser(page);
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
@@ -93,15 +200,41 @@ test('cancelar descarta callbacks tardíos y restaura el formulario local', asyn
     await pending;
     await route.fulfill({ json: { data: { nonce: 'a'.repeat(64), expiresAt: new Date(Date.now() + 300000).toISOString() } } }).catch(() => {});
   });
-  let submissions = 0;
-  page.on('request', request => { if (request.url().endsWith('/auth/google/login')) submissions++; });
+  const challenge = page.waitForRequest('**/api/v1/auth/google/challenge');
   await page.goto('/login');
+  await challenge;
   await page.getByRole('button', { name: 'Cancelar intento' }).click();
   release();
-  await page.evaluate(() => window.dispatchEvent(new Event('test-google-callback')));
   await expect(page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeEnabled();
-  expect(submissions).toBe(0);
+  const account = credential('docente');
+  await page.getByLabel('Correo electrónico', { exact: true }).fill(account.email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(account.password);
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page).toHaveURL(/\/academico$/);
+});
+
+test('el desafío de acceso se renueva sin avisos antes de vencer', async ({ page }) => {
+  await googleBrowser(page);
+  let showProvider!: () => void;
+  const providerPending = new Promise<void>(resolve => { showProvider = resolve; });
+  await page.route('**/api/v1/auth/google', async route => { await providerPending; await route.fallback(); });
+  await page.clock.install();
+  try {
+    await page.goto('/login');
+    const googleButton = page.getByRole('button', { name: 'Iniciar sesión con Google', exact: true });
+    await expect(googleButton).toBeDisabled();
+    showProvider();
+    await expect(googleButton).toHaveAttribute('data-nonce', '1'.padStart(64, '0'));
+    await page.clock.fastForward(305_000);
+    await expect(googleButton).toHaveAttribute('data-nonce', '2'.padStart(64, '0'));
+    await expect(googleButton).toHaveCount(1);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reintentar Google' })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeEnabled();
+  } finally {
+    showProvider();
+  }
 });
 for (const role of ['administrativo', 'docente', 'estudiante']) test(`vinculación explícita y teclado desde cuenta local ${role}`, async ({ page }) => {
   await googleBrowser(page);
@@ -127,6 +260,7 @@ test('Google inaccesible conserva el formulario y ofrece reintentar', async ({ p
   await page.route('https://accounts.google.com/gsi/client', route => route.abort());
   await page.goto('/login');
   await expect(page.getByRole('alert')).toContainText('No se pudo cargar Google');
+  await expect(page.getByRole('button', { name: 'Reintentar Google' })).toBeFocused();
   await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeEnabled();
 });
 test('el perfil y la vinculación permiten regresar en escritorio', async ({ page }) => {
@@ -145,13 +279,10 @@ test('vencer la sesión descarta la vinculación y su callback tardío', async (
   await login(page, 'docente');
   const dialog = await openLink(page);
   await expect(dialog.getByRole('button', { name: 'Continuar con Google', exact: true })).toBeVisible();
-  let writes = 0;
-  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/google/link')) writes++; });
   await page.clock.fastForward(7201000);
   await expect(page).toHaveURL(/\/login$/);
-  await page.evaluate(() => window.dispatchEvent(new Event('test-google-callback')));
+  await expectDiscardedGoogleCallback(page, 'link');
   await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeVisible();
-  expect(writes).toBe(0);
 });
 test('cambiar de cuenta descarta el intento de vinculación anterior', async ({ page }) => {
   await googleBrowser(page);
@@ -165,12 +296,9 @@ test('cambiar de cuenta descarta el intento de vinculación anterior', async ({ 
   await page.getByLabel('Contraseña', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page.locator('.workspace-account')).toContainText(account.name);
-  let writes = 0;
-  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/google/link')) writes++; });
-  await page.evaluate(() => window.dispatchEvent(new Event('test-google-callback')));
+  await expectDiscardedGoogleCallback(page, 'link');
   await openLink(page);
   await expect(dialog.getByRole('button', { name: 'Continuar con Google', exact: true })).toBeVisible();
-  expect(writes).toBe(0);
 });
 for (const role of ['administrativo', 'docente', 'estudiante']) test(`perfil real de la cuenta local ${role}`, async ({ page }) => {
   const account = await login(page, role);
@@ -209,7 +337,7 @@ test('foto Google del perfil y retorno a inicial si la imagen falla', async ({ p
 test('abrir perfil desde el usuario conserva el aviso de borrador modificado', async ({ page }) => {
   await login(page, 'administrativo');
   await page.goto('/administracion/compras/nueva');
-  const number = page.getByLabel('Nº Documento / solicitud *', { exact: true });
+  const number = page.locator('#purchase-record-requestNumber');
   await number.fill('PROFILE-NAVIGATION-DRAFT');
   const accountLink = page.getByRole('link', { name: 'Mi perfil', exact: true });
   await accountLink.click();

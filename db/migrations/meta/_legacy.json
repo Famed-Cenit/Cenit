@@ -3,5 +3,15 @@
     "tag": "0003_academic_progress",
     "when": 1791853110098,
     "hash": "06868cc13dd3edc627b138fb0055d0507953bab8b65d2b63c5e60933cbc1e493"
+  },
+  {
+    "tag": "0014_user_administration",
+    "when": 1795634966101,
+    "hash": "4dbd708e63770078283588b4a660845e5cf29f3a3be9fc8195e9db51ae3270e9"
+  },
+  {
+    "tag": "0015_academic_pilot_import",
+    "when": 1795991501906,
+    "hash": "3a6c98ddff8221878debd22e30043089ee1d20d4ab6279d4d9df582894749fb6"
   }
 ]

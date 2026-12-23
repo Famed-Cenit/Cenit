@@ -14,6 +14,9 @@ export function DateField({ value, onValueChange, label, closeOnSelect = true, m
   const input = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const { mounted, closing } = useExitPresence(open);
+  // Dentro de un <dialog> modal (una ficha lateral) el calendario se monta en el mismo diálogo; afuera quedaría tapado e inerte.
+  const host = useRef<HTMLDialogElement | null>(null);
+  if (mounted) host.current = input.current?.closest('dialog') ?? null;
   useLayoutEffect(() => { if (open) content.current?.querySelector<HTMLButtonElement>('.rdp-day_button[tabindex="0"]')?.focus(); }, [open]);
   const selected = calendarDate(value);
   const [month, setMonth] = useState<Date>(() => selected ?? new Date());
@@ -30,7 +33,7 @@ export function DateField({ value, onValueChange, label, closeOnSelect = true, m
         <CalendarBlankIcon size={17} aria-hidden="true" />
       </button></Popover.Trigger>
     </div></Popover.Anchor>
-    <Popover.Portal><Popover.Content ref={content} inert={closing} className={`cenit-popover cenit-calendar${closing ? ' cenit-closing' : ''}`} align="start" sideOffset={8} collisionPadding={16}
+    <Popover.Portal container={host.current ?? undefined}><Popover.Content ref={content} inert={closing} className={`cenit-popover cenit-calendar${closing ? ' cenit-closing' : ''}`} align="start" sideOffset={8} collisionPadding={16}
       aria-label={`Calendario: ${label}`} onInteractOutside={event => { if (input.current?.contains(event.target as Node) && !(event.target as Element).closest('button')) event.preventDefault(); }}
       onOpenAutoFocus={event => event.preventDefault()}
       onCloseAutoFocus={event => {

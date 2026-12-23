@@ -4,7 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Pool } from 'pg';
 import type { AssetKind, CreateAsset } from '@cenit/contracts/assets';
 import { createPool, databaseUrl } from '../../apps/api/src/infrastructure/database/connection.js';
-import { AssetRepository } from '../../apps/api/src/modules/assets/repositories/assets.js';
+import { RepositorioBienes } from '../../apps/api/src/modules/bienes/repositories/bienes.js';
+import { mindicadorUf } from '../../apps/api/src/modules/bienes/services/uf.js';
 import { privateDemoCredentials } from './auth-demo.js';
 
 // Bienes ficticios para la demo local. Personas, series, números de inventario y ubicaciones son inventados;
@@ -31,32 +32,32 @@ type P = typeof people[number]['name'];
 
 type Seed = Partial<CreateAsset> & { kind: AssetKind; description: string; location: string; on: number };
 const assets: Seed[] = [
-  { kind: 'equipo_computacional', description: 'Computador todo en uno ThinkCentre', brand: 'Lenovo', model: 'Neo 50a', serialNumber: 'PF4XK21M', inventoryNumber: 'INV-FM-0318', location: 'Bodega, Pabellón E', on: -240 },
-  { kind: 'equipo_computacional', description: 'Notebook ThinkBook 14', brand: 'Lenovo', model: 'G4 IAP', serialNumber: 'MP7QW0RT', location: 'Bodega, Pabellón E', notes: 'Intel i7, 16 GB RAM, 512 GB SSD, Windows 11 Pro.', on: -230 },
-  { kind: 'equipo', description: 'Proyector láser', brand: 'ViewSonic', model: 'LS610', serialNumber: 'VS2290XA', inventoryNumber: 'INV-FM-0311', location: 'Bodega, Pabellón E', notes: 'Incluye control remoto, cable HDMI de 3 m y bolso de transporte.', on: -220 },
-  { kind: 'equipo', description: 'Tallímetro de pared', brand: 'Seca', model: '216', location: 'Bodega, Pabellón E', on: -210 },
-  { kind: 'mueble', description: 'Escritorio en L', furnitureType: 'Escritorio', material: 'Melamina y acero', dimensions: '160 × 120 × 75 cm', inventoryNumber: 'INV-FM-0300', location: 'Oficina 112, Pabellón A', on: -208 },
-  { kind: 'maquinaria', description: 'Centrífuga de mesa', brand: 'Hettich', model: 'EBA 200', serialNumber: '0004721-02', location: 'Bodega, Pabellón E', systemPart: false, on: -200 },
-  { kind: 'equipo_computacional', description: 'Monitor 24 pulgadas', brand: 'Dell', model: 'P2422H', serialNumber: 'CN0F2X9K', inventoryNumber: 'INV-FM-0297', location: 'Bodega, Pabellón E', on: -195 },
-  { kind: 'equipo', description: 'Fonendoscopio adulto', brand: 'Littmann', model: 'Classic III', serialNumber: 'LC3-88412', location: 'Sala de procedimientos, Pabellón E', on: -190 },
-  { kind: 'equipo', description: 'Cámara documental', brand: 'IPEVO', model: 'V4K', serialNumber: 'IPV4K-55120', location: 'Sala 204, Pabellón E', on: -180 },
-  { kind: 'mueble', description: 'Silla ergonómica', furnitureType: 'Silla de oficina', material: 'Malla y aluminio', dimensions: '65 × 65 × 115 cm', location: 'Bodega, Pabellón E', on: -175 },
-  { kind: 'equipo', description: 'Esfigmomanómetro digital', brand: 'Omron', model: 'HEM-7156', serialNumber: 'OM7156-30981', location: 'Box 2, CESFAM docente', on: -175 },
-  { kind: 'equipo', description: 'Balanza digital de piso', brand: 'Seca', model: '803', serialNumber: 'SC803-11290', location: 'Box 1, CESFAM docente', on: -165 },
-  { kind: 'equipo_computacional', description: 'Impresora láser multifuncional', brand: 'HP', model: 'LaserJet MFP M236', serialNumber: 'VNB3K18220', location: 'Secretaría, Pabellón A', on: -160 },
-  { kind: 'mueble', description: 'Estante metálico de 5 repisas', furnitureType: 'Estante', material: 'Acero', dimensions: '90 × 40 × 200 cm', wallMounted: true, location: 'Bodega, Pabellón E', on: -150 },
-  { kind: 'equipo', description: 'Microscopio óptico binocular', brand: 'Olympus', model: 'CX23', serialNumber: '3K45091', inventoryNumber: 'INV-FM-0254', location: 'Laboratorio 3, Pabellón E', systemPart: true, on: -140 },
-  { kind: 'equipo', description: 'Microscopio óptico binocular', brand: 'Olympus', model: 'CX23', serialNumber: '3K45092', inventoryNumber: 'INV-FM-0255', location: 'Laboratorio 3, Pabellón E', systemPart: true, on: -140 },
-  { kind: 'equipo_computacional', description: 'Notebook Latitude 3440', brand: 'Dell', model: 'Latitude 3440', serialNumber: '7HQ2LZ3', location: 'Bodega, Pabellón E', on: -120 },
-  { kind: 'accesorio', description: 'Candado de seguridad para notebook', brand: 'Kensington', quantity: 4, location: 'Bodega, Pabellón E', on: -118 },
-  { kind: 'equipo', description: 'Electrocardiógrafo de 12 canales', brand: 'Contec', model: 'ECG1200G', serialNumber: 'CT12-009871', location: 'Sala de procedimientos, Pabellón E', on: -110 },
-  { kind: 'mueble', description: 'Mesa de reuniones', furnitureType: 'Mesa', material: 'Madera enchapada', dimensions: '240 × 110 × 75 cm', location: 'Sala de reuniones, Pabellón A', on: -100 },
-  { kind: 'equipo_computacional', description: 'Tablet para registro clínico', brand: 'Samsung', model: 'Galaxy Tab A9+', serialNumber: 'R9WT40XKQ', location: 'Bodega, Pabellón E', on: -90 },
-  { kind: 'construccion', description: 'Habilitación de box de atención', area: '12 m²', material: 'Tabiquería volcanita, piso vinílico', location: 'Box 4, CESFAM docente', on: -88 },
-  { kind: 'equipo', description: 'Oxímetro de pulso', brand: 'Nonin', model: 'Onyx Vantage 9590', serialNumber: '501230982', location: 'Bodega, Pabellón E', on: -60 },
-  { kind: 'equipo', description: 'Parlante portátil para aula', brand: 'JBL', model: 'Charge 5', serialNumber: 'JBLC5-AX0912', location: 'Bodega, Pabellón E', on: -45 },
-  { kind: 'equipo_computacional', description: 'Computador de escritorio armado', brand: 'Genérico', serialNumber: 'Sin serie de fábrica', assembled: true, location: 'Bodega, Pabellón E', notes: 'Ryzen 5, 16 GB RAM, 1 TB SSD.', on: -30 },
-  { kind: 'equipo', description: 'Simulador de reanimación adulto', brand: 'Laerdal', model: 'Little Anne QCPR', serialNumber: 'LA-QC-77012', location: 'Bodega, Pabellón E', on: -12 },
+  { kind: 'equipo_computacional', description: 'Computador todo en uno ThinkCentre', brand: 'Lenovo', model: 'Neo 50a', serialNumber: 'PF4XK21M', inventoryNumber: 'INV-FM-0318', location: 'Bodega, Pabellón E', unitValue: '589990', on: -240 },
+  { kind: 'equipo_computacional', description: 'Notebook ThinkBook 14', brand: 'Lenovo', model: 'G4 IAP', serialNumber: 'MP7QW0RT', location: 'Bodega, Pabellón E', notes: 'Intel i7, 16 GB RAM, 512 GB SSD, Windows 11 Pro.', unitValue: '849990', on: -230 },
+  { kind: 'equipo', description: 'Proyector láser', brand: 'ViewSonic', model: 'LS610', serialNumber: 'VS2290XA', inventoryNumber: 'INV-FM-0311', location: 'Bodega, Pabellón E', notes: 'Incluye control remoto, cable HDMI de 3 m y bolso de transporte.', unitValue: '529990', on: -220 },
+  { kind: 'equipo', description: 'Tallímetro de pared', brand: 'Seca', model: '216', location: 'Bodega, Pabellón E', unitValue: '289990', on: -210 },
+  { kind: 'mueble', description: 'Escritorio en L', furnitureType: 'Escritorio', material: 'Melamina y acero', dimensions: '160 × 120 × 75 cm', inventoryNumber: 'INV-FM-0300', location: 'Oficina 112, Pabellón A', unitValue: '219990', on: -208 },
+  { kind: 'maquinaria', description: 'Centrífuga de mesa', brand: 'Hettich', model: 'EBA 200', serialNumber: '0004721-02', location: 'Bodega, Pabellón E', systemPart: false, unitValue: '1290000', on: -200 },
+  { kind: 'equipo_computacional', description: 'Monitor 24 pulgadas', brand: 'Dell', model: 'P2422H', serialNumber: 'CN0F2X9K', inventoryNumber: 'INV-FM-0297', location: 'Bodega, Pabellón E', unitValue: '149990', on: -195 },
+  { kind: 'equipo', description: 'Fonendoscopio adulto', brand: 'Littmann', model: 'Classic III', serialNumber: 'LC3-88412', location: 'Sala de procedimientos, Pabellón E', unitValue: '159990', on: -190 },
+  { kind: 'equipo', description: 'Cámara documental', brand: 'IPEVO', model: 'V4K', serialNumber: 'IPV4K-55120', location: 'Sala 204, Pabellón E', unitValue: '134990', on: -180 },
+  { kind: 'mueble', description: 'Silla ergonómica', furnitureType: 'Silla de oficina', material: 'Malla y aluminio', dimensions: '65 × 65 × 115 cm', location: 'Bodega, Pabellón E', unitValue: '129990', on: -175 },
+  { kind: 'equipo', description: 'Esfigmomanómetro digital', brand: 'Omron', model: 'HEM-7156', serialNumber: 'OM7156-30981', location: 'Box 2, CESFAM docente', unitValue: '54990', on: -175 },
+  { kind: 'equipo', description: 'Balanza digital de piso', brand: 'Seca', model: '803', serialNumber: 'SC803-11290', location: 'Box 1, CESFAM docente', unitValue: '139990', on: -165 },
+  { kind: 'equipo_computacional', description: 'Impresora láser multifuncional', brand: 'HP', model: 'LaserJet MFP M236', serialNumber: 'VNB3K18220', location: 'Secretaría, Pabellón A', unitValue: '229990', on: -160 },
+  { kind: 'mueble', description: 'Estante metálico de 5 repisas', furnitureType: 'Estante', material: 'Acero', dimensions: '90 × 40 × 200 cm', wallMounted: true, location: 'Bodega, Pabellón E', unitValue: '89990', on: -150 },
+  { kind: 'equipo', description: 'Microscopio óptico binocular', brand: 'Olympus', model: 'CX23', serialNumber: '3K45091', inventoryNumber: 'INV-FM-0254', location: 'Laboratorio 3, Pabellón E', systemPart: true, unitValue: '689990', on: -140 },
+  { kind: 'equipo', description: 'Microscopio óptico binocular', brand: 'Olympus', model: 'CX23', serialNumber: '3K45092', inventoryNumber: 'INV-FM-0255', location: 'Laboratorio 3, Pabellón E', systemPart: true, unitValue: '689990', on: -140 },
+  { kind: 'equipo_computacional', description: 'Notebook Latitude 3440', brand: 'Dell', model: 'Latitude 3440', serialNumber: '7HQ2LZ3', location: 'Bodega, Pabellón E', unitValue: '729990', on: -120 },
+  { kind: 'accesorio', description: 'Candado de seguridad para notebook', brand: 'Kensington', quantity: 4, location: 'Bodega, Pabellón E', unitValue: '19990', on: -118 },
+  { kind: 'equipo', description: 'Electrocardiógrafo de 12 canales', brand: 'Contec', model: 'ECG1200G', serialNumber: 'CT12-009871', location: 'Sala de procedimientos, Pabellón E', unitValue: '1190000', on: -110 },
+  { kind: 'mueble', description: 'Mesa de reuniones', furnitureType: 'Mesa', material: 'Madera enchapada', dimensions: '240 × 110 × 75 cm', location: 'Sala de reuniones, Pabellón A', unitValue: '459990', on: -100 },
+  { kind: 'equipo_computacional', description: 'Tablet para registro clínico', brand: 'Samsung', model: 'Galaxy Tab A9+', serialNumber: 'R9WT40XKQ', location: 'Bodega, Pabellón E', unitValue: '269990', on: -90 },
+  { kind: 'construccion', description: 'Habilitación de box de atención', area: '12 m²', material: 'Tabiquería volcanita, piso vinílico', location: 'Box 4, CESFAM docente', unitValue: '2450000', on: -88 },
+  { kind: 'equipo', description: 'Oxímetro de pulso', brand: 'Nonin', model: 'Onyx Vantage 9590', serialNumber: '501230982', location: 'Bodega, Pabellón E', unitValue: '349990', on: -60 },
+  { kind: 'equipo', description: 'Parlante portátil para aula', brand: 'JBL', model: 'Charge 5', serialNumber: 'JBLC5-AX0912', location: 'Bodega, Pabellón E', unitValue: '159990', on: -45 },
+  { kind: 'equipo_computacional', description: 'Computador de escritorio armado', brand: 'Genérico', serialNumber: 'Sin serie de fábrica', assembled: true, location: 'Bodega, Pabellón E', notes: 'Ryzen 5, 16 GB RAM, 1 TB SSD.', unitValue: '649990', on: -30 },
+  { kind: 'equipo', description: 'Simulador de reanimación adulto', brand: 'Laerdal', model: 'Little Anne QCPR', serialNumber: 'LA-QC-77012', location: 'Bodega, Pabellón E', unitValue: '489990', on: -12 },
 ];
 // Entregas: [días desde hoy, receptor, índices de bienes, motivo, destino]
 const deliveries: [number, P, number[], string, string | null][] = [
@@ -89,7 +90,7 @@ const loans: [number, number | null, P, number[], string, number | null][] = [
 export async function seedAssetDemo(pool: Pool, accountId: string) {
   if (!['demo', 'test'].includes(process.env.APP_ENV ?? '')) throw new Error('Preparación exclusiva de demo/pruebas.');
   if ((await pool.query('SELECT 1 FROM cenit.assets WHERE created_by = $1 AND operation_id = $2', [accountId, op(1, 0)])).rowCount) return { created: false };
-  const repository = new AssetRepository(pool);
+  const repository = new RepositorioBienes(pool, mindicadorUf());
   const personIds = new Map<string, string>();
   for (const person of people) personIds.set(person.name, (await repository.createPerson(person, accountId)).id);
   const purchases = (await pool.query("SELECT id FROM cenit.purchase_requests ORDER BY sent_date DESC LIMIT 3")).rows.map(row => row.id as string);
@@ -97,7 +98,7 @@ export async function seedAssetDemo(pool: Pool, accountId: string) {
   for (const [index, { on, ...seed }] of assets.entries()) {
     const record = await repository.create({
       operationId: op(1, index), quantity: 1, inventoryNumber: null, brand: null, model: null, serialNumber: null, furnitureType: null, material: null, dimensions: null, area: null,
-      systemPart: false, wallMounted: false, assembled: false, notes: null, custodianId: null, registeredOn: day(on),
+      systemPart: false, wallMounted: false, assembled: false, notes: null, unitValue: null, custodianId: null, registeredOn: day(on),
       purchaseId: [0, 2, 16].includes(index) ? purchases[[0, 2, 16].indexOf(index)] ?? null : null, ...seed,
     }, accountId);
     assetIds.push(record.record.id);

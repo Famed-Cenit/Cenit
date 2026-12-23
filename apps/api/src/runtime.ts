@@ -1,20 +1,23 @@
 import { fileURLToPath } from 'node:url';
-import { buildAcademicApp } from './app.js';
+import { crearAplicacionApi } from './app.js';
 import { createPool, databaseUrl } from './infrastructure/database/connection.js';
 import { createReadiness } from './infrastructure/database/readiness.js';
-import { AcademicRepository } from './modules/academic/repositories/academic.js';
-import { AuthRepository } from './modules/auth/repositories/auth.js';
-import { AuthService } from './modules/auth/services/auth.js';
-import { GoogleRepository } from './modules/auth/repositories/google.js';
-import { GoogleService, googleTokenVerifier, readGoogleConfig } from './modules/auth/services/google.js';
-import { readAuthConfig } from './modules/auth/routes/index.js';
-import { PurchaseRepository } from './modules/purchases/repositories/purchases.js';
-import { ExtractionService, httpExtractionProcessor } from './modules/purchases/services/extractions.js';
-import { readPurchaseCapabilities } from './modules/purchases/services/config.js';
-import { PurchaseSheetsRepository } from './modules/purchases/repositories/sheets.js';
-import { createGoogleSheetsWriter, readSheetsTarget, startSheetsSync } from './modules/purchases/services/sheets.js';
-import { AssetRepository } from './modules/assets/repositories/assets.js';
-import { readCaptureReceipts } from './modules/purchases/services/capture-receipts.js';
+import { AcademicRepository } from './modules/academico/repositories/academic.js';
+import { UsersRepository } from './modules/acceso/repositories/users.js';
+import { AuthRepository } from './modules/acceso/repositories/auth.js';
+import { AuthService } from './modules/acceso/services/auth.js';
+import { GoogleRepository } from './modules/acceso/repositories/google.js';
+import { GoogleService, googleTokenVerifier, readGoogleConfig } from './modules/acceso/services/google.js';
+import { readAuthConfig } from './modules/acceso/routes/index.js';
+import { PurchaseRepository } from './modules/compras/repositories/purchases.js';
+import { ExtractionService, httpExtractionProcessor } from './modules/compras/services/extractions.js';
+import { readPurchaseCapabilities } from './modules/compras/services/config.js';
+import { PurchaseSheetsRepository } from './modules/compras/repositories/sheets.js';
+import { createGoogleSheetsWriter, readSheetsTarget, startSheetsSync } from './modules/compras/services/sheets.js';
+import { RepositorioBienes } from './modules/bienes/repositories/bienes.js';
+import { PersonnelRepository } from './modules/personal/repository.js';
+import { mindicadorUf } from './modules/bienes/services/uf.js';
+import { readCaptureReceipts } from './modules/compras/services/capture-receipts.js';
 
 export function createRuntimeApp() {
   const config = readAuthConfig();
@@ -22,7 +25,7 @@ export function createRuntimeApp() {
   const extraction = new ExtractionService(process.env.OCR_URL ? httpExtractionProcessor(process.env.OCR_URL) : undefined, captureReceipts);
   const purchaseCapabilities = readPurchaseCapabilities();
   const target = purchaseCapabilities.sheetsSyncEnabled ? readSheetsTarget() : undefined;
-  const writer = target ? createGoogleSheetsWriter(target.spreadsheetId, target.keyFile, purchaseCapabilities.secondReviewEnabled) : undefined;
+  const writer = target ? createGoogleSheetsWriter(target.spreadsheetId, target.keyFile) : undefined;
   const pool = createPool();
   const auth = new AuthService(new AuthRepository(pool));
   const googleConfig = readGoogleConfig();
@@ -30,7 +33,8 @@ export function createRuntimeApp() {
   const purchases = new PurchaseRepository(pool);
   const sheets = target ? { repository: new PurchaseSheetsRepository(pool, purchases), spreadsheetId: target.spreadsheetId } : undefined;
   const readiness = createReadiness(databaseUrl(), fileURLToPath(new URL('../../../db/migrations/', import.meta.url)));
-  const app = buildAcademicApp({ extraction, captureReceipts, repository: new AcademicRepository(pool), purchases, assets: new AssetRepository(pool), purchaseCapabilities, sheets, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
+  const trustedProxyAddresses = process.env.CENIT_TRUSTED_PROXY_IP ? [process.env.CENIT_TRUSTED_PROXY_IP] : [];
+  const app = crearAplicacionApi({ users: new UsersRepository(pool), extraction, captureReceipts, repositorioAcademico: new AcademicRepository(pool), purchases, assets: new RepositorioBienes(pool, mindicadorUf()), personnel: new PersonnelRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
   if (sheets && writer) {
     let stop: (() => Promise<void>) | undefined;
     app.addHook('onReady', async () => { stop = startSheetsSync(sheets.repository, sheets.spreadsheetId, writer); });

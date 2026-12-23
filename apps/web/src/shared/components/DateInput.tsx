@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ChangeEvent, type ClipboardEvent, type ComponentProps, type FocusEvent, type KeyboardEvent } from 'react';
 import { dateValue, displayDate } from '../lib/dates.js';
+import { noAutofill } from '../lib/no-autofill.js';
 
 type DateInputProps = Omit<ComponentProps<'input'>, 'type' | 'value' | 'onChange'> & {
   value: string;
@@ -169,9 +170,9 @@ function SegmentedDateInput({ value, onValueChange, onOpenCalendar, onValidation
   const { id, 'aria-label': ariaLabel, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...inputProps } = props;
   const segmentProps = {
     ...inputProps,
+    ...noAutofill(id ?? 'fecha'),
     type: 'text' as const,
     inputMode: 'numeric' as const,
-    autoComplete: 'off',
     'aria-describedby': describedBy,
     'aria-invalid': invalid,
     onBlur: onSegmentBlur,
@@ -194,11 +195,11 @@ function SegmentedDateInput({ value, onValueChange, onOpenCalendar, onValidation
 }
 
 function PlainDateInput({ value, onValueChange, onOpenCalendar, ...props }: DateInputProps) {
-  const input = useRef<HTMLInputElement>(null);
   const nativeProps = Object.fromEntries(Object.entries(props).filter(([key]) => !['onValidationError', 'minYear', 'maxYear', 'segmentLabel'].includes(key))) as ComponentProps<'input'>;
   function changeInput(event: ChangeEvent<HTMLInputElement>) {
-    let text = event.currentTarget.value;
-    let cursor = event.currentTarget.selectionStart ?? text.length;
+    const input = event.currentTarget;
+    let text = input.value;
+    let cursor = input.selectionStart ?? text.length;
     // Al borrar, un separador eliminado arrastra el dígito anterior y no se vuelve a agregar «/» al final:
     // así la fecha se borra de corrido con la tecla de retroceso.
     const deleting = (event.nativeEvent as InputEvent).inputType?.startsWith('delete') ?? false;
@@ -208,9 +209,13 @@ function PlainDateInput({ value, onValueChange, onOpenCalendar, ...props }: Date
     }
     const digitCount = text.slice(0, cursor).replace(/\D/g, '').length;
     const formatted = deleting ? formatDateInput(text).replace(/\/$/, '') : formatDateInput(text);
+    if (formatted !== input.value) {
+      // Keep the caret with this edit. A later frame can overwrite the user's next selection.
+      input.value = formatted;
+      const nextCursor = caretAfterDigits(formatted, digitCount);
+      input.setSelectionRange(nextCursor, nextCursor);
+    }
     onValueChange(dateValue(formatted));
-    const nextCursor = caretAfterDigits(formatted, digitCount);
-    requestAnimationFrame(() => input.current?.setSelectionRange(nextCursor, nextCursor));
   }
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     nativeProps.onKeyDown?.(event);
@@ -220,7 +225,7 @@ function PlainDateInput({ value, onValueChange, onOpenCalendar, ...props }: Date
   }
   const text = displayDate(value);
   return <div className="cenit-date-input">
-    <input {...nativeProps} className={`cenit-input ${nativeProps.className ?? ''}`.trim()} ref={input} type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" autoComplete="off"
+    <input {...nativeProps} {...noAutofill(nativeProps.id ?? 'fecha')} className={`cenit-input ${nativeProps.className ?? ''}`.trim()} type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa"
       value={text} onChange={changeInput} onKeyDown={handleKeyDown} />
     {text && text.length < 10 && <span className="cenit-date-mask" aria-hidden="true"><span>{text}</span>{'dd/mm/aaaa'.slice(text.length)}</span>}
   </div>;
