@@ -18,8 +18,10 @@ test('muestra el ramo de otra malla en su semestre sin declararlo equivalente', 
   await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:progress}}));
   await login(page,'estudiante');
   const card=page.getByRole('button',{name:/Bioestadística antigua, malla antigua/});
-  await expect(page.getByRole('region',{name:'Asignaturas por semestre'}).getByRole('region',{name:'Semestre II'}).locator('[data-course-code="ANT-001"]')).toContainText('Malla antigua');
+  await expect(page.getByRole('region',{name:'Asignaturas por semestre'}).getByRole('region',{name:'Semestre II'}).locator('[data-course-code="ANT-001"]')).toContainText('Antigua');
   await expect(card).toContainText('Aprobada');
+  // En la tarjeta angosta el estado se lee entero junto al origen de la malla.
+  expect(await card.locator('.academic-progress-badge').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   const baseCredits=current.courses.reduce((total,course)=>total+(course.credits ?? 0),0);
   await expect(page.getByRole('img',{name:`${current.courses[0]!.credits} de ${baseCredits} créditos aprobados; 0 en curso`})).toBeVisible();
   await card.click();

@@ -161,7 +161,7 @@ export function Academic() {
             </section>}
             {loading && <CurriculumBoardSkeleton />}
           </>}
-          {!error && boardPlan && <CurriculumBoard plan={boardPlan} board={board} otherCourseCodes={hybridCodes} otherLabel={otherVersion === 'argos-201810' ? 'Malla antigua' : 'Malla nueva'} progressByCourse={progress.error ? undefined : courseProgress}
+          {!error && boardPlan && <CurriculumBoard plan={boardPlan} board={board} otherCourseCodes={hybridCodes} otherMalla={otherVersion === 'argos-201810' ? 'antigua' : 'nueva'} progressByCourse={progress.error ? undefined : courseProgress}
             hasHistory onSelect={setDetail} />}
         </main>
     {detail !== null && plan && !error && <CatalogDetails course={detail} plan={detailFromOther && otherCatalog.data ? otherCatalog.data : plan} sourceLabel={detailFromOther ? (otherVersion === 'argos-201810' ? 'Malla antigua' : 'Malla nueva') : undefined} hasPendingRecords={Boolean(matchingProgress?.importSummary && (matchingProgress.importSummary.unmappedRows || matchingProgress.importSummary.conflictRows))} progress={!progress.error ? courseProgress.get(detail.code) : undefined} studentName={matchingProgress?.student.name} statuses={!progress.error ? courseProgress : undefined} onSelect={setDetail} onClose={() => setDetail(null)} />}

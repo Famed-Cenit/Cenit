@@ -38,7 +38,7 @@
 :is(.academic-course, .academic-step__card) .academic-progress-badge--inProgress { color: color-mix(in srgb, var(--color-progress-ongoing-ink) 65%, var(--color-course-ink)); }
 .academic-course__footer > :last-child { flex: none; margin-left: auto; }
 .academic-course--other { border-style: dashed; }
-.academic-course--other .academic-course__footer > :last-child { font-size: 10px; font-weight: 700; }
+.academic-course--other .academic-course__footer > :last-child { font-weight: 600; }
 .academic-course { --course-accent: var(--color-course-accent); --course-stroke: color-mix(in srgb, var(--course-accent) 70%, var(--color-course-ink)); position: relative; isolation: isolate; transition: filter 150ms ease-out, opacity 150ms ease-out; }
 /* Los colores intensos son los normales de cada ramo. La capa de resalte queda sólo para las tarjetas del detalle. */
 button.academic-step__card::before { content: ''; position: absolute; inset: -1px; z-index: -1; border: 1.5px solid var(--course-stroke); border-radius: inherit; pointer-events: none; background: linear-gradient(145deg, color-mix(in srgb, var(--course-accent) 65%, var(--course-surface)), var(--course-surface)); box-shadow: 0 4px 12px color-mix(in srgb, var(--course-accent) 32%, transparent); opacity: 0; transition: opacity 150ms ease-out; }

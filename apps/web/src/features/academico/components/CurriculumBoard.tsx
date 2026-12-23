@@ -75,12 +75,12 @@ export function SemesterNavigation({ board }: { board: BoardInteraction }) {
   </div>;
 }
 
-export function CurriculumBoard({ plan, board, progressByCourse, otherCourseCodes, otherLabel = 'Malla antigua', hasHistory = false, onSelect }: {
+export function CurriculumBoard({ plan, board, progressByCourse, otherCourseCodes, otherMalla = 'antigua', hasHistory = false, onSelect }: {
   plan: AcademicPlan;
   board: BoardInteraction;
   progressByCourse?: ReadonlyMap<string, Pick<CourseProgress, 'status' | 'attemptCount' | 'selectedCourse'>>;
   otherCourseCodes?: ReadonlySet<string>;
-  otherLabel?: string;
+  otherMalla?: 'antigua' | 'nueva';
   hasHistory?: boolean;
   onSelect: (course: AcademicCourse) => void;
 }) {
@@ -109,7 +109,7 @@ export function CurriculumBoard({ plan, board, progressByCourse, otherCourseCode
               const relation = course.code === relationOrigin ? 'origin' : linked?.direction;
               const link = linked ? (linked.depth === 1 ? 'direct' : 'indirect') : undefined;
               const other = otherCourseCodes?.has(course.code);
-              return <li key={course.code}><button data-course-code={course.code} data-relation={relation} data-link={link} className={`academic-course${other ? ' academic-course--other' : ''}${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}${record && record.attemptCount > 1 ? ' academic-course--retry' : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== courseTitle(displayName) ? ` (${courseTitle(displayName)})` : ''}${other ? `, ${otherLabel.toLowerCase()}` : ''}`} aria-describedby={`${id}-course-meta-${course.code}`}
+              return <li key={course.code}><button data-course-code={course.code} data-relation={relation} data-link={link} className={`academic-course${other ? ' academic-course--other' : ''}${record ? ` academic-course--${record.status}` : ''}${relation ? ` academic-course--relation-${relation}` : ''}${record && record.attemptCount > 1 ? ' academic-course--retry' : ''}`} type="button" aria-label={`Ver asignatura: ${label}${label !== courseTitle(displayName) ? ` (${courseTitle(displayName)})` : ''}${other ? `, malla ${otherMalla}` : ''}`} aria-describedby={`${id}-course-meta-${course.code}`}
                 onPointerEnter={event => { if (event.pointerType === 'mouse' && !wasDragged()) showRelations(course.code); }}
                 onPointerLeave={event => { if (event.pointerType === 'mouse') relationsAfterLeaving(RELATION_LEAVE_DELAY); }}
                 onFocus={event => { if (!pointerFocus && event.currentTarget.matches(':focus-visible')) showRelations(course.code); }} onClick={event => {
@@ -124,7 +124,7 @@ export function CurriculumBoard({ plan, board, progressByCourse, otherCourseCode
                   {record && record.attemptCount > 1 && <span className="academic-sr-only">Intento {record.attemptCount}. </span>}
                   {relation && <span className="academic-sr-only">{relation === 'origin' ? 'Origen de la cadena' : `Ligado ${link === 'direct' ? 'directamente' : 'indirectamente'} ${relation === 'before' ? 'antes' : 'después'}`}. Relación de referencia.</span>}
                   {record && <span className={record.status === 'unknown' ? 'academic-sr-only' : `academic-progress-badge academic-progress-badge--${record.status}`}>{progressLabels[record.status]}</span>}
-                  <span>{other ? otherLabel : creditsText(course, creditsUnit, '—')}</span>
+                  <span>{other ? (otherMalla === 'antigua' ? 'Antigua' : 'Nueva') : creditsText(course, creditsUnit, '—')}</span>
                 </span>
               </button></li>;
             })}</ul>
