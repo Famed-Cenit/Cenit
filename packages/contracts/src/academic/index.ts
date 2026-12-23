@@ -75,6 +75,7 @@ export const CourseProgressSchema = Type.Object({
 export const ProgressResponseSchema = Type.Object({ data: Type.Object({
   student: StudentSchema, plan: Type.Object({ planId: SlugSchema, version: SlugSchema }, strict),
   courses: Type.Array(CourseProgressSchema, { maxItems: 500 }), origin: Type.Union([Type.Literal('demo'),Type.Literal('imported')]),
+  otherCourses: Type.Optional(Type.Array(CourseProgressSchema, { maxItems: 500 })),
   importSummary: Type.Optional(Type.Object({ catalog: SlugSchema, status: Type.Literal('partial'),
     totalRows: Type.Integer({ minimum: 0 }), projectedAttempts: Type.Integer({ minimum: 0 }),
     excludedRows: Type.Integer({ minimum: 0 }), unmappedRows: Type.Integer({ minimum: 0 }), conflictRows: Type.Integer({ minimum: 0 }),

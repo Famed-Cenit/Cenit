@@ -21,8 +21,8 @@ function Status({ record }: { record?: CourseProgress }) {
   return record ? <span className={`academic-detail-status academic-detail-status--${record.status}`}>{progressLabels[record.status]}</span> : null;
 }
 
-export function CatalogDetails({ course, plan, progress, studentName, statuses = new Map(), onSelect, onClose }: {
-  course: AcademicCourse; plan: AcademicPlan; progress?: CourseProgress; studentName?: string; statuses?: Statuses; onSelect: (course: AcademicCourse) => void; onClose: () => void;
+export function CatalogDetails({ course, plan, sourceLabel, hasPendingRecords, progress, studentName, statuses = new Map(), onSelect, onClose }: {
+  course: AcademicCourse; plan: AcademicPlan; sourceLabel?: string; hasPendingRecords?: boolean; progress?: CourseProgress; studentName?: string; statuses?: Statuses; onSelect: (course: AcademicCourse) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
@@ -55,7 +55,7 @@ export function CatalogDetails({ course, plan, progress, studentName, statuses =
     return () => { active = false; };
   }, [closing]);
   const range = semesterLabel(course.semester, course.semesterEnd);
-  const credits = creditsText(course, plan.version === 'argos-201810' ? 'créditos de origen' : 'SCT');
+  const credits = creditsText(course, 'SCT');
   const lastGrade = progress?.attempts.at(-1)?.grade ?? null;
   return <dialog ref={ref} data-course-status={progress?.status} data-from={from} className={`academic-detail academic-detail--${side}${closing ? ' academic-detail--closing' : ''}`} aria-labelledby="academic-detail-title" onClose={onClose}
     onCancel={event => { event.preventDefault(); setClosing(true); }} onClick={event => {
@@ -63,7 +63,7 @@ export function CatalogDetails({ course, plan, progress, studentName, statuses =
   }}>
     <div className="academic-detail__surface">
       <header className={`academic-detail__header${progress ? ' academic-detail__header--summary' : ''}`}>
-        <div key={course.code} className={swap}><p className="academic-detail__eyebrow">{range} · {credits}</p>
+        <div key={course.code} className={swap}><p className="academic-detail__eyebrow">{range} · {credits}{sourceLabel ? ` · ${sourceLabel}` : ''}</p>
           <h2 id="academic-detail-title">{courseTitle(progress?.selectedCourse?.name ?? course.name)}</h2>
           {progress?.selectedCourse && <p className="academic-detail__explanation">Bloque: {courseTitle(course.name)} · Curso {progress.selectedCourse.code}</p>}</div>
         <button type="button" className="cenit-button cenit-button--icon" aria-label="Cerrar detalle" autoFocus onClick={() => setClosing(true)}><XIcon size={18} aria-hidden="true" /></button>
@@ -85,6 +85,7 @@ export function CatalogDetails({ course, plan, progress, studentName, statuses =
           <details className="academic-detail__section academic-disclosure academic-plan-info">
             <summary><CaretRightIcon className="academic-disclosure__caret" size={12} aria-hidden="true" />Información del plan</summary>
             <dl className="academic-facts"><div><dt>Plan</dt><dd>{plan.name}</dd></div><div><dt>Créditos</dt><dd>{credits}</dd></div>{course.officialCode && <div><dt>Código oficial</dt><dd>{course.officialCode}</dd></div>}</dl>
+            {hasPendingRecords && <p>Hay registros del historial por revisar.</p>}
             <dl className="academic-facts academic-plan-sources" aria-label="Fuentes del catálogo">{plan.sources.map(source => <div key={source.sourceId}>
               <dt>{source.title}</dt><dd>{sourceStatusLabels[source.validationStatus]}</dd>
               {source.reviewedAt && <dd>Revisada el <time dateTime={source.reviewedAt}>{displayDate(source.reviewedAt)}</time></dd>}

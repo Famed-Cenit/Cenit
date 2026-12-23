@@ -24,6 +24,31 @@ export function buildProgress(courses: Pick<AcademicCourse, 'code'>[], attempts:
   }
   return courses.map(course => courseProgress(course.code, byCode.get(course.code) ?? []));
 }
+
+// Conserva sólo intentos inequívocos de códigos aún no asociados a la malla de matrícula.
+export function otherCourseProgress(rows: { source_course: string; period: string; source_status: string; grade: string | null }[]) {
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const group = groups.get(row.source_course) ?? []; group.push(row); groups.set(row.source_course, group);
+  }
+  return [...groups].flatMap(([code, records]) => {
+    const periods = new Map<string, typeof records>();
+    for (const record of records) { const period = periods.get(record.period) ?? []; period.push(record); periods.set(record.period, period); }
+    const attempts: Attempt[] = [];
+    for (const [, samePeriod] of [...periods].sort(([a], [b]) => a.localeCompare(b))) {
+      const statuses = new Set(samePeriod.map(row => `${row.source_status}:${row.grade}`));
+      if (statuses.size !== 1) return [];
+      const row = samePeriod[0]!;
+      const grade = formatAcademicGrade(row.grade);
+      const attemptNumber = attempts.length + 1;
+      if (row.source_status === 'INSCRITO' && grade === null) attempts.push({ attemptNumber, status: 'inProgress', grade: null });
+      else if (row.source_status === 'APROBADO' && grade && Number(grade.replace(',', '.')) >= 4) attempts.push({ attemptNumber, status: 'passed', grade });
+      else if (row.source_status === 'REPROBADO' && grade && Number(grade.replace(',', '.')) < 4) attempts.push({ attemptNumber, status: 'failed', grade });
+      else return [];
+    }
+    return attempts.filter(a => a.status === 'inProgress').length > 1 ? [] : [courseProgress(code, attempts)];
+  });
+}
 export function normalizeRutSearch(value: string): string {
   return value.replaceAll('.', '').toUpperCase();
 }

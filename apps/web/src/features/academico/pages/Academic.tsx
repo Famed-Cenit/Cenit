@@ -84,15 +84,35 @@ export function Academic() {
     queryFn: ({ signal }) => getPlan(available!.planId, version!, signal), enabled: Boolean(available && version), retry: retryAcademicRead,
   });
   const plan = catalog.data;
+  const otherVersion = importedProgress?.plan.version === 'argos-201810' ? (currentVersion?.startsWith('argos-202610') ? currentVersion : undefined)
+    : importedProgress?.plan.version.startsWith('argos-202610') && published.has('argos-201810') ? 'argos-201810' : undefined;
+  const otherCatalog = useQuery({
+    queryKey: ['academic', account.id, available?.planId, otherVersion],
+    queryFn: ({ signal }) => getPlan(available!.planId, otherVersion!, signal),
+    enabled: Boolean(available && otherVersion && importedProgress?.otherCourses?.length), retry: retryAcademicRead,
+  });
   const restoredStudent = !selectedStudent && pendingStudent && progress.data?.student.id === pendingStudent ? progress.data.student : null;
   useEffect(() => { if (restoredStudent) { setSelectedStudent(restoredStudent); setPendingStudent(null); } }, [restoredStudent]);
   const restoringStudent = Boolean(pendingStudent) && !selectedStudent && !progress.error;
   const matchingProgress = progress.data?.plan.planId === plan?.planId && progress.data?.plan.version === plan?.version ? progress.data : undefined;
-  const courseProgress = useMemo(() => new Map(matchingProgress?.courses.map(course => [course.code, course])), [matchingProgress]);
+  const hybrid = useMemo(() => {
+    if (!plan || !matchingProgress || !otherCatalog.data) return [];
+    const present = new Set(plan.courses.map(c=>c.officialCode));
+    const internalCodes = new Set(plan.courses.map(c=>c.code));
+    return (matchingProgress.otherCourses ?? []).flatMap(record => {
+      const matches = otherCatalog.data.courses.filter(c=>c.officialCode === record.code);
+      if (present.has(record.code) || matches.length !== 1 || internalCodes.has(matches[0]!.code)) return [];
+      return [{ course: matches[0]!, progress: {...record, code: matches[0]!.code} }];
+    });
+  }, [plan, matchingProgress, otherCatalog.data]);
+  const hybridCodes = useMemo(() => new Set(hybrid.map(item=>item.course.code)), [hybrid]);
+  const boardPlan = useMemo(() => plan && hybrid.length ? {...plan, courses:[...plan.courses,...hybrid.map(item=>item.course)]} : plan, [plan, hybrid]);
+  const courseProgress = useMemo(() => new Map([...(matchingProgress?.courses ?? []).map(course => [course.code, course] as const), ...hybrid.map(item=>[item.course.code,item.progress] as const)]), [matchingProgress, hybrid]);
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
   const role = accountRoleLabels[account.role];
-  const board = useCurriculumBoard({ plan, selectedCode: detail?.code, pointerFocus, loading });
+  const board = useCurriculumBoard({ plan: boardPlan, selectedCode: detail?.code, pointerFocus, loading });
+  const detailFromOther = Boolean(detail && otherCatalog.data?.courses.some(c=>c.code===detail.code) && !plan?.courses.some(c=>c.code===detail.code));
 
   return <WorkspaceShell sidebarState={sidebarState} className={`academic-workspace${pointerFocus ? ' academic-workspace--pointer' : ''}`}
     rootProps={{ onPointerDownCapture: () => setPointerFocus(true), onKeyDownCapture: () => setPointerFocus(false) }}
@@ -136,13 +156,14 @@ export function Academic() {
               {progress.isPending && <ProgressSkeleton />}
               {progress.error && <div className="academic-inline-error"><p role="alert">{progress.error instanceof HttpError && progress.error.status === 404 ? 'Este estudiante aún no tiene un perfil académico preparado.' : progress.error.message}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
               {!progress.error && plan && matchingProgress && <StudentProgressSummary key={matchingProgress.student.id} plan={plan} progress={matchingProgress} onClear={account.role === 'docente' ? () => lookup.current?.drop() : undefined} />}
-              {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).filter(([status])=>status!=='unknown' || matchingProgress.origin==='imported').map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
+              {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).filter(([status])=>status!=='unknown' || matchingProgress.courses.some(c=>c.status==='unknown')).map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
+              {otherCatalog.error && <p role="alert">No pudimos cargar los ramos de la otra malla. Vuelve a intentar la consulta.</p>}
             </section>}
             {loading && <CurriculumBoardSkeleton />}
           </>}
-          {!error && plan && <CurriculumBoard plan={plan} board={board} progressByCourse={progress.error ? undefined : courseProgress}
+          {!error && boardPlan && <CurriculumBoard plan={boardPlan} board={board} otherCourseCodes={hybridCodes} otherMalla={otherVersion === 'argos-201810' ? 'antigua' : 'nueva'} progressByCourse={progress.error ? undefined : courseProgress}
             hasHistory onSelect={setDetail} />}
         </main>
-    {detail !== null && plan && !error && <CatalogDetails course={detail} plan={plan} progress={!progress.error ? courseProgress.get(detail.code) : undefined} studentName={matchingProgress?.student.name} statuses={!progress.error ? courseProgress : undefined} onSelect={setDetail} onClose={() => setDetail(null)} />}
+    {detail !== null && plan && !error && <CatalogDetails course={detail} plan={detailFromOther && otherCatalog.data ? otherCatalog.data : plan} sourceLabel={detailFromOther ? (otherVersion === 'argos-201810' ? 'Malla antigua' : 'Malla nueva') : undefined} hasPendingRecords={Boolean(matchingProgress?.importSummary && (matchingProgress.importSummary.unmappedRows || matchingProgress.importSummary.conflictRows))} progress={!progress.error ? courseProgress.get(detail.code) : undefined} studentName={matchingProgress?.student.name} statuses={!progress.error ? courseProgress : undefined} onSelect={setDetail} onClose={() => setDetail(null)} />}
   </WorkspaceShell>;
 }

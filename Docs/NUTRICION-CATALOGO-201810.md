@@ -10,13 +10,13 @@ El respaldo es la fuente de este inventario por indicación del responsable. Est
 
 Hay 166 estudiantes de Nutrición: 110 adscritos a `201810` y 56 a `202610`. El respaldo también contiene catálogos `201520` (52 filas) y `200610` (49 filas), sin estudiantes adscritos en esta copia. Los identificadores de catálogo se conservan literalmente; no se deduce su fecha de vigencia.
 
-El catálogo `201810` tiene 55 asignaturas o bloques, semestres I–X y 301 créditos de origen. Todas sus asignaturas tienen definición en `courses`. No se declara que esos créditos sean SCT institucionalmente validados.
+El catálogo `201810` tiene 55 asignaturas o bloques, semestres I–X y 301 SCT. Todas sus asignaturas tienen definición en `courses`. El responsable confirmó que esos créditos corresponden a SCT.
 
 ## Asignaturas y bloques por semestre
 
 Los nombres son literales del respaldo, incluidas abreviaciones y posibles errores. `Prerrequisitos registrados` reproduce códigos: no convierte listas en AND/OR ni declara reglas validadas. `—` significa lista vacía en ese campo, no confirmación institucional de ausencia de requisitos.
 
-| Semestre | Código | Nombre de origen | Créditos de origen | Prerrequisitos registrados | Opciones |
+| Semestre | Código | Nombre de origen | SCT | Prerrequisitos registrados | Opciones |
 | --- | --- | --- | ---: | --- | ---: |
 | 1 | DCBI-00101 | ANATOMÍA Y MORFOLOGÍA | 9 | — | 0 |
 | 1 | DCBI-00102 | PROCESOS BIOLÓGICOS | 6 | — | 0 |
@@ -213,6 +213,18 @@ Se listan todas las opciones registradas, aunque no aparezcan cursadas. Los cont
 
 ## Cobertura de historiales, sin datos personales
 
+### Revisión de códigos pendientes entre ambas mallas
+
+El cotejo local de los 208 registros sin correspondencia de los lotes cargados encontró 67 del catálogo 201810 (27 opciones de un solo bloque sin cotejo completo y 40 códigos fuera de malla y opciones) y 141 de 202610 (cinco opciones compartidas y 136 códigos fuera de malla y opciones). De los 141, 117 usan directamente un código de la malla antigua; ocho de los 67 antiguos usan un código directo de la nueva. Ninguno de los 208 tenía una referencia explícita al otro código en los campos de equivalencias de los cursos del respaldo. La coincidencia de código identifica un ramo del catálogo de origen, pero no demuestra convalidación para la matrícula de destino.
+
+El contraste por nombre propone preguntas, no equivalencias: Bioestadística I y II del catálogo 201810 tienen dos créditos cada una, mientras Bioestadística de 202610 tiene tres; sus nombres se parecen, pero esto no demuestra si se convalidan por separado o en conjunto. También «Inglés 3» se parece textualmente a «Inglés 1», ejemplo de una coincidencia que no debe tratarse como equivalencia. Las correspondencias, su vigencia y su aplicación individual requieren confirmación académica. Los agregados no identifican estudiantes ni sustituyen esa validación.
+
+En los 67 registros antiguos, 37 usan códigos sin definición en la colección `courses`; siete coinciden con una fila de avance en estudiante, curso y período, pero no superan la comparación completa del cotejador. En los 141 nuevos, ocho usan códigos sin definición. Una comparación textual exploratoria encontró nombres parecidos para 34 registros nuevos, sin comprobar equivalencia; incluye 14 de Bioestadística I, 11 de Bioestadística II, ocho de Inglés 3 y uno de Introducción a la Enfermería. En el piloto, 19 estudiantes del catálogo antiguo y 24 del nuevo tienen al menos un registro sin correspondencia; dos estudiantes del nuevo no tienen filas de historial. Son conteos del respaldo y de la carga local, no evidencia de que las ausencias representen convalidaciones.
+
+La presentación híbrida muestra por código los intentos inequívocos de la otra malla en su semestre de origen, con una marca visual. Los registros que no tienen un código único en el otro catálogo y los conflictos siguen pendientes. Las asignaturas sin intento para su propio código se presentan como «No cursada», según la aclaración del responsable; un conflicto para ese código conserva «Sin información». Los créditos antiguos se muestran como SCT en la tarjeta, el detalle y el resumen, según la confirmación del responsable.
+
+En el piloto local revisado hay 14 de 56 alumnos del catálogo nuevo y siete de 108 del antiguo con cursos adicionales que cumplen el criterio de presentación híbrida. Los 108 antiguos tienen códigos del conjunto base nuevo, principalmente Inglés, ya admitidos como opciones propias; esto no significa que todos necesiten tarjetas adicionales. Cuando un mismo código aparece en un bloque y en un curso adicional, se conservaron los intentos de períodos distintos, sin sumarlos a los créditos de matrícula. Los listados de casos se mantienen privados fuera de Git, sin nombres ni notas. Estos agregados no acreditan el despliegue remoto ni equivalencias académicas.
+
 De los 110 estudiantes del catálogo antiguo, 109 tienen filas de historial y uno no tiene filas en esta colección. Hay 5049 filas: 674 excluidas en la fuente y 4375 no excluidas. La ausencia de filas no significa que no haya cursado asignaturas.
 
 | Clasificación de filas no excluidas | Filas |
@@ -278,7 +290,7 @@ Se comparan las definiciones del mismo respaldo; `202610-r2` conserva las asigna
 | --- | ---: | ---: |
 | Estudiantes en el respaldo | 110 | 56 |
 | Ramos o bloques | 55 | 52 |
-| Créditos de origen | 301 | 305 |
+| SCT | 301 | 305 |
 
 | Semestre | Catálogo antiguo 201810 | Catálogo actual 202610 |
 | --- | --- | --- |
