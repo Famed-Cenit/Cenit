@@ -770,6 +770,16 @@ test('docente busca tres perfiles por RUT/nombre y cambia de historial sin mezcl
   await expect(page).not.toHaveURL(/estudiante=/);
 });
 
+test('el panel de búsqueda cabe completo en la ventana de escritorio más angosta', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await login(page);
+  await page.getByLabel('Buscar estudiante', { exact: true }).fill('Demo');
+  await expect(page.locator('.academic-students__results').getByRole('option')).toHaveCount(3);
+  const panel = (await page.locator('.academic-students__panel').boundingBox())!;
+  const content = (await page.locator('.academic-content').boundingBox())!;
+  expect(panel.x + panel.width).toBeLessThanOrEqual(content.x + content.width);
+});
+
 test('un historial tardío no sustituye al estudiante seleccionado después', async ({ page }) => {
   await login(page);
   let release: (() => void) | undefined;
