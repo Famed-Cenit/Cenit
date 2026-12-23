@@ -5,27 +5,36 @@ import { relationPlan, relationProgress } from './support/academic-relations.js'
 
 const courses = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Ver asignatura:/ });
 
-test('muestra el ramo de otra malla en su semestre sin declararlo equivalente', async ({page}) => {
-  const current={...relationPlan,version:'argos-202610-r2',isExample:false};
-  const oldCourse={...relationPlan.courses[0]!,code:'ANT-001',officialCode:'OLD-001',name:'BIOESTADÍSTICA ANTIGUA',semester:2,semesterEnd:2,prerequisites:{kind:'pending',description:'Pendiente de revisión'}};
-  const old={...relationPlan,version:'argos-201810',isExample:false,courses:[oldCourse],prerequisiteEdges:[]};
+for (const [currentVersion, otherVersion, catalog, origin] of [
+  ['argos-202610-r2', 'argos-201810', '202610', 'antigua'],
+  ['argos-201810', 'argos-202610-r2', '201810', 'nueva'],
+] as const) test(`muestra el ramo de otra malla sin declararlo equivalente: ${catalog}`, async ({page}) => {
+  const current={...relationPlan,version:currentVersion,isExample:false};
+  const otherCourse={...relationPlan.courses[0]!,code:'EXT-001',officialCode:'OTRA-001',name:`BIOESTADÍSTICA ${origin.toUpperCase()}`,semester:2,semesterEnd:2,prerequisites:{kind:'pending',description:'Pendiente de revisión'}};
+  const other={...relationPlan,version:otherVersion,isExample:false,courses:[otherCourse],prerequisiteEdges:[]};
   const progress={...relationProgress,origin:'imported',plan:{planId:current.planId,version:current.version},
-    importSummary:{catalog:'202610',status:'partial',totalRows:1,projectedAttempts:0,excludedRows:0,unmappedRows:1,conflictRows:0},
+    importSummary:{catalog,status:'partial',totalRows:3,projectedAttempts:1,excludedRows:0,unmappedRows:2,conflictRows:0},
     courses:current.courses.map((course,index)=>({code:course.code,status:index===0?'passed':'notTaken',attemptCount:index===0?1:0,passingGrade:index===0?'6':null,attempts:index===0?[{attemptNumber:1,status:'passed',grade:'6'}]:[]})),
-    otherCourses:[{code:'OLD-001',status:'passed',attemptCount:1,passingGrade:'5',attempts:[{attemptNumber:1,status:'passed',grade:'5'}]}]};
-  await page.route('**/api/v1/academic/plans',route=>route.fulfill({json:{data:[{planId:current.planId,name:current.name,versions:[{version:current.version,isExample:false},{version:old.version,isExample:false}]}]}}));
-  await page.route('**/api/v1/academic/plans/*/versions/*',route=>route.fulfill({json:{data:route.request().url().endsWith(old.version)?old:current}}));
+    otherCourses:['OTRA-001','SIN-DEFINICION'].map(code=>({code,status:'passed',attemptCount:1,passingGrade:'5',attempts:[{attemptNumber:1,status:'passed',grade:'5'}]}))};
+  await page.route('**/api/v1/academic/plans',route=>route.fulfill({json:{data:[{planId:current.planId,name:current.name,versions:[{version:current.version,isExample:false},{version:other.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/*',route=>route.fulfill({json:{data:route.request().url().endsWith(other.version)?other:current}}));
   await page.route('**/api/v1/academic/me/progress',route=>route.fulfill({json:{data:progress}}));
   await login(page,'estudiante');
-  const card=page.getByRole('button',{name:/Bioestadística antigua, malla antigua/});
-  await expect(page.getByRole('region',{name:'Asignaturas por semestre'}).getByRole('region',{name:'Semestre II'}).locator('[data-course-code="ANT-001"]')).toContainText('Antigua');
+  const card=page.getByRole('button',{name:new RegExp(`Bioestadística ${origin}, malla ${origin}`)});
+  const marker=origin==='antigua'?'Antigua':'Nueva';
+  await expect(page.getByRole('region',{name:'Asignaturas por semestre'}).getByRole('region',{name:'Semestre II'}).locator('[data-course-code="EXT-001"]')).toContainText(marker);
   await expect(card).toContainText('Aprobada');
-  // En la tarjeta angosta el estado se lee entero junto al origen de la malla.
   expect(await card.locator('.academic-progress-badge').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await expect(courses(page)).toHaveCount(current.courses.length+1);
+  await expect(page.locator('[data-course-code="SIN-DEFINICION"]')).toHaveCount(0);
   const baseCredits=current.courses.reduce((total,course)=>total+(course.credits ?? 0),0);
   await expect(page.getByRole('img',{name:`${current.courses[0]!.credits} de ${baseCredits} créditos aprobados; 0 en curso`})).toBeVisible();
+  await expect(page.getByText('SCT aprobados',{exact:true})).toBeVisible();
+  await expect(page.locator('.academic-student-summary__counts [data-status="passed"] strong')).toHaveText('1');
+  await expect(page.locator('.academic-course--notTaken')).toHaveCount(current.courses.length-1);
   await card.click();
   await expect(page.getByRole('dialog')).toContainText('Nota 5');
+  await expect(page.getByRole('dialog')).toContainText(`Malla ${origin}`);
   await expect(page.getByRole('dialog')).toContainText('SCT');
 });
 
@@ -80,9 +89,11 @@ test('estudiante del plan antiguo ve su catálogo aunque la malla actual esté p
   await expect(page.getByLabel('Malla previsualizada',{exact:true})).toHaveText('Malla antigua · 201810');
   await expect(page.getByText('SCT aprobados',{exact:true})).toBeVisible();
   await expect(courses(page).first()).toContainText('Anatomía y morfología');
+  await expect(courses(page).first().locator('.academic-course__footer')).toContainText(`${legacy.courses[0]!.credits} SCT`);
   await expect(page.getByRole('region',{name:'Avance curricular',exact:true})).toContainText('Sin registros de historial para este estudiante.');
   await courses(page).first().click();
   await expect(page.getByRole('dialog').getByRole('heading',{name:'Anatomía y morfología',exact:true})).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('SCT');
 });
 
 test('docente alterna mallas sin mezclar avances y el estudiante seleccionado determina su catálogo', async ({ page }) => {

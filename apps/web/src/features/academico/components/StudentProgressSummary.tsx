@@ -8,7 +8,7 @@ const credits = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
 
 /**
  * Counts what the record already says; it does not infer prerequisites or project progress.
- * The bar is shown only when every course in the plan has credits, so it never rests on guesses.
+ * The bar uses only the enrollment plan; supplementary courses never add credits to it.
  */
 export function StudentProgressSummary({ plan, progress, onClear }: { plan: AcademicPlan; progress: ProgressResponse['data']; onClear?: () => void }) {
   const status = new Map(progress.courses.map(course => [course.code, course.status]));
