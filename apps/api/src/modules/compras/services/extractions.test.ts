@@ -45,7 +45,17 @@ describe('extraction service', () => {
     const url = await worker.listen({ host: '127.0.0.1', port: 0 });
     try {
       await expect(httpExtractionProcessor(url)(Buffer.from('fake'), 'fake.png', 'image/png', new AbortController().signal))
-        .rejects.toMatchObject({ status: 503, code: 'EXTRACTION_UNAVAILABLE', message: 'El procesador está ocupado o no está disponible. Reintenta en unos instantes.' });
+        .rejects.toMatchObject({ status: 503, code: 'EXTRACTION_UNAVAILABLE', message: 'El procesador no está disponible. Reintenta en unos instantes.' });
+    } finally { await worker.close(); }
+  });
+  it('keeps a busy worker apart from a failed one', async () => {
+    const worker = Fastify();
+    worker.post('/extract', (_request, reply) => reply.code(503).send({ code: 'EXTRACTION_BUSY' }));
+    worker.addContentTypeParser('image/png', { parseAs: 'buffer' }, (_request, body, done) => done(null, body));
+    const url = await worker.listen({ host: '127.0.0.1', port: 0 });
+    try {
+      await expect(httpExtractionProcessor(url)(Buffer.from('fake'), 'fake.png', 'image/png', new AbortController().signal))
+        .rejects.toMatchObject({ status: 503, code: 'EXTRACTION_BUSY' });
     } finally { await worker.close(); }
   });
   it('validates output and emits verifiable provenance without persistence', async () => {
@@ -58,13 +68,42 @@ describe('extraction service', () => {
       await expect(service.extract(Buffer.from('test'), 'fake.png', 'image/png', account, new AbortController().signal)).rejects.toMatchObject({ status: 503, code: 'EXTRACTION_UNAVAILABLE' });
     }
   });
-  it('passes bounded cancellation and rejects concurrent inference without queueing', async () => {
+  const read = (service: ExtractionService, name = 'fake.png', signal = new AbortController().signal) => service.extract(Buffer.from('test'), name, 'image/png', account, signal);
+  it('reads two simultaneous batches of 15 one at a time, taking turns, without rejecting any', async () => {
+    let running = 0, most = 0; const order: string[] = [];
+    const service = new ExtractionService(async (...args) => {
+      most = Math.max(most, ++running); order.push(args[1][0]!);
+      await new Promise(resolve => setTimeout(resolve, 1)); running--;
+      return success(...args);
+    }, receipts);
+    // Como en la pantalla: cada persona manda la siguiente cuando recibe la anterior.
+    const batch = async (person: string) => { for (let i = 0; i < 15; i++) await read(service, `${person}-${i}.png`); };
+    await Promise.all([batch('a'), batch('b')]);
+    expect(most).toBe(1);
+    expect(order).toHaveLength(30);
+    expect(order.join('')).toBe('ab'.repeat(15));
+  });
+  it('passes bounded cancellation to the processor and drops a cancelled read from the line', async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    const service = new ExtractionService(async (...args) => { expect(args[3]).toBeInstanceOf(AbortSignal); await gate; return success(...args); }, receipts);
-    const first = service.extract(Buffer.from('test'), 'fake.png', 'image/png', account, new AbortController().signal);
-    await expect(service.extract(Buffer.from('test'), 'fake.png', 'image/png', account, new AbortController().signal)).rejects.toMatchObject({ status: 503 });
-    release(); await first;
+    const seen: string[] = [];
+    const service = new ExtractionService(async (...args) => { expect(args[3]).toBeInstanceOf(AbortSignal); seen.push(args[1]); await gate; return success(...args); }, receipts);
+    const leaving = new AbortController();
+    const first = read(service, 'first.png'), second = read(service, 'second.png', leaving.signal), third = read(service, 'third.png');
+    leaving.abort();
+    await expect(second).rejects.toMatchObject({ status: 503, code: 'EXTRACTION_UNAVAILABLE' });
+    await expect(read(service, 'gone.png', leaving.signal)).rejects.toMatchObject({ status: 503 });
+    release(); await Promise.all([first, third]);
+    expect(seen).toEqual(['first.png', 'third.png']);
+  });
+  it('answers busy only when the line is full, and accepts reads again once it drains', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const service = new ExtractionService(async (...args) => { await gate; return success(...args); }, receipts, 60_000, 1);
+    const first = read(service), second = read(service);
+    await expect(read(service)).rejects.toMatchObject({ status: 503, code: 'EXTRACTION_BUSY' });
+    release(); await Promise.all([first, second]);
+    await expect(read(service)).resolves.toBeDefined();
   });
   it('maps a controlled timeout and cancellation to unavailable, and releases its slot', async () => {
     const processor: ExtractionProcessor = async (_image, _name, _mime, signal) => new Promise((_resolve, reject) => {
