@@ -483,7 +483,7 @@ Integración y navegador requieren la conexión exclusiva de pruebas de la [matr
 
 ```sh
 cenit_revision=$(git rev-parse HEAD)
-docker build --platform linux/amd64 --file Containerfile --build-arg "VCS_REF=$cenit_revision" --tag localhost/cenit-local:verified .
+docker build --platform linux/arm64 --file Containerfile --build-arg "VCS_REF=$cenit_revision" --tag localhost/cenit-local:verified .
 python3 deploy/scripts/verify-image.py --engine docker --image localhost/cenit-local:verified --revision "$cenit_revision"
 ```
 

@@ -16,7 +16,7 @@ jobs:
   publish:
     name: Publish image
     needs: ci
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     permissions:
       contents: read
@@ -36,13 +36,13 @@ jobs:
         run: python3 deploy/scripts/check-ci-readiness.py
       - name: Build and verify application image
         run: |
-          docker build --platform linux/amd64 --file Containerfile \
+          docker build --platform linux/arm64 --file Containerfile \
             --build-arg "VCS_REF=$GITHUB_SHA" --tag cenit-candidate:verified .
           python3 deploy/scripts/verify-image.py --image cenit-candidate:verified --revision "$GITHUB_SHA"
       - name: Build OCR with verified weights
         run: |
           python3 deploy/azure/prepare-ocr-models.py
-          docker build --platform linux/amd64 --file apps/ocr/Containerfile \
+          docker build --platform linux/arm64 --file apps/ocr/Containerfile \
             --build-arg "VCS_REF=$GITHUB_SHA" --tag cenit-ocr:verified apps/ocr
       - name: Test packaged OCR and real offline inference
         run: |
