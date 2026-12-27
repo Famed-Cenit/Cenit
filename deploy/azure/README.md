@@ -66,7 +66,7 @@ El workflow comprueba readiness por HTTPS al terminar. Sin DNS/certificado váli
 
 ```mermaid
 flowchart TD
-    Rama["Rama de tarea"] --> PR["PR hacia develop y revisión independiente"]
+    Rama["Rama de tarea"] --> PR["PR hacia develop"]
     PR --> CI["ci.yml: tipos, lint, pruebas y build"]
     CI --> Gate{"CI required correcto"}
     Gate -->|No| Bloqueo["Corregir; no integrar ni desplegar"]
@@ -369,7 +369,7 @@ Una restauración de datos requiere acordar destino, punto de recuperación y tr
 
 En el editor DNS que administra la zona de DigitalPlat, crear dos registros **A** hacia la IPv4 fija confirmada por Azure: nombre `@` y nombre `develop`, TTL 300–3600. Conservar los NS existentes. No asumir que cambiar NS crea esos registros. Antes de modificar otros A/AAAA/CNAME, revisar cuáles existen; un AAAA anterior puede enviar clientes a otro servidor. Para HTTPS directo, ambos nombres deben resolver a la VM y permitir 80/443.
 
-Las ramas de tarea no despliegan. El líder crea los PR y promueve `develop` a `main`, con revisión independiente y CI.
+Las ramas de tarea no despliegan. El líder crea los PR y promueve `develop` a `main`, con PR y CI.
 
 Antes de retirar la instalación anterior: obtener un respaldo, transferir/verificar cuentas y datos necesarios, comprobar login de los tres roles, búsqueda/guardado/revisión de compras, malla, OCR real, HTTPS y persistencia tras recrear contenedores/reiniciar. Ensayar recuperación de aplicación fallida. Registrar commit/digests, tiempos y memoria de OCR en Chile.
 

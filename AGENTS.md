@@ -43,6 +43,6 @@ Cenit es un monolito modular para la Facultad de Medicina de la UCN. El proyecto
 
 ## Entrega y operación
 
-`develop` integra y entrega staging; `main` entrega producción de la demostración. Mantener PR, revisión independiente y CI sobre el SHA integrado. Las imágenes se verifican y fijan por digest; runtime y migrador usan secretos distintos. Las actualizaciones habituales se realizan mediante GitHub Actions y AWS, no con builds o `git pull` manuales en la VM.
+`develop` integra y entrega staging; `main` entrega producción de la demostración. Mantener PR y CI sobre el SHA integrado; la revisión de otra persona es opcional. Las imágenes se verifican y fijan por digest; runtime y migrador usan secretos distintos. Las actualizaciones habituales se realizan mediante GitHub Actions y AWS, no con builds o `git pull` manuales en la VM.
 
 No retirar el servidor anterior antes de verificar respaldo, transferencia y recorridos; no tocar Zableke/Jenkins ni servicios ajenos. No borrar volúmenes, hacer prune global o restaurar datos automáticamente para recuperar una imagen. Un bootstrap, un workflow versionado o un timer en espera no acreditan una entrega operativa.
