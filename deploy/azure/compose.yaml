@@ -35,7 +35,7 @@ services:
       retries: 6
     mem_limit: 1g
     memswap_limit: 1g
-    cpus: 1
+    cpus: 2
     restart: unless-stopped
     logging: *logging
   migrate:
