@@ -1,6 +1,7 @@
 import { Value } from '@sinclair/typebox/value';
 import type { TSchema, Static } from '@sinclair/typebox';
 import { PurchaseResponseSchema, PurchaseListResponseSchema, PurchaseSummaryResponseSchema, PurchaseProjectsResponseSchema, PurchaseProjectSummaryResponseSchema, PurchaseDeletionResponseSchema, PurchaseCapabilitiesResponseSchema, PurchaseSheetsResponseSchema, PurchaseCatalogResponseSchema, PurchaseProvidersResponseSchema, validateExtractionResponse, type ExtractionResponse, type CreatePurchase, type PurchaseFilters, type PurchaseListQuery, type UpdatePurchase } from '@cenit/contracts/purchases';
+import { ErrorResponseSchema } from '@cenit/contracts';
 import { api, HttpError } from '../../../shared/lib/http.js';
 
 async function read<T extends TSchema>(schema: T, response: Response): Promise<Static<T>> {
@@ -40,7 +41,25 @@ export const updatePurchase = async (id: string, input: UpdatePurchase) => read(
 export const setPaymentSituation = async (id: string, expectedVersion: number, paymentSituation: string) => read(PurchaseResponseSchema, await api(`/purchases/${id}/payment-situation`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion, paymentSituation }) }));
 export const getPurchaseCatalog = async (signal: AbortSignal) => read(PurchaseCatalogResponseSchema, await api('/purchases/catalog', { signal }));
 export const findProviders = async (q: string, signal: AbortSignal) => read(PurchaseProvidersResponseSchema, await api(`/purchases/providers?${new URLSearchParams({ q })}`, { signal }));
+const busyRetries = 10, busyDelayMs = 3000;
+const readerBusy = (error: unknown) => error instanceof HttpError && Value.Check(ErrorResponseSchema, error.body) && error.body.error.code === 'EXTRACTION_BUSY';
+const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+  signal.throwIfAborted();
+  const cancel = () => { clearTimeout(timer); reject(signal.reason); };
+  const timer = setTimeout(() => { signal.removeEventListener('abort', cancel); resolve(); }, ms);
+  signal.addEventListener('abort', cancel, { once: true });
+});
+// El servidor pone en fila las capturas de todos; sólo responde «ocupado» con la fila llena, y ahí se insiste un rato.
 export async function extractPurchase(file: File, signal: AbortSignal): Promise<ExtractionResponse> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await readCapture(file, signal); }
+    catch (error) {
+      if (attempt >= busyRetries || !readerBusy(error)) throw error;
+      await pause(busyDelayMs, signal);
+    }
+  }
+}
+async function readCapture(file: File, signal: AbortSignal): Promise<ExtractionResponse> {
   const body = new FormData(); body.append('file', file);
   const response: unknown = await (await api('/purchases/extractions', { method: 'POST', body, signal })).json();
   if (validateExtractionResponse(response).length) throw new HttpError(0, 'El servidor devolvió candidatos con un formato inesperado.');

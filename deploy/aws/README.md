@@ -1,10 +1,10 @@
 # Entrega en AWS (EC2 + Systems Manager)
 
-AWS es el destino de entrega. La configuración usa un nodo EC2 `t3.medium` (us-east-2) para staging y producción, cada uno con su proyecto Compose, base, secretos y puerto loopback (8082 staging, 8081 producción). Caddy publica HTTPS en 80/443.
+AWS es el destino de entrega. La configuración usa un nodo EC2 ARM `t4g.small` en São Paulo (sa-east-1) para staging y producción, cada uno con su proyecto Compose, base, secretos y puerto loopback (8082 staging, 8081 producción). Caddy publica HTTPS en 80/443.
 
 ## Entornos de GitHub
 
-El workflow `Cenit Release` entrega `develop` mediante `aws-staging` y `main` mediante `aws-production`. Los archivos compartidos de Compose y OCR siguen en `deploy/azure`.
+El workflow `Cenit Release` entrega `develop` mediante `aws-staging` y `main` mediante `aws-production`. Los archivos compartidos de Compose y OCR siguen en `deploy/azure`. Las imágenes se construyen y verifican en `linux/arm64`; la ruta heredada de Azure (amd64) no puede desplegarlas.
 
 Con `CENIT_AWS_PUBLIC_VERIFY=true` el job AWS comprueba además `https://<dominio>/health/ready`. Activarla sólo cuando el DNS apunte al nodo AWS.
 
@@ -18,7 +18,7 @@ Caddy comprime las respuestas (`zstd` o `gzip`). La aplicación deja que el nave
 
 ## Recursos (lista cerrada)
 
-Instancia EC2 `cenit-aws` (Ubuntu 24.04, disco gp3 cifrado de 30 GB, IMDSv2 obligatorio), una Elastic IP, el grupo de seguridad `cenit-aws` (sólo TCP 80/443, sin SSH), el rol/perfil `cenit-ec2-node`, un bucket S3 privado para volcados, la identidad IAM de entrega y un AWS Budget. [`provision.sh`](provision.sh) crea el rol, el grupo, la instancia y la IP de forma idempotente.
+Instancia EC2 `cenit-aws` (Ubuntu 24.04, ARM64, disco gp3 cifrado de 30 GB, IMDSv2 obligatorio), una Elastic IP, el grupo de seguridad `cenit-aws` (sólo TCP 80/443, sin SSH), el rol/perfil `cenit-ec2-node`, un bucket S3 privado para volcados, la identidad IAM de entrega y un AWS Budget. [`provision.sh`](provision.sh) crea el rol, el grupo, la instancia y la IP de forma idempotente.
 
 El SCP vigente durante la instalación impedía crear el proveedor OIDC. El flujo preparado usa credenciales IAM separadas en los entornos GitHub `aws-staging` y `aws-production`. Antes de habilitarlo, configurar y comprobar:
 
@@ -41,9 +41,9 @@ Aplicar y verificar en IAM por identidad de entrega:
 
 | Acción | Recurso |
 | --- | --- |
-| `ssm:SendCommand` | Sólo `arn:aws:ssm:us-east-2::document/AWS-RunShellScript` y `arn:aws:ec2:us-east-2:<cuenta>:instance/<id>` |
-| `ssm:ListCommandInvocations` | `*` con condición de región `aws:RequestedRegion=us-east-2`. La acción no admite un ARN de invocación |
-| `ssm:PutParameter` | Sólo `arn:aws:ssm:us-east-2:<cuenta>:parameter/cenit/aws/ghcr-pull-token/<entorno>` |
+| `ssm:SendCommand` | Sólo `arn:aws:ssm:sa-east-1::document/AWS-RunShellScript` y `arn:aws:ec2:sa-east-1:<cuenta>:instance/<id>` |
+| `ssm:ListCommandInvocations` | `*` con condición de región `aws:RequestedRegion=sa-east-1`. La acción no admite un ARN de invocación |
+| `ssm:PutParameter` | Sólo `arn:aws:ssm:sa-east-1:<cuenta>:parameter/cenit/aws/ghcr-pull-token/<entorno>` |
 
 El perfil del nodo lee los dos parámetros y tiene permisos de respaldo limitados a los prefijos previstos. Confirmar el IAM efectivo, incluidas políticas heredadas y permisos KMS según la custodia de cada parámetro. Probar el rechazo de otra instancia, de otro documento y del parámetro del otro entorno antes de acreditar el control. [Referencia de autorización de SSM](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssystemsmanager.html).
 

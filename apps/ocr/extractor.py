@@ -39,7 +39,7 @@ def load_engine(model_dir):
         'Rec.ocr_version': OCRVersion.PPOCRV5, 'Det.model_type': ModelType.MOBILE,
         'Det.model_path': str(Path(model_dir) / 'ch_PP-OCRv5_det_mobile.onnx'),
         'Rec.model_path': str(Path(model_dir) / 'latin_PP-OCRv5_rec_mobile.onnx'),
-        'Global.use_cls': False, 'EngineConfig.onnxruntime.intra_op_num_threads': 1,
+        'Global.use_cls': False, 'EngineConfig.onnxruntime.intra_op_num_threads': 2,
         'EngineConfig.onnxruntime.inter_op_num_threads': 1})
 
 
