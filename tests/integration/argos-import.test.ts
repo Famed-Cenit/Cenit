@@ -203,6 +203,29 @@ it('adds only confirmed electives in free slots and safely repeats the review', 
   await expect(reviewArgosOptions(pool,renamed,database,true)).rejects.toThrow('nombre de origen cambió');
 });
 
+it('retains distinct source periods for a selected elective without duplicating its mapped attempt', async () => {
+  const repository=new AcademicRepository(pool);
+  const studentId=(await pool.query('SELECT id FROM cenit.academic_students LIMIT 1')).rows[0].id;
+  const before=(await repository.progress(studentId))!.data;
+  const sourceId='dadadadadadadadadadadada';
+  try {
+    await pool.query(`INSERT INTO cenit.academic_import_records(id,batch_id,student_id,source_id,source_course,period,source_status,grade,excluded,disposition)
+      SELECT gen_random_uuid(),batch_id,student_id,$1,source_course,'202510','REPROBADO',3,false,'unmapped'
+      FROM cenit.academic_import_records WHERE source_id=$2`,[sourceId,'4'.repeat(24)]);
+    const updated=(await repository.progress(studentId))!.data;
+    expect(updated.courses).toEqual(before.courses);
+    expect(updated.otherCourses!.find(c=>c.code==='SIN-MAPA')).toMatchObject({attemptCount:2,attempts:[{attemptNumber:1,status:'failed',grade:'3'},{attemptNumber:2,status:'inProgress',grade:null}]});
+    await pool.query(`UPDATE cenit.academic_import_records SET period='202610',source_status='INSCRITO',grade=NULL WHERE source_id=$1`,[sourceId]);
+    const samePeriod=(await repository.progress(studentId))!.data;
+    expect(samePeriod.otherCourses!.find(c=>c.code==='SIN-MAPA')!.attemptCount).toBe(1);
+    expect(samePeriod.courses).toEqual(before.courses);
+    await pool.query(`UPDATE cenit.academic_import_records SET source_status='REPROBADO',grade=3 WHERE source_id=$1`,[sourceId]);
+    const ambiguous=(await repository.progress(studentId))!.data;
+    expect(ambiguous.courses[1]).toMatchObject({selectedCourse:{code:'SIN-MAPA'},sourceHistoryPending:true,attemptCount:1,status:'inProgress'});
+    expect(ambiguous.otherCourses!.some(c=>c.code==='SIN-MAPA')).toBe(false);
+  } finally { await pool.query('DELETE FROM cenit.academic_import_records WHERE source_id=$1',[sourceId]); }
+});
+
 it('loads another catalog from the same archive without altering existing students or grants', async () => {
   const legacy = structuredClone(payload);
   legacy.sourceCatalog = '201810'; legacy.plan.version = 'argos-201810';

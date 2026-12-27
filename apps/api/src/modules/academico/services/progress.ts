@@ -25,7 +25,7 @@ export function buildProgress(courses: Pick<AcademicCourse, 'code'>[], attempts:
   return courses.map(course => courseProgress(course.code, byCode.get(course.code) ?? []));
 }
 
-// Conserva sólo intentos inequívocos de códigos aún no asociados a la malla de matrícula.
+// Agrupa los intentos inequívocos del código de origen, también si ya ocupa un bloque electivo.
 export function otherCourseProgress(rows: { source_course: string; period: string; source_status: string; grade: string | null }[]) {
   const groups = new Map<string, typeof rows>();
   for (const row of rows) {

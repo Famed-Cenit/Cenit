@@ -21,8 +21,8 @@ function Status({ record }: { record?: CourseProgress }) {
   return record ? <span className={`academic-detail-status academic-detail-status--${record.status}`}>{progressLabels[record.status]}</span> : null;
 }
 
-export function CatalogDetails({ course, plan, sourceLabel, hasPendingRecords, progress, studentName, statuses = new Map(), onSelect, onClose }: {
-  course: AcademicCourse; plan: AcademicPlan; sourceLabel?: string; hasPendingRecords?: boolean; progress?: CourseProgress; studentName?: string; statuses?: Statuses; onSelect: (course: AcademicCourse) => void; onClose: () => void;
+export function CatalogDetails({ course, plan, sourceLabel, hasPendingRecords, hasRepeatedElective, progress, studentName, statuses = new Map(), onSelect, onClose }: {
+  course: AcademicCourse; plan: AcademicPlan; sourceLabel?: string; hasPendingRecords?: boolean; hasRepeatedElective?: boolean; progress?: CourseProgress; studentName?: string; statuses?: Statuses; onSelect: (course: AcademicCourse) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
@@ -73,6 +73,8 @@ export function CatalogDetails({ course, plan, sourceLabel, hasPendingRecords, p
         {studentName !== undefined && <p className="academic-detail__student">{studentName}</p>}
       </div>}
       <div ref={body} className="academic-detail__body">
+          {hasRepeatedElective && <p className="academic-note" role="note">Este curso aparece asignado a más de un bloque en los datos extraídos de Argos. Se conservan las asignaciones y los intentos de cada bloque, pendientes de revisión de la extracción. No confirma una equivalencia entre bloques.</p>}
+          {progress?.sourceHistoryPending && <p className="academic-note" role="note">El historial de origen de este curso contiene registros discrepantes o ambiguos. Se conserva el intento asignado al bloque; los registros adicionales quedan pendientes de revisión de la extracción de Argos.</p>}
           {course.semester !== course.semesterEnd && <p className="academic-note">Rotaciones del intervalo {range.replace('Semestres ', '')}, sin un orden asignado entre ellas.</p>}
           <CourseConnections course={course} plan={plan} statuses={statuses} onSelect={(next, direction) => { setFrom(direction); onSelect(next); }} />
           {progress && studentName !== undefined && <section className="academic-detail__section academic-detail__progress" aria-labelledby="academic-history-title">
