@@ -38,7 +38,7 @@ fi
 # 3. Instance (Ubuntu 24.04, encrypted gp3, IMDSv2 required), only if absent.
 id=$(a ec2 describe-instances --filters Name=tag:Name,Values="$name" Name=instance-state-name,Values=pending,running,stopped --query 'Reservations[0].Instances[0].InstanceId' --output text)
 if [[ $id == None ]]; then
-  ami=$(a ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id --query Parameter.Value --output text)
+  ami=$(a ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id --query Parameter.Value --output text)
   id=$(a ec2 run-instances --image-id "$ami" --instance-type "$type" --iam-instance-profile Name=cenit-ec2-node \
     --security-group-ids "$sg" --user-data file://deploy/aws/cloud-init.yaml \
     --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$disk,VolumeType=gp3,Encrypted=true,DeleteOnTermination=true}" \

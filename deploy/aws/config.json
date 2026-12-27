@@ -1,5 +1,5 @@
 {
-  "region": "us-east-2",
+  "region": "sa-east-1",
   "instanceName": "cenit-aws",
   "nodeTag": {
     "key": "Cenit",
@@ -23,6 +23,6 @@
       ]
     }
   },
-  "instanceType": "t3.medium",
+  "instanceType": "t4g.small",
   "diskGb": 30
 }

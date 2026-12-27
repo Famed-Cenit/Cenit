@@ -96,7 +96,7 @@ jobs:
     name: Academic foundation
     needs: prerequisites
     if: needs.prerequisites.outputs.academic_ready == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     services:
       postgres:
@@ -140,14 +140,14 @@ jobs:
         run: npm run test:e2e:production
       - name: Build and verify local candidate image
         run: |
-          docker build --platform linux/amd64 --file Containerfile --build-arg "VCS_REF=$GITHUB_SHA" --tag cenit-candidate:verified .
+          docker build --platform linux/arm64 --file Containerfile --build-arg "VCS_REF=$GITHUB_SHA" --tag cenit-candidate:verified .
           python3 deploy/scripts/verify-image.py --image cenit-candidate:verified --revision "$GITHUB_SHA"
 
   application:
     name: Application
     needs: prerequisites
     if: needs.prerequisites.outputs.app_ready == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     services:
       postgres:
@@ -195,7 +195,7 @@ jobs:
       - run: npm run test:e2e
       - name: Build and verify delivery image
         run: |
-          docker build --platform linux/amd64 --file Containerfile --build-arg "VCS_REF=$GITHUB_SHA" --tag cenit-candidate:verified .
+          docker build --platform linux/arm64 --file Containerfile --build-arg "VCS_REF=$GITHUB_SHA" --tag cenit-candidate:verified .
           python3 deploy/scripts/verify-image.py --image cenit-candidate:verified --revision "$GITHUB_SHA"
 
   required:
