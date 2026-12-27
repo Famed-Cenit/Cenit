@@ -230,7 +230,7 @@ export function PurchaseCapture() {
         </div> : current.status === 'waiting' || current.status === 'reading' ? <div className="capture-panel">
           <span className="capture-panel__icon"><CircleNotchIcon className="capture-spin" size={26} aria-hidden="true" /></span>
           <h2 ref={stageHeading} tabIndex={-1}>{current.status === 'reading' ? 'Leyendo la captura…' : 'En espera'}</h2>
-          <p>{current.status === 'reading' ? 'Cenit está llenando la fila. Puedes revisar otra captura mientras tanto.' : 'Se leerá cuando termine la anterior.'}</p>
+          <p>{current.status === 'reading' ? 'Cenit está llenando la fila. Puedes revisar otra mientras tanto. Si otras personas están subiendo capturas, puede tardar un poco más.' : 'Se leerá cuando termine la anterior.'}</p>
         </div> : current.status === 'failed' && !current.manual ? <div className="capture-panel capture-panel--problem">
           <span className="capture-panel__icon"><WarningCircleIcon size={26} aria-hidden="true" /></span>
           <h2 ref={stageHeading} tabIndex={-1}>No pudimos leer esta captura</h2><p>{current.error}</p>

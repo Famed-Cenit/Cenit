@@ -106,16 +106,29 @@ class ServerRobustnessAndLifecycle(unittest.TestCase):
         self.assertEqual(status, 422)
         self.assertEqual(body, {'code': 'INVALID_IMAGE'})
 
-    def test_busy_processor_returns_503(self):
+    def test_busy_processor_returns_503_after_waiting(self):
         # Simulate slot being held by an active extraction
         acquired = slot.acquire(blocking=False)
         self.assertTrue(acquired)
         try:
-            status, body = self._raw_request('POST', '/extract', {'Content-Length': '4'}, body=b'test')
+            with patch('server.SLOT_WAIT_SECONDS', .1):
+                status, body = self._raw_request('POST', '/extract', {'Content-Length': '4'}, body=b'test')
             self.assertEqual(status, 503)
-            self.assertEqual(body, {'code': 'EXTRACTION_UNAVAILABLE'})
+            self.assertEqual(body, {'code': 'EXTRACTION_BUSY'})
         finally:
             slot.release()
+
+    def test_waits_for_a_slot_that_is_being_released(self):
+        self.assertTrue(slot.acquire(blocking=False))
+        release = threading.Timer(.2, slot.release)
+        release.start()
+        try:
+            # An empty file name is rejected only after the slot is taken.
+            status, body = self._raw_request('POST', '/extract', {'Content-Length': '4', 'X-File-Name': ''})
+            self.assertEqual(status, 400)
+            self.assertEqual(body, {'code': 'INVALID_IMAGE'})
+        finally:
+            release.join()
 
     def test_client_cancellation_terminates_subprocess_and_releases_slot(self):
         started, terminated = threading.Event(), threading.Event()

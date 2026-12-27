@@ -24,6 +24,7 @@ def run(connection, content, name, mime):
 
 
 slot = threading.BoundedSemaphore(1)
+SLOT_WAIT_SECONDS = 5
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -53,8 +54,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != '/extract':
             return self.reply(404, {'code': 'NOT_FOUND'})
-        if not slot.acquire(blocking=False):
-            return self.reply(503, {'code': 'EXTRACTION_UNAVAILABLE'})
+        # A cancelled read takes a moment to stop its process: wait for it instead of failing the next one.
+        if not slot.acquire(timeout=SLOT_WAIT_SECONDS):
+            return self.reply(503, {'code': 'EXTRACTION_BUSY'})
         process = None
         parent = child = None
         owns_slot = True
