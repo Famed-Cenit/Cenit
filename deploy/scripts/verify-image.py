@@ -72,8 +72,8 @@ class ImageCheck:
     def verify(self):
         metadata = json.loads(self.run('image', 'inspect', self.image))[0]
         labels = metadata['Config'].get('Labels') or {}
-        if metadata.get('Os') != 'linux' or metadata.get('Architecture') != 'amd64':
-            raise RuntimeError('Release image must be linux/amd64.')
+        if metadata.get('Os') != 'linux' or metadata.get('Architecture') != 'arm64':
+            raise RuntimeError('Release image must be linux/arm64.')
         if metadata['Config'].get('User') != '1000:1000':
             raise RuntimeError('Runtime must use UID/GID 1000:1000.')
         if labels.get('org.opencontainers.image.source') != 'https://github.com/Famed-Cenit/Cenit':
