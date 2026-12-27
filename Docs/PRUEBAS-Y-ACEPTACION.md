@@ -265,7 +265,7 @@ Para revisar cambios de arquitectura u operación, consultar la composición del
 - Comprobar enlaces/encabezados, diagramas, sintaxis Bash/PowerShell y Python embebido. Los ejemplos deben usar referencias privadas, sin contraseñas, cookies ni URLs PostgreSQL reales.
 - Reproducir comandos sin escritura cuando corresponda: versiones de herramientas, `npm run catalog:check` y el cargador compilado con `--check`. Para arranque completo, migraciones, integración o recuperación usar los entornos de prueba ya definidos y avisar antes de crear bases descartables.
 - Separar validación documental, evidencia previa y ensayos nuevos. La sintaxis correcta no acredita haber desplegado, restaurado una base o ejecutado OCR en Azure; un cambio sólo documental no exige repetir todos los recorridos de aplicación.
-- Registrar revisión independiente y resultados en el PR/incidencia. La entrega al cliente se revisa en el formato confirmado; no generar una segunda versión documental sin acordarla.
+- Registrar los resultados, y la revisión si la hubo, en el PR/incidencia. La entrega al cliente se revisa en el formato confirmado; no generar una segunda versión documental sin acordarla.
 
 ## Registro de ejecuciones
 

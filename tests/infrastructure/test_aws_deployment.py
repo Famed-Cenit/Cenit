@@ -1,11 +1,15 @@
 """The AWS boundary rejects PRs, foreign images and untrusted branches; names come from one configuration."""
+import base64
 import importlib.util
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -85,6 +89,66 @@ class AwsDeliveryTests(unittest.TestCase):
         self.assertIn('aws ssm get-parameter', deploy)
         self.assertIn('--with-decryption', deploy)
         self.assertNotIn('registry_token=$CENIT', deploy)
+
+    def test_delivery_cleans_images_only_after_it_is_committed(self):
+        command = delivery.deployment(self.environment)
+        payload = command.split("printf '%s' ", 1)[1].split(' | base64 -d', 1)[0]
+        with tarfile.open(fileobj=io.BytesIO(base64.b64decode(shlex.split(payload)[0]))) as bundle:
+            self.assertIn('clean-images.sh', bundle.getnames())
+        committed = (ROOT/'deploy/aws/deploy.sh').read_text().split('rm migration-blocked\n', 1)[1]
+        cleanup = committed.index('bash "$BUNDLE_ROOT/clean-images.sh" /opt/cenit ||')
+        self.assertLess(committed.index('\nconfigured=false\n'), cleanup)
+        self.assertLess(committed.index('\ncaddy_configured=false\n'), cleanup)
+
+    def test_only_images_that_no_environment_needs_are_removed(self):
+        app, ocr = 'ghcr.io/famed-cenit/cenit', 'ghcr.io/famed-cenit/cenit-ocr'
+
+        def reference(repository, letter):
+            return repository+'@sha256:'+letter*64
+
+        with tempfile.TemporaryDirectory(prefix='cenit-images-test-') as directory:
+            root = Path(directory)
+            for name, installed, previous in [('staging', 'a', 'b'), ('production', 'c', 'd')]:
+                (root/name).mkdir()
+                for file, letter in [('.env', installed), ('previous.env', previous)]:
+                    (root/name/file).write_text(f'CENIT_ENV={name}\n'
+                                                f'CENIT_APP_IMAGE={reference(app, letter)}\n'
+                                                f'CENIT_OCR_IMAGE={reference(ocr, letter)}\n')
+            (root/'bin').mkdir()
+            docker = root/'bin'/'docker'
+            # Six versions per repository plus one without digest; a container still uses version f.
+            docker.write_text(r'''#!/bin/bash
+set -eu
+last=${@: -1}
+case "$1 $2" in
+  'image inspect') printf '%s\n' "${last#*@}" ;;
+  'image ls')
+    for letter in a b c d e f; do
+      digest="sha256:$(printf "$letter%.0s" {1..64})"
+      printf '%s %s@%s\n' "$digest" "$last" "$digest"
+    done
+    printf 'sha256:local %s@<none>\n' "$last" ;;
+  'image rm') [[ $3 != *sha256:f* ]] || exit 1; echo "$3" >> removed ;;
+  *) exit 1 ;;
+esac
+''')
+            docker.chmod(0o700)
+            env = {**os.environ, 'PATH': str(root/'bin')+os.pathsep+os.environ['PATH'],
+                   'CENIT_APP_IMAGE': reference(app, 'a'), 'CENIT_OCR_IMAGE': reference(ocr, 'a')}
+
+            def clean():
+                return subprocess.run(['bash', str(ROOT/'deploy/aws/clean-images.sh'), str(root)],
+                                      cwd=root, env=env, check=True, capture_output=True, text=True)
+
+            for marker in ('production/recovery-required.json', 'staging/migration-blocked'):
+                with self.subTest(marker=marker):
+                    (root/marker).write_text('')
+                    self.assertIn('Old images kept', clean().stdout)
+                    self.assertFalse((root/'removed').exists())
+                    (root/marker).unlink()
+
+            self.assertIn('removed: 2.', clean().stdout)
+            self.assertEqual((root/'removed').read_text().split(), [reference(app, 'e'), reference(ocr, 'e')])
 
     @unittest.skipUnless(shutil.which('age') and shutil.which('age-keygen'), 'age is not installed')
     def test_backup_encrypts_readback_and_stops_on_corruption(self):

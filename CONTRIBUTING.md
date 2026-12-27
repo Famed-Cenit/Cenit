@@ -10,7 +10,7 @@ Antes de editar, revisar Git y conservar cambios ajenos. Trabajar en la tarea so
 
 ## Ramas y commits
 
-Las ramas permanentes son `develop` para integración y staging, y `main` para producción de la demostración. Cada cambio entra mediante PR y CI; no se permiten push directo, force-push ni bypass de revisión en esas ramas.
+Las ramas permanentes son `develop` para integración y staging, y `main` para producción de la demostración. Cada cambio entra mediante PR y CI; no se permiten push directo, force-push ni saltarse los controles en esas ramas.
 
 Los PR hacia `main` deben proceder de `develop` del mismo repositorio. El workflow `main-source.yml` publica el check `Main source branch`; para impedir integraciones desde otro origen, debe configurarse como obligatorio en la protección de `main`, junto con `CI required`, sin bypass. El workflow no configura por sí solo la protección de GitHub ni impide abrir PR. Incorporar primero el cambio en `develop`, abrir el PR de promoción a `main` y, cuando aparezca el check, seleccionarlo en el ruleset antes de integrar. Las ramas de tarea se integran previamente en `develop`.
 
@@ -35,16 +35,16 @@ El filtro de push también admite las ramas `SCRUM-*` y `scrum-*`. Los PR vuelve
 
 El PR describe problema y resultado, alcance, criterios satisfechos, verificación y pendientes. Incluir capturas cuando ayuden a revisar una interfaz. Un PR en borrador sirve para coordinar y no se considera listo para integrar.
 
-Antes del merge deben pasar `CI required`, las comprobaciones aplicables y al menos una revisión independiente. El autor no aprueba su propio cambio. Si después de la revisión cambia comportamiento, contrato, migración o validación, se revisa esa modificación también. Estas condiciones incluyen código generado por agentes.
+Antes del merge deben pasar `CI required` y las comprobaciones aplicables. La revisión de otra persona es opcional: GitHub no exige aprobaciones, así que cada autor puede integrar su propio PR, también hacia `main`. Si se pidió una revisión y después cambia comportamiento, contrato, migración o validación, se vuelve a pedir. Estas condiciones incluyen código generado por agentes.
 
-| Área | Referencia de revisión |
+| Área | A quién pedir revisión |
 | --- | --- |
 | Frontend, interfaz y pruebas funcionales | Gael |
 | Backend, contratos, datos, infraestructura, pruebas técnicas e integración | Víctor |
 
 Kevin e Ignacio desarrollan funcionalidades. Cada autor documenta y prueba su propio cambio; Gael consolida la documentación de usuario y las pruebas funcionales, y Víctor revisa lo técnico. Andrés ya no participa en el proyecto.
 
-El autor elige otro integrante para revisar su trabajo: Gael revisa el funcionamiento y Víctor la parte técnica, y nadie aprueba su propio cambio. Víctor coordina integración y promoción a `main`; sus cambios también necesitan revisión independiente. La ausencia de un revisor no autoriza a eludir los controles.
+Cuando el autor quiera revisión, se la pide a otro integrante: Gael revisa el funcionamiento y Víctor la parte técnica. Víctor coordina integración y promoción a `main`. La falta de revisión no autoriza a saltarse el PR ni la CI.
 
 El líder crea los PR. Los agentes preparan cambios, commits y evidencia local; sólo publican, crean PR o integran cuando reciben una instrucción explícita. No cambian estados/asignaciones de Jira ni envían mensajes a compañeros sin esa autorización.
 
