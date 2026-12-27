@@ -36,6 +36,7 @@ Tras mover las credenciales y confirmar el corte, retirar las copias de nivel re
 2. Guarda el token de lectura de GHCR del workflow en Parameter Store como `SecureString` bajo `/cenit/aws/ghcr-pull-token/<entorno>`. El texto del comando nunca lo contiene.
 3. Envía `AWS-RunShellScript` al ID exacto de EC2 configurado. Comprueba que la única invocación correcta corresponde a ese ID.
 4. [`deploy.sh`](deploy.sh) comparte los invariantes de Azure: verifica etiquetas de las imágenes, respaldo previo a migrar, migración con `deploy/migrate.cjs`, readiness local y Caddy. Si el esquema pudo cambiar y la activación falla, conserva la configuración candidata y requiere una imagen de recuperación compatible fijada por digest; no arranca la imagen anterior automáticamente.
+5. Con la entrega ya confirmada, [`clean-images.sh`](clean-images.sh) borra las imágenes de Cenit que ningún entorno necesita, para que no se llene el disco. Conserva la instalada y la anterior de staging y de producción. No hace prune ni toca volúmenes u otras imágenes, y no borra nada si algún entorno tiene `recovery-required.json` o `migration-blocked`. Si la limpieza falla, la entrega sigue siendo válida.
 
 Aplicar y verificar en IAM por identidad de entrega:
 
