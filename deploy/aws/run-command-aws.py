@@ -62,6 +62,7 @@ def deployment(environment, config=None):
         for source, destination in [('deploy/azure/compose.yaml', 'compose.yaml'),
                                     ('deploy/aws/deploy.sh', 'deploy.sh'),
                                     ('deploy/aws/backup.sh', 'backup.sh'),
+                                    ('deploy/aws/clean-images.sh', 'clean-images.sh'),
                                     ('deploy/local/init-db.sh', 'init-db.sh'),
                                     ('deploy/scripts/setup-local.py', 'setup-local.py')]:
             bundle.add(ROOT/source, arcname=destination)

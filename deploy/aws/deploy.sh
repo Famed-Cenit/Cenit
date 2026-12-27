@@ -158,4 +158,8 @@ Path('current.json.tmp').replace('current.json')
 PY
 rm migration-blocked
 migration_started=false
+# The delivery is committed: a failure or timeout from here on must not roll it back.
+configured=false
+caddy_configured=false
+bash "$BUNDLE_ROOT/clean-images.sh" /opt/cenit || echo 'Old image cleanup failed; the delivery itself is complete.' >&2
 echo "Cenit $CENIT_ENV ready at $CENIT_ORIGIN; account/data preparation is separate."
