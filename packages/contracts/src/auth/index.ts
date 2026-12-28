@@ -34,17 +34,20 @@ export type ProfileResponse = Static<typeof ProfileResponseSchema>;
 
 export const ManagedUserSchema = Type.Object({ ...AccountSchema.properties,
   active: Type.Boolean(), googleEmail: AccountEmailSchema, googleEnabled: Type.Boolean(), googleLinked: Type.Boolean(),
+  /** Tiene perfil y matrícula académica; mientras exista, su rol de estudiante no cambia. */
+  hasHistory: Type.Boolean(),
   version: Type.Integer({ minimum: 1 }),
 }, { additionalProperties: false });
 export const ManagedUserResponseSchema = Type.Object({ data: ManagedUserSchema }, { additionalProperties: false });
 export const UsersQuerySchema = Type.Object({
   q: Type.Optional(Type.String({ maxLength: 200 })), role: Type.Optional(AccountRoleSchema),
-  status: Type.Optional(Type.Union([Type.Literal('active'), Type.Literal('inactive')])),
+  // `pending`: habilitada que aún no ingresa con Google. `withoutHistory`: estudiante sin historial cargado.
+  status: Type.Optional(Type.Union([Type.Literal('active'), Type.Literal('inactive'), Type.Literal('pending'), Type.Literal('withoutHistory')])),
   page: Type.Optional(Type.Integer({ minimum: 1, maximum: 100000 })),
 }, { additionalProperties: false });
 export const UsersResponseSchema = Type.Object({ data: Type.Array(ManagedUserSchema), total: Type.Integer({ minimum: 0 }), page: Type.Integer({ minimum: 1 }), pageSize: Type.Literal(20) }, { additionalProperties: false });
 export const UserCreateSchema = Type.Object({ name: AccountSchema.properties.name, email: AccountEmailSchema,
-  role: Type.Union([Type.Literal('docente'), Type.Literal('administrativo'), Type.Literal('administrador')]),
+  role: AccountRoleSchema,
 }, { additionalProperties: false });
 export const UserUpdateSchema = Type.Object({ name: AccountSchema.properties.name, role: AccountRoleSchema,
   active: Type.Boolean(), googleEnabled: Type.Boolean(), expectedVersion: Type.Integer({ minimum: 1 }),
@@ -55,3 +58,29 @@ export type UsersQuery = Static<typeof UsersQuerySchema>;
 export type UsersResponse = Static<typeof UsersResponseSchema>;
 export type UserCreate = Static<typeof UserCreateSchema>;
 export type UserUpdate = Static<typeof UserUpdateSchema>;
+
+// Un mismo cambio para varias cuentas: se aplica a todas o a ninguna.
+export const UsersBulkUpdateSchema = Type.Object({
+  users: Type.Array(Type.Object({ id: AccountSchema.properties.id, expectedVersion: Type.Integer({ minimum: 1 }) }, { additionalProperties: false }), { minItems: 1, maxItems: 100 }),
+  role: Type.Optional(AccountRoleSchema), active: Type.Optional(Type.Boolean()),
+}, { additionalProperties: false, minProperties: 2 });
+export const ManagedUsersResponseSchema = Type.Object({ data: Type.Array(ManagedUserSchema) }, { additionalProperties: false });
+export type UsersBulkUpdate = Static<typeof UsersBulkUpdateSchema>;
+
+export const studentDomain = 'alumnos.ucn.cl';
+export const AccessDomainSchema = Type.Object({
+  domain: Type.Union([Type.Literal('alumnos.ucn.cl'), Type.Literal('ucn.cl'), Type.Literal('ce.ucn.cl')]),
+  allowed: Type.Boolean(),
+  /** Crea la cuenta de estudiante al ingresar; sólo existe para el dominio de estudiantes. */
+  autoCreate: Type.Boolean(),
+}, { additionalProperties: false });
+export const AccessEmailSchema = Type.Object({ email: AccountEmailSchema, hasAccount: Type.Boolean(), own: Type.Boolean() }, { additionalProperties: false });
+export const AccessPolicyResponseSchema = Type.Object({ data: Type.Object({
+  domains: Type.Array(AccessDomainSchema), emails: Type.Array(AccessEmailSchema),
+}, { additionalProperties: false }) }, { additionalProperties: false });
+export const AccessDomainParamsSchema = Type.Object({ domain: AccessDomainSchema.properties.domain }, { additionalProperties: false });
+export const AccessDomainUpdateSchema = Type.Object({ allowed: Type.Boolean(), autoCreate: Type.Boolean() }, { additionalProperties: false });
+export const AccessEmailInputSchema = Type.Object({ email: AccountEmailSchema }, { additionalProperties: false });
+export type AccessDomain = Static<typeof AccessDomainSchema>;
+export type AccessPolicy = Static<typeof AccessPolicyResponseSchema>['data'];
+export type AccessDomainUpdate = Static<typeof AccessDomainUpdateSchema>;

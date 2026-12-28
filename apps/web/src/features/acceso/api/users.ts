@@ -1,16 +1,26 @@
+import type { TSchema, Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import { ManagedUserResponseSchema, UsersResponseSchema, type UserCreate, type UserUpdate, type UsersQuery } from '@cenit/contracts/auth';
+import { AccessPolicyResponseSchema, ManagedUserResponseSchema, ManagedUsersResponseSchema, UsersResponseSchema,
+  type AccessDomain, type UserCreate, type UserUpdate, type UsersBulkUpdate, type UsersQuery } from '@cenit/contracts/auth';
 import { api, HttpError } from '../../../shared/lib/http.js';
 
-export async function listUsers(query: UsersQuery, signal: AbortSignal) {
-  const params = new URLSearchParams(Object.entries(query).filter(([,value])=>value !== undefined && value !== '').map(([key,value])=>[key,String(value)]));
-  const value: unknown = await (await api(`/users/?${params}`,{signal})).json();
-  if (!Value.Check(UsersResponseSchema,value)) throw new HttpError(0,'No pudimos comprobar el listado de usuarios.');
+async function read<S extends TSchema>(schema: S, failure: string, path: string, options: RequestInit): Promise<Static<S>> {
+  const value: unknown = await (await api(path, options)).json();
+  if (!Value.Check(schema, value)) throw new HttpError(0, failure);
   return value;
 }
-export async function saveUser(input: UserCreate | UserUpdate, id?: string, signal?: AbortSignal) {
-  const response = await api(id ? `/users/${id}` : '/users/',{method:id?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal});
-  const value: unknown = await response.json();
-  if (!Value.Check(ManagedUserResponseSchema,value)) throw new HttpError(0,'No pudimos comprobar el usuario guardado. Recarga antes de reintentar.');
-  return value.data;
+const body = (method: string, input: object, signal?: AbortSignal): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal });
+
+export function listUsers(query: UsersQuery, signal: AbortSignal) {
+  const params = new URLSearchParams(Object.entries(query).filter(([,value])=>value !== undefined && value !== '').map(([key,value])=>[key,String(value)]));
+  return read(UsersResponseSchema, 'No pudimos comprobar el listado de cuentas.', `/users/?${params}`, { signal });
 }
+const unchecked = 'No pudimos comprobar lo guardado. Recarga antes de reintentar.';
+export async function saveUser(input: UserCreate | UserUpdate, id?: string, signal?: AbortSignal) {
+  return (await read(ManagedUserResponseSchema, unchecked, id ? `/users/${id}` : '/users/', body(id ? 'PATCH' : 'POST', input, signal))).data;
+}
+export async function saveUsers(input: UsersBulkUpdate) { return (await read(ManagedUsersResponseSchema, unchecked, '/users/', body('PATCH', input))).data; }
+
+export async function getAccessPolicy(signal: AbortSignal) { return (await read(AccessPolicyResponseSchema, 'No pudimos comprobar los permisos de ingreso.', '/access-policy/', { signal })).data; }
+export async function saveAccessDomain({ domain, ...input }: AccessDomain) { return (await read(AccessPolicyResponseSchema, unchecked, `/access-policy/domains/${domain}`, body('PUT', input))).data; }
+export async function saveAccessEmail(email: string, allowed: boolean) { return (await read(AccessPolicyResponseSchema, unchecked, `/access-policy/emails${allowed ? '' : '/remove'}`, body('POST', { email }))).data; }

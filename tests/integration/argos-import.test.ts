@@ -134,6 +134,32 @@ it('rejects changed transformation and rolls back a whole conflicting batch',asy
   expect((await pool.query('SELECT count(*)::int n FROM cenit.academic_import_batches')).rows[0].n).toBe(1);
 });
 
+it('completes an account created before the import only when the exact student email matches',async()=>{
+  const next=structuredClone(payload);next.sourceHash='d'.repeat(64);next.plan.version='argos-202630';next.sourceCatalog='202630';next.plan.source.sha256=next.sourceHash;next.plan.sources=[next.plan.source];
+  const s=next.students[0]!;s.rut='21.123.456-3';s.email='temprano.ficticio@alumnos.ucn.cl';s.name='Temprano Ficticio';s.sourceId='8'.repeat(24);
+  s.records.forEach((r,i)=>{r.sourceId=`${i}`.padStart(24,'9');});
+  const id='00000000-0000-4000-8000-0000000000cc';
+  await pool.query("INSERT INTO cenit.accounts(id,email,name,role) VALUES($1,$2,'Nombre de Google','docente')",[id,s.email]);
+  await pool.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2)',[id,s.email]);
+  try{
+    await expect(loadArgosPilot(pool,next,database)).rejects.toThrow('identidad');
+    await pool.query("UPDATE cenit.accounts SET role='estudiante' WHERE id=$1",[id]);
+    expect((await loadArgosPilot(pool,next,database)).status).toBe('loaded');
+    expect((await pool.query('SELECT id,name FROM cenit.accounts WHERE email=$1',[s.email])).rows).toEqual([{id,name:'Nombre de Google'}]);
+    expect(await new AcademicRepository(pool).ownStudentId(id)).not.toBeNull();
+  }finally{
+    // Las pruebas siguientes parten de un único lote.
+    const student=(await pool.query('SELECT id FROM cenit.academic_students WHERE account_id=$1',[id])).rows[0]?.id;
+    if(student){
+      for(const table of ['academic_import_records','academic_import_students'])await pool.query(`DELETE FROM cenit.${table} WHERE student_id=$1`,[student]);
+      await pool.query('DELETE FROM cenit.academic_attempts WHERE enrollment_id IN (SELECT id FROM cenit.academic_enrollments WHERE student_id=$1)',[student]);
+      await pool.query('DELETE FROM cenit.academic_enrollments WHERE student_id=$1',[student]);await pool.query('DELETE FROM cenit.academic_students WHERE id=$1',[student]);
+    }
+    await pool.query("DELETE FROM cenit.academic_import_batches WHERE source_catalog='202630'");
+    await pool.query('DELETE FROM cenit.google_authorizations WHERE account_id=$1',[id]);await pool.query('DELETE FROM cenit.accounts WHERE id=$1',[id]);
+  }
+});
+
 it('publishes reviewed rules without changing grades; a failure rolls back the enrollment and attempts',async()=>{
   const report={sourceHash:payload.sourceHash,referenceHash:'c'.repeat(64),catalog:'202610',
     counts:{matched:42,different:6,unmatched:4},courses:plan.courses.map((course,index)=>({code:course.officialCode!,name:course.name,

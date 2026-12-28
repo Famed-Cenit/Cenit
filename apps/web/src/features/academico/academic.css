@@ -346,3 +346,9 @@ button.academic-step__card::before { inset: -1.5px; }
 .academic-student-summary__counts, .academic-student-summary__person small, .academic-student-summary__credits > p { font-size: 14px; }
 .academic-detail .academic-detail__progress { margin-top: 16px; }
 .academic-detail__progress .academic-history-table tbody tr:last-child td { border-bottom: 0; }
+.academic-pending { display: flex; align-items: center; gap: 14px; margin-block: 4px 12px; padding: 12px 18px; border: 1px solid var(--color-warning-line); border-radius: var(--radius-xl); background: var(--color-warning-soft); line-height: 1.45; }
+.academic-pending > svg { flex: none; color: var(--color-warning-icon); }
+.academic-pending > div { flex: 1; min-width: 0; }
+.academic-pending strong { font-weight: 600; }
+.academic-pending p { margin: 0; color: var(--color-ink-label); }
+.academic-pending .cenit-button { text-decoration: none; }

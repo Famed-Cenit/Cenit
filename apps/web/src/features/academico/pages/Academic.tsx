@@ -1,12 +1,10 @@
 import { accountRoleLabels } from '@cenit/contracts/auth';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { BookOpenIcon } from '@phosphor-icons/react/dist/csr/BookOpen';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
-import { GraduationCapIcon } from '@phosphor-icons/react/dist/csr/GraduationCap';
+import { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
-import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour';
 import type { AcademicCourse } from '@cenit/contracts/academic';
 import { useAuth } from '../../acceso/model/session.js';
 import { SessionWarning } from '../../acceso/components/SessionWarning.js';
@@ -19,6 +17,7 @@ import { StudentLookup, type StudentLookupHandle, type Student } from '../compon
 import { StudentProgressSummary } from '../components/StudentProgressSummary.js';
 import { progressLabels } from '../model/progress-presentation.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
+import { AcademicBrand, AcademicNavigation } from '../components/AcademicNavigation.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
 import { Select } from '../../../shared/components/Select.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
@@ -41,9 +40,11 @@ function ProgressSkeleton() {
   </>;
 }
 
-export function Academic() {
+/** `administration` reemplaza el menú académico cuando consulta el administrador del sistema. */
+export function Academic({ administration }: { administration?: { brand: ReactNode; navigation: ReactNode } } = {}) {
   const auth = useAuth();
   const account = auth.session!.account;
+  const consults = account.role !== 'estudiante';
   const heading = useRef<HTMLHeadingElement>(null);
   const sidebarState = useSidebar();
   const [pointerFocus, setPointerFocus] = useState(false);
@@ -52,7 +53,7 @@ export function Academic() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   // El docente conserva al estudiante elegido en la URL para que recargar o volver no pierda el contexto.
   const [params, setParams] = useSearchParams();
-  const requestedStudent = account.role === 'docente' && /^[0-9a-f-]{36}$/i.test(params.get('estudiante') ?? '') ? params.get('estudiante') : null;
+  const requestedStudent = consults && /^[0-9a-f-]{36}$/i.test(params.get('estudiante') ?? '') ? params.get('estudiante') : null;
   // Sólo la URL de llegada restaura una selección; después manda lo que el docente elige.
   const [pendingStudent, setPendingStudent] = useState(() => requestedStudent);
   const studentId = selectedStudent?.id ?? pendingStudent;
@@ -64,10 +65,10 @@ export function Academic() {
   useEffect(() => { document.title = 'Cenit · Malla curricular'; return () => { document.title = 'Cenit'; }; }, []);
   const plans = useQuery({ queryKey: ['academic', account.id, 'plans'], queryFn: ({ signal }) => getPlans(signal), retry: retryAcademicRead });
   const available = plans.data?.find(plan => plan.planId === 'nutricion-dietetica');
-  const hasStudent = account.role === 'estudiante' || studentId !== null;
+  const hasStudent = !consults || studentId !== null;
   const progress = useQuery({
-    queryKey: ['academic', account.id, 'progress', account.role === 'estudiante' ? 'me' : studentId],
-    queryFn: ({ signal }) => getProgress(account.role === 'estudiante' ? null : studentId, signal),
+    queryKey: ['academic', account.id, 'progress', !consults ? 'me' : studentId],
+    queryFn: ({ signal }) => getProgress(!consults ? null : studentId, signal),
     enabled: hasStudent, retry: retryAcademicRead,
   });
   const published = new Set(available?.versions.map(v=>v.version));
@@ -75,7 +76,7 @@ export function Academic() {
   const previewVersions = [published.has('argos-201810') ? 'argos-201810' : undefined,currentVersion].filter((v):v is string=>Boolean(v));
   const fallbackVersion=currentVersion ?? previewVersions[0];
   const requestedPreview=params.get('malla');
-  const previewVersion=account.role==='docente' && requestedPreview && previewVersions.includes(requestedPreview) ? requestedPreview : fallbackVersion;
+  const previewVersion=consults && requestedPreview && previewVersions.includes(requestedPreview) ? requestedPreview : fallbackVersion;
   const importedProgress = hasStudent && progress.data?.origin === 'imported' ? progress.data : undefined;
   const importedVersion = importedProgress?.plan.planId === available?.planId ? importedProgress?.plan.version : undefined;
   const version = importedVersion ?? previewVersion;
@@ -108,6 +109,7 @@ export function Academic() {
   const hybridCodes = useMemo(() => new Set(hybrid.map(item=>item.course.code)), [hybrid]);
   const boardPlan = useMemo(() => plan && hybrid.length ? {...plan, courses:[...plan.courses,...hybrid.map(item=>item.course)]} : plan, [plan, hybrid]);
   const courseProgress = useMemo(() => new Map([...(matchingProgress?.courses ?? []).map(course => [course.code, course] as const), ...hybrid.map(item=>[item.course.code,item.progress] as const)]), [matchingProgress, hybrid]);
+  const withoutHistory = !consults && progress.error instanceof HttpError && progress.error.status === 404;
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
   const role = accountRoleLabels[account.role];
@@ -117,24 +119,15 @@ export function Academic() {
   return <WorkspaceShell sidebarState={sidebarState} className={`academic-workspace${pointerFocus ? ' academic-workspace--pointer' : ''}`}
     rootProps={{ onPointerDownCapture: () => setPointerFocus(true), onKeyDownCapture: () => setPointerFocus(false) }}
     skip={{ href: '#academic-content', label: 'Ir a la malla' }} navigationId="academic-navigation" navigationLabel="Área académica"
-    account={{ name: account.name, role }} accountActions={<AccountProfileLink to="/academico/perfil" />} logout={auth.logout}
-    brand={<div className="workspace-brand">Cenit<span>Consulta académica</span></div>}
-    navigation={<nav className="workspace-nav" aria-label="Navegación académica">
-      <p className="workspace-eyebrow">Académico</p>
-      <details className="academic-nav-group" open>
-        <summary><CaretRightIcon className="academic-nav-group__caret" size={12} aria-hidden="true" /><GraduationCapIcon size={18} weight="regular" aria-hidden="true" /><span>Nutrición y Dietética</span></summary>
-        <div className="academic-nav-group__items"><NavLink to="/academico" className={({ isActive }) => `workspace-nav-item${isActive ? ' workspace-nav-item--active' : ''}`}>
-          {({ isActive }) => <><SquaresFourIcon size={18} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />Malla curricular</>}
-        </NavLink></div>
-      </details>
-    </nav>}
+    account={{ name: account.name, role }} accountActions={<AccountProfileLink to={administration ? '/administracion/perfil' : '/academico/perfil'} />} logout={auth.logout}
+    brand={administration?.brand ?? <AcademicBrand />} navigation={administration?.navigation ?? <AcademicNavigation withHome={withoutHistory} />}
     toolbarClassName="academic-toolbar cenit-page-enter"
     toolbarStart={<>
       <div><h1 ref={heading} tabIndex={-1}>Malla curricular</h1><p className="academic-toolbar__subtitle">{plan?.name ?? 'Nutrición y Dietética'}</p></div>
-      {account.role === 'docente' && !restoringStudent && !error && (loading || plan) && <StudentLookup ref={lookup} accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
+      {consults && !restoringStudent && !error && (loading || plan) && <StudentLookup ref={lookup} accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
     </>}
     toolbarEnd={version && !error && <div className="academic-toolbar__meta">
-      {account.role === 'docente' && previewVersions.length > 1 ? <div className="academic-version">
+      {consults && previewVersions.length > 1 ? <div className="academic-version">
         <Select label="Malla previsualizada" className="cenit-select-trigger academic-version__trigger"
           value={version==='argos-202610' && currentVersion==='argos-202610-r2' ? currentVersion : version}
           options={previewVersions.map(v=>({value:v,label:catalogLabel(v)}))} onValueChange={nextVersion=>{
@@ -154,8 +147,9 @@ export function Academic() {
           {!error && (loading || plan) && <>
             {hasStudent && <section className="academic-progress-context" aria-label="Avance curricular">
               {progress.isPending && <ProgressSkeleton />}
-              {progress.error && <div className="academic-inline-error"><p role="alert">{progress.error instanceof HttpError && progress.error.status === 404 ? 'Este estudiante aún no tiene un perfil académico preparado.' : progress.error.message}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
-              {!progress.error && plan && matchingProgress && <StudentProgressSummary key={matchingProgress.student.id} plan={plan} progress={matchingProgress} onClear={account.role === 'docente' ? () => lookup.current?.drop() : undefined} />}
+              {withoutHistory && <div className="academic-pending" role="status"><HourglassMediumIcon size={22} aria-hidden="true" /><div><strong>Tu historial aún no está cargado</strong><p>Ves la malla completa, sin notas ni estados</p></div><Link className="cenit-button" to="/academico/inicio">Ver mi cuenta</Link></div>}
+              {progress.error && !withoutHistory && <div className="academic-inline-error"><p role="alert">{progress.error instanceof HttpError && progress.error.status === 404 ? 'Este estudiante aún no tiene un perfil académico preparado.' : progress.error.message}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
+              {!progress.error && plan && matchingProgress && <StudentProgressSummary key={matchingProgress.student.id} plan={plan} progress={matchingProgress} onClear={consults ? () => lookup.current?.drop() : undefined} />}
               {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).filter(([status])=>status!=='unknown' || matchingProgress.courses.some(c=>c.status==='unknown')).map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
               {otherCatalog.error && <p role="alert">No pudimos cargar los ramos de la otra malla. Vuelve a intentar la consulta.</p>}
             </section>}

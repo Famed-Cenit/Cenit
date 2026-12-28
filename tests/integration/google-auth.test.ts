@@ -12,6 +12,7 @@ import { RepositorioBienes } from '../../apps/api/src/modules/bienes/repositorie
 import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
 import { AuthRepository } from '../../apps/api/src/modules/acceso/repositories/auth.js';
 import { readGoogleEmailPolicy } from '../../apps/api/src/modules/acceso/services/google-policy.js';
+import { AccessPolicyRepository } from '../../apps/api/src/modules/acceso/repositories/access-policy.js';
 import { UsersRepository } from '../../apps/api/src/modules/acceso/repositories/users.js';
 import { bootstrapAdministrator } from '../../db/seeds/bootstrap-administrator.js';
 import { GoogleRepository } from '../../apps/api/src/modules/acceso/repositories/google.js';
@@ -38,15 +39,16 @@ const origin = 'http://127.0.0.1:3000', clientId = '123-demo.apps.googleusercont
 const account = credentials[0]!;
 const identity = { sub: '123456789', email: 'authorized@ucn.cl' };
 let now = new Date('2026-11-07T12:00:00.000Z');
+let policy: AccessPolicyRepository;
 let pool: ReturnType<typeof createTestPool>, auth: AuthService, googleRepo: GoogleRepository;
 let app: ReturnType<typeof crearAplicacionApi>, oldToken: string;
 let counter = 1;
 function build(enabled = true) {
-  return crearAplicacionApi({ users: new UsersRepository(pool), repositorioAcademico: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
+  return crearAplicacionApi({ users: new UsersRepository(pool, policy.allows), accessPolicy: policy, repositorioAcademico: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
     google: new GoogleService(enabled ? { enabled: true, clientId } : { enabled: false }, googleRepo, auth, async (credential, hash) => {
       const parsed = JSON.parse(credential);
       if (googleHash(parsed.nonce) !== hash) throw invalidGoogle();
-      return { sub: parsed.sub, email: parsed.email, pictureUrl: parsed.pictureUrl ?? null };
+      return { sub: parsed.sub, email: parsed.email, name: parsed.name ?? null, pictureUrl: parsed.pictureUrl ?? null };
     }, () => now) } });
 }
 const request = (url: string, payload?: object, cookie?: string, suppliedOrigin: string | undefined = origin, remoteAddress?: string) => app.inject({
@@ -90,7 +92,8 @@ beforeAll(async () => {
     await owner.query(`GRANT USAGE ON SCHEMA cenit TO ${runtimeRole}; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA cenit TO ${runtimeRole}`);
   }
   pool = createTestPool({ connectionString: connection(databases[0]!, true) }); pools.push(pool);
-  auth = new AuthService(new AuthRepository(pool), () => now);
+  policy = new AccessPolicyRepository(pool, new Set());
+  auth = new AuthService(new AuthRepository(pool), () => now, policy.allows);
   googleRepo = new GoogleRepository(pool);
   app = build(); await app.ready();
 });
@@ -104,6 +107,7 @@ afterAll(async () => {
 beforeEach(async () => {
   now = new Date('2026-11-07T12:00:00.000Z');
   await pool.query('DELETE FROM cenit.google_challenges; DELETE FROM cenit.google_identities; DELETE FROM cenit.google_authorizations');
+  await pool.query('DELETE FROM cenit.access_emails; UPDATE cenit.access_domains SET allowed=true,auto_create=false');
   const ids=credentials.map(c=>c.id);
   await pool.query('DELETE FROM cenit.sessions WHERE NOT (account_id=ANY($1::uuid[]))',[ids]);
   await pool.query('DELETE FROM cenit.accounts WHERE NOT (id=ANY($1::uuid[]))',[ids]);
@@ -348,7 +352,7 @@ it('alta manual Google-only y primer ingreso real del servicio, sin contraseña 
   expect(denied.statusCode).toBe(401);
   expect((await newUser(session)).statusCode).toBe(409);
   expect((await newUser(session,'outside@gmail.com')).statusCode).toBe(400);
-  expect((await usersRequest('POST','',session,{name:'Estudiante',email:'student@alumnos.ucn.cl',role:'estudiante'})).statusCode).toBe(400);
+  expect((await usersRequest('POST','',session,{name:'Estudiante',email:'student@alumnos.ucn.cl',role:'estudiante'})).json().data).toMatchObject({role:'estudiante',hasHistory:false});
 });
 it('listado privado busca correo Google legado y filtra estado/rol, con paginación validada', async () => {
   await authorize(); const session=await administrator();
@@ -383,11 +387,16 @@ it('retirar Google revoca todas las sesiones, conserva identidad y correo legado
   expect((await complete('login',await challenge('login'))).statusCode).toBe(200);
   expect((await complete('login',await challenge('login'),{...identity,sub:'other-identity'})).statusCode).toBe(409);
 });
-it('estudiantes conservan rol y vínculos; propio rol y estado no se cambian', async () => {
+it('un estudiante con historial conserva su rol; propio rol y estado no se cambian', async () => {
   const session=await administrator();
   const list=(await usersRequest('GET','',session)).json().data;
   const student=list.find((row:{role:string})=>row.role==='estudiante'),self=list.find((row:{id:string})=>row.id===adminCredential.id);
-  expect((await updateUser(session,student,{role:'docente'})).statusCode).toBe(400);
+  const changed=await updateUser(session,student,{role:'docente'});expect(changed.statusCode).toBe(200);
+  const back=await updateUser(session,changed.json().data,{role:'estudiante'});expect(back.statusCode).toBe(200);
+  Object.assign(student,back.json().data);
+  await pool.query("INSERT INTO cenit.academic_students(id,account_id,name,rut,rut_search) VALUES('00000000-0000-4000-8000-0000000000bb',$1,'Estudiante','20.123.456-5','20123456-5')",[student.id]);
+  try { expect((await updateUser(session,student,{role:'docente'})).json().error.code).toBe('STUDENT_ROLE_FIXED'); }
+  finally { await pool.query("DELETE FROM cenit.academic_students WHERE id='00000000-0000-4000-8000-0000000000bb'"); }
   expect((await updateUser(session,self,{role:'docente'})).statusCode).toBe(409);
   expect((await updateUser(session,self,{active:false})).statusCode).toBe(409);
   expect((await updateUser(session,student,{name:'Estudiante revisado',googleEnabled:false})).statusCode).toBe(200);
@@ -404,14 +413,93 @@ it('dos administradores no pueden desactivar al otro simultáneamente dejando ce
   expect(results.filter(r=>[401,403].includes(r.statusCode))).toHaveLength(1);
   expect((await pool.query("SELECT count(*)::int AS n FROM cenit.accounts WHERE role='administrador' AND active")).rows[0].n).toBe(1);
 });
-it('administrador no accede a catálogo ni historiales académicos', async () => {
+it('administrador consulta catálogo e historiales; docente y estudiante conservan sus límites', async () => {
   const session=await administrator();
-  expect((await app.inject({url:'/api/v1/academic/plans',headers:{cookie:session}})).statusCode).toBe(403);
-  expect((await app.inject({url:'/api/v1/academic/me/progress',headers:{cookie:session}})).statusCode).toBe(403);
-  const response=await app.inject({url:'/api/v1/academic/students?page=1&pageSize=20',headers:{cookie:session}});
-  expect(response.statusCode).toBe(403);
-  expect((await app.inject({url:'/api/v1/academic/students/10000000-0000-4000-8000-000000000001/progress',headers:{cookie:session}})).statusCode).toBe(403);
-  expect((await app.inject({url:'/api/v1/academic/plans/nutricion-dietetica/versions/diagrama-r2',headers:{cookie:session}})).statusCode).toBe(403);
+  const get=(path:string,cookie:string)=>app.inject({url:`/api/v1/academic${path}`,headers:{cookie}});
+  expect((await get('/plans',session)).statusCode).toBe(200);
+  expect((await get('/students?page=1&pageSize=20',session)).statusCode).toBe(200);
+  expect((await get('/students/10000000-0000-4000-8000-000000000001/progress',session)).statusCode).toBe(404);
+  // No tiene avance propio: consulta el de otros, igual que un docente.
+  expect((await get('/me/progress',session)).statusCode).toBe(403);
+  expect((await get('/students?page=1&pageSize=20',await local(credentials[1]!))).statusCode).toBe(403);
+});
+
+const policyRequest=(method:'GET'|'POST'|'PUT',path:string,session?:string,payload?:object,suppliedOrigin:string|null=origin)=>app.inject({
+  method,url:`/api/v1/access-policy${path}`,headers:{...(session?{cookie:session}:{}),...(suppliedOrigin?{origin:suppliedOrigin}:{})},
+  ...(payload?{payload}:{}),remoteAddress:`198.51.101.${counter++%250}`,
+});
+const setStudents=(session:string,allowed:boolean,autoCreate:boolean)=>policyRequest('PUT','/domains/alumnos.ucn.cl',session,{allowed,autoCreate});
+const newcomer={sub:'newcomer',email:'nueva.persona@alumnos.ucn.cl',name:'Nueva Persona'};
+it('Ingreso UCN: sólo administrador, Origin exacto y sin altas automáticas de fábrica', async () => {
+  expect((await policyRequest('GET','')).statusCode).toBe(401);
+  for(const c of credentials) expect((await policyRequest('GET','',await local(c))).statusCode).toBe(403);
+  const session=await administrator();
+  expect((await policyRequest('GET','',session)).json().data).toEqual({emails:[],domains:['alumnos.ucn.cl','ucn.cl','ce.ucn.cl'].map(domain=>({domain,allowed:true,autoCreate:false}))});
+  expect((await policyRequest('PUT','/domains/alumnos.ucn.cl',session,{allowed:true,autoCreate:true},'https://foreign.invalid')).statusCode).toBe(403);
+  expect((await policyRequest('PUT','/domains/ucn.cl',session,{allowed:true,autoCreate:true})).statusCode).toBe(400);
+  expect((await setStudents(session,false,true)).statusCode).toBe(400);
+  expect((await policyRequest('PUT','/domains/gmail.com',session,{allowed:true,autoCreate:false})).statusCode).toBe(400);
+  expect((await complete('login',await challenge('login'),newcomer)).statusCode).toBe(403);
+});
+it('un estudiante nuevo obtiene su cuenta al entrar; apagarlo no afecta a quien ya la tiene', async () => {
+  const session=await administrator();
+  expect((await setStudents(session,true,true)).statusCode).toBe(200);
+  // Dos primeros ingresos simultáneos crean una sola cuenta.
+  const attempts=[await challenge('login'),await challenge('login')];
+  const both=await Promise.all(attempts.map(attempt=>complete('login',attempt,newcomer)));
+  expect(both.map(r=>r.statusCode)).toEqual([200,200]);
+  expect(both[0]!.json().data.account).toMatchObject({email:newcomer.email,name:'Nueva Persona',role:'estudiante'});
+  const user=(await usersRequest('GET','?status=withoutHistory&q=nueva.persona',session)).json();
+  expect(user.total).toBe(1);expect(user.data[0]).toMatchObject({googleLinked:true,hasHistory:false,active:true});
+  // Sólo el dominio de estudiantes crea cuentas.
+  for(const email of ['nueva@ucn.cl','nueva@ce.ucn.cl','nueva@gmail.com','nueva@falso.alumnos.ucn.cl']) expect((await complete('login',await challenge('login'),{sub:`x-${email.length}`,email})).statusCode).toBe(403);
+  expect((await setStudents(session,true,false)).statusCode).toBe(200);
+  expect((await complete('login',await challenge('login'),newcomer)).statusCode).toBe(200);
+  expect((await complete('login',await challenge('login'),{sub:'late',email:'tarde@alumnos.ucn.cl'})).statusCode).toBe(403);
+  // Deshabilitada no se vuelve a crear, aunque el alta automática siga encendida.
+  await setStudents(session,true,true);
+  const current=(await usersRequest('GET','?q=nueva.persona',session)).json().data[0];
+  expect((await updateUser(session,current,{active:false})).statusCode).toBe(200);
+  expect((await complete('login',await challenge('login'),newcomer)).statusCode).toBe(403);
+});
+it('el alta automática no toma una cuenta local existente con el mismo correo', async () => {
+  const session=await administrator(); await setStudents(session,true,true);
+  await pool.query("INSERT INTO cenit.accounts(id,email,name,role) VALUES('00000000-0000-4000-8000-0000000000aa','previa@alumnos.ucn.cl','Cuenta previa','administrativo')");
+  expect((await complete('login',await challenge('login'),{sub:'previa',email:'previa@alumnos.ucn.cl'})).statusCode).toBe(403);
+});
+it('cerrar un dominio corta sus sesiones Google y el administrador no puede quitarse su propio ingreso', async () => {
+  const session=await administrator(); await setStudents(session,true,true);
+  const student=cookie(await complete('login',await challenge('login'),newcomer),'cenit_session');
+  expect((await setStudents(session,false,false)).statusCode).toBe(200);
+  expect((await request('/session',undefined,student)).statusCode).toBe(401);
+  expect((await complete('login',await challenge('login'),newcomer)).statusCode).toBe(403);
+  // Correo externo: autorizarlo, crear su cuenta de administración y usarla.
+  expect((await newUser(session,'admin.externo@gmail.com','administrador')).statusCode).toBe(400);
+  expect((await policyRequest('POST','/emails',session,{email:' Admin.Externo@gmail.com '})).statusCode).toBe(400);
+  expect((await policyRequest('POST','/emails',session,{email:'Admin.Externo@gmail.com'})).json().data.emails).toEqual([{email:'admin.externo@gmail.com',hasAccount:false,own:false}]);
+  expect((await policyRequest('POST','/emails',session,{email:'otra@ucn.cl'})).statusCode).toBe(400);
+  expect((await newUser(session,'admin.externo@gmail.com','administrador')).statusCode).toBe(201);
+  const external=cookie(await complete('login',await challenge('login'),{sub:'externo',email:'admin.externo@gmail.com'}),'cenit_session');
+  expect((await policyRequest('GET','',external)).json().data.emails).toEqual([{email:'admin.externo@gmail.com',hasAccount:true,own:true}]);
+  const denied=await policyRequest('POST','/emails/remove',external,{email:'admin.externo@gmail.com'});
+  expect(denied.statusCode).toBe(409);expect(denied.json().error.code).toBe('SELF_GOOGLE_ACCESS');
+  expect((await policyRequest('POST','/emails/remove',session,{email:'admin.externo@gmail.com'})).statusCode).toBe(200);
+  expect((await request('/session',undefined,external)).statusCode).toBe(401);
+});
+it('cambio en grupo: se aplica a todas las cuentas o a ninguna', async () => {
+  const session=await administrator();
+  const one=(await newUser(session,'uno@ucn.cl')).json().data,two=(await newUser(session,'dos@ucn.cl')).json().data;
+  const bulk=(users:{id:string;version:number}[],change:object)=>usersRequest('PATCH','',session,{users:users.map(u=>({id:u.id,expectedVersion:u.version})),...change});
+  const saved=await bulk([one,two],{active:false});
+  expect(saved.statusCode).toBe(200);expect(saved.json().data.map((u:{active:boolean})=>u.active)).toEqual([false,false]);
+  const next=saved.json().data;
+  expect((await bulk([next[0],two],{active:true})).statusCode).toBe(409);
+  const self=(await usersRequest('GET',`?q=${encodeURIComponent(adminCredential.email)}`,session)).json().data[0];
+  expect((await bulk([next[0],self],{role:'administrativo'})).statusCode).toBe(409);
+  expect((await usersRequest('GET','?status=inactive',session)).json().total).toBe(2);
+  expect((await bulk([next[0],next[0]],{active:true})).statusCode).toBe(400);
+  expect((await bulk([next[0]],{})).statusCode).toBe(400);
+  expect((await bulk(next,{role:'administrativo'})).json().data.map((u:{role:string})=>u.role)).toEqual(['administrativo','administrativo']);
 });
 
 it('correo personal explícito sólo local; la sesión no funciona al pasar a política de despliegue', async () => {

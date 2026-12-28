@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import type { ManagedUser, UserCreate, UserUpdate, UsersQuery, UsersResponse } from '@cenit/contracts/auth';
+import type { ManagedUser, UserCreate, UserUpdate, UsersBulkUpdate, UsersQuery, UsersResponse } from '@cenit/contracts/auth';
 import { ApiError } from '../../../infrastructure/errors.js';
 import { readGoogleEmailPolicy, type GoogleEmailPolicy } from '../services/google-policy.js';
 
@@ -8,16 +8,19 @@ import { readGoogleEmailPolicy, type GoogleEmailPolicy } from '../services/googl
 export const USER_MANAGEMENT_LOCK = 1390001;
 const projection = `a.id,a.email,a.name,a.role,a.active,coalesce(w.email,a.email) AS "googleEmail",
   (a.google_access_enabled AND w.account_id IS NOT NULL) AS "googleEnabled",
-  (g.account_id IS NOT NULL) AS "googleLinked",a.user_version AS version`;
+  (g.account_id IS NOT NULL) AS "googleLinked",
+  EXISTS (SELECT 1 FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id WHERE s.account_id=a.id) AS "hasHistory",a.user_version AS version`;
 const joins = 'FROM cenit.accounts a LEFT JOIN cenit.google_authorizations w ON w.account_id=a.id LEFT JOIN cenit.google_identities g ON g.account_id=a.id';
 
 export class UsersRepository {
   constructor(private readonly pool: pg.Pool, private readonly emailAllowed: GoogleEmailPolicy = readGoogleEmailPolicy()) {}
   async list(query: UsersQuery): Promise<UsersResponse> {
     const page = query.page ?? 1;
-    const values = [query.q?.trim() ?? '', query.role ?? null, query.status === undefined ? null : query.status === 'active'];
+    const values = [query.q?.trim() ?? '', query.role ?? null, query.status ?? null];
     const where = `WHERE ($1='' OR strpos(lower(a.name),lower($1))>0 OR strpos(lower(a.email),lower($1))>0 OR strpos(lower(coalesce(w.email,'')),lower($1))>0)
-      AND ($2::text IS NULL OR a.role=$2) AND ($3::boolean IS NULL OR a.active=$3)`;
+      AND ($2::text IS NULL OR a.role=$2) AND ($3::text IS NULL OR CASE $3 WHEN 'active' THEN a.active WHEN 'inactive' THEN NOT a.active
+        WHEN 'pending' THEN a.active AND g.account_id IS NULL AND a.password_hash IS NULL
+        ELSE a.role='estudiante' AND NOT EXISTS (SELECT 1 FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id WHERE s.account_id=a.id) END)`;
     const db = await this.pool.connect();
     try {
       await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -47,7 +50,7 @@ export class UsersRepository {
   async create(actorId: string, input: UserCreate): Promise<ManagedUser> {
     const email = input.email.trim().toLowerCase(), name = input.name.trim();
     if (!name) throw new ApiError(400, 'VALIDATION_ERROR', 'Indica el nombre de la persona.');
-    if (!this.emailAllowed(email)) throw new ApiError(400, 'GOOGLE_EMAIL_NOT_ALLOWED', 'Usa un correo de los dominios institucionales autorizados.');
+    if (!await this.emailAllowed(email)) throw new ApiError(400, 'GOOGLE_EMAIL_NOT_ALLOWED', 'Usa un correo de la UCN o autorízalo antes en Ingreso UCN.');
     return this.manage(actorId, async db => {
       if ((await db.query('SELECT 1 FROM cenit.accounts WHERE email=$1 UNION ALL SELECT 1 FROM cenit.google_authorizations WHERE email=$1', [email])).rowCount) {
         throw new ApiError(409, 'USER_EMAIL_CONFLICT', 'El correo ya corresponde a una cuenta o autorización.');
@@ -60,26 +63,45 @@ export class UsersRepository {
   }
   async update(actorId: string, id: string, input: UserUpdate): Promise<ManagedUser> {
     if (!input.name.trim()) throw new ApiError(400, 'VALIDATION_ERROR', 'Indica el nombre de la persona.');
+    return this.manage(actorId, db => this.apply(db, actorId, id, input));
+  }
+  async updateMany(actorId: string, input: UsersBulkUpdate): Promise<ManagedUser[]> {
+    if (new Set(input.users.map(user => user.id)).size !== input.users.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Hay cuentas repetidas en la selección.');
     return this.manage(actorId, async db => {
-      const target = (await db.query<{ password_hash: string | null }>('SELECT password_hash FROM cenit.accounts WHERE id=$1 FOR UPDATE', [id])).rows[0];
-      if (!target) throw new ApiError(404, 'USER_NOT_FOUND', 'La cuenta no existe.');
-      const current = await this.read(db,id);
-      if (current.version !== input.expectedVersion) throw new ApiError(409, 'USER_CONFLICT', 'La cuenta cambió. Recarga su versión antes de volver a guardar.');
-      if (current.role !== input.role && (current.role === 'estudiante' || input.role === 'estudiante')) throw new ApiError(400, 'STUDENT_ROLE_FIXED', 'Las cuentas de estudiantes conservan su rol y su asociación académica.');
-      if (actorId === id && (current.role !== input.role || !input.active)) throw new ApiError(409, 'SELF_ACCOUNT_CHANGE', 'No puedes cambiar tu propio rol ni desactivar tu cuenta.');
-      if (actorId === id && !input.googleEnabled && !target.password_hash) throw new ApiError(409, 'SELF_GOOGLE_ACCESS', 'Google es tu único acceso. Otro administrador debe gestionar su retirada.');
-      if (current.active && current.role === 'administrador' && (!input.active || input.role !== 'administrador')) {
-        const count = Number((await db.query("SELECT count(*) AS n FROM cenit.accounts WHERE active AND role='administrador'")).rows[0].n);
-        if (count <= 1) throw new ApiError(409, 'LAST_ADMINISTRATOR', 'Debe permanecer al menos un administrador activo.');
+      const saved: ManagedUser[] = [];
+      for (const user of input.users) {
+        const current = await this.read(db, user.id);
+        if (!current) throw new ApiError(404, 'USER_NOT_FOUND', 'Una de las cuentas ya no existe. No se cambió ninguna.');
+        try {
+          saved.push(await this.apply(db, actorId, user.id, { name: current.name, role: input.role ?? current.role, active: input.active ?? current.active,
+            googleEnabled: current.googleEnabled, expectedVersion: user.expectedVersion }));
+        } catch (error) {
+          if (error instanceof ApiError) throw new ApiError(error.status, error.code, `${current.name}: ${error.message} No se cambió ninguna cuenta.`);
+          throw error;
+        }
       }
-      if (input.googleEnabled && !this.emailAllowed(current.googleEmail)) throw new ApiError(400, 'GOOGLE_EMAIL_NOT_ALLOWED', 'Ese correo no pertenece a un dominio autorizado en este entorno.');
-      if (input.googleEnabled) await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2) ON CONFLICT(account_id) DO NOTHING', [id,current.googleEmail]);
-      await db.query('UPDATE cenit.accounts SET name=$2,role=$3,active=$4,google_access_enabled=$5,user_version=user_version+1,updated_at=greatest(now(),updated_at) WHERE id=$1', [id,input.name.trim(),input.role,input.active,input.googleEnabled]);
-      if (current.role !== input.role || !input.active || (current.googleEnabled && !input.googleEnabled)) {
-        await db.query('UPDATE cenit.sessions SET revoked_at=greatest(now(),created_at) WHERE account_id=$1 AND revoked_at IS NULL', [id]);
-        await db.query('DELETE FROM cenit.google_challenges WHERE account_id=$1', [id]);
-      }
-      return this.read(db,id);
+      return saved;
     });
+  }
+  private async apply(db: pg.PoolClient, actorId: string, id: string, input: UserUpdate): Promise<ManagedUser> {
+    const target = (await db.query<{ password_hash: string | null }>('SELECT password_hash FROM cenit.accounts WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!target) throw new ApiError(404, 'USER_NOT_FOUND', 'La cuenta no existe.');
+    const current = await this.read(db,id);
+    if (current.version !== input.expectedVersion) throw new ApiError(409, 'USER_CONFLICT', 'La cuenta cambió. Recarga su versión antes de volver a guardar.');
+    if (current.role !== input.role && (await db.query('SELECT 1 FROM cenit.academic_students WHERE account_id=$1', [id])).rowCount) throw new ApiError(400, 'STUDENT_ROLE_FIXED', 'Tiene un historial académico asociado y conserva su rol de estudiante.');
+    if (actorId === id && (current.role !== input.role || !input.active)) throw new ApiError(409, 'SELF_ACCOUNT_CHANGE', 'No puedes cambiar tu propio rol ni desactivar tu cuenta.');
+    if (actorId === id && !input.googleEnabled && !target.password_hash) throw new ApiError(409, 'SELF_GOOGLE_ACCESS', 'Google es tu único acceso. Otro administrador debe gestionar su retirada.');
+    if (current.active && current.role === 'administrador' && (!input.active || input.role !== 'administrador')) {
+      const count = Number((await db.query("SELECT count(*) AS n FROM cenit.accounts WHERE active AND role='administrador'")).rows[0].n);
+      if (count <= 1) throw new ApiError(409, 'LAST_ADMINISTRATOR', 'Debe permanecer al menos un administrador activo.');
+    }
+    if (input.googleEnabled && !current.googleEnabled && !await this.emailAllowed(current.googleEmail)) throw new ApiError(400, 'GOOGLE_EMAIL_NOT_ALLOWED', 'Ese correo no pertenece a un dominio autorizado en este entorno.');
+    if (input.googleEnabled) await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2) ON CONFLICT(account_id) DO NOTHING', [id,current.googleEmail]);
+    await db.query('UPDATE cenit.accounts SET name=$2,role=$3,active=$4,google_access_enabled=$5,user_version=user_version+1,updated_at=greatest(now(),updated_at) WHERE id=$1', [id,input.name.trim(),input.role,input.active,input.googleEnabled]);
+    if (current.role !== input.role || !input.active || (current.googleEnabled && !input.googleEnabled)) {
+      await db.query('UPDATE cenit.sessions SET revoked_at=greatest(now(),created_at) WHERE account_id=$1 AND revoked_at IS NULL', [id]);
+      await db.query('DELETE FROM cenit.google_challenges WHERE account_id=$1', [id]);
+    }
+    return this.read(db,id);
   }
 }

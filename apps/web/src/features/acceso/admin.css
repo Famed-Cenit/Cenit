@@ -1,0 +1,106 @@
+/* Administrar: cada pantalla llena el alto de la ventana y las listas largas se desplazan dentro de su bloque. */
+.admin-page { display: flex; flex: 1; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; font-size: 14px; line-height: 1.45; container-type: inline-size; }
+.admin-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.admin-content .admin-heading h1 { margin: 0; }
+.admin-heading__end { display: flex; align-items: center; gap: 12px; }
+.admin-tabs { display: grid; grid-template-columns: repeat(3, 116px); gap: 2px; padding: 3px; border-radius: 11px; background: var(--color-surface-chip); }
+.admin-tabs a { display: grid; place-items: center; height: 38px; border-radius: 8px; color: var(--color-ink-secondary); text-decoration: none; }
+.admin-tabs a[aria-current="page"] { background: var(--color-surface); color: var(--color-ink); font-weight: 500; box-shadow: var(--shadow-control); }
+.admin-auto { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border: 1px solid var(--color-info-line); border-radius: var(--radius-xl); background: var(--color-info-soft); }
+.admin-auto > svg { flex: none; color: var(--color-board-2); }
+.admin-auto > div { flex: 1; min-width: 0; }
+.admin-auto strong, .admin-page strong { font-weight: 600; }
+.admin-page p { margin: 0; color: var(--color-ink-muted); }
+.admin-page h2 { font-size: 17px; font-weight: 600; letter-spacing: -.3px; }
+.admin-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-error p { color: var(--color-danger); }
+
+.accounts-body { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-height: 520px; }
+.accounts-list { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.accounts-search { position: relative; }
+.accounts-search svg { position: absolute; top: 12px; left: 12px; color: var(--color-ink-muted); }
+.accounts-search .cenit-input { padding-left: 38px; }
+.accounts-filters, .account-actions, .account-editor__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.accounts-filters .cenit-select-trigger, .account-actions .cenit-select-trigger { width: 100%; min-height: 42px; }
+.accounts-table { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface); overflow: hidden; }
+.accounts-table__head { display: flex; align-items: center; min-height: 46px; padding-right: 12px; background: var(--color-surface-chip); }
+.accounts-table label { display: grid; place-items: center; flex: none; width: 48px; align-self: stretch; cursor: pointer; }
+.accounts-table input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-board-3); }
+.accounts-pager { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--color-ink-muted); }
+.accounts-table__scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.accounts-table__scroll > .admin-error { padding: 16px; }
+.accounts-table ul, .account-selection ul, .account-modules, .admin-mails, .admin-steps { margin: 0; padding: 0; list-style: none; }
+.accounts-table li { display: flex; align-items: stretch; min-height: 60px; border-top: 1px solid var(--color-line-soft); transition: background-color 150ms ease-out; }
+.accounts-table li[data-current="true"] { background: var(--color-board-8); }
+.accounts-table li[data-current="true"] .data-avatar { background: var(--color-surface); }
+.accounts-table li > button { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 12px 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.accounts-table li > button:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
+.accounts-table li .data-two { flex: 1; }
+.accounts-table .data-pill { --data-pill: 122px; flex: none; }
+
+.account-editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface); overflow: hidden; }
+.account-editor--empty { place-content: center; border-style: dashed; border-color: var(--color-line-dashed); background: var(--color-surface-subtle); }
+.account-editor > header { display: flex; align-items: center; gap: 12px; padding: 16px 20px; background: var(--color-board-8); }
+.account-editor > header > div { flex: 1; min-width: 0; }
+.account-editor > header :is(h2, p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-editor > header h2 { outline: none; }
+.account-editor > header p { color: var(--color-ink-label); }
+.account-editor > header :is(.data-avatar, .data-action) { background: var(--color-surface); }
+.account-editor form, .account-selection { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 18px 20px 20px; }
+/* Sólo se desplazan los datos: el aviso y los botones quedan siempre a la vista. */
+.account-editor fieldset { flex: 1 1 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; margin: 0 -8px; padding: 2px 8px; border: 0; overflow-y: auto; scrollbar-width: thin; }
+.account-editor label:not(.account-role) { display: grid; gap: 6px; }
+.account-editor h3, .account-editor__pair label, .account-editor fieldset > div:first-child label { color: var(--color-ink); font-weight: 600; }
+.admin-content .account-editor h3 { margin: 0 0 8px; font-weight: 600; }
+.account-editor .cenit-input { font-weight: 400; }
+.account-roles, .account-modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.account-role { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 58px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.account-role > span { color: var(--color-ink-muted); }
+.account-role input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.account-role:has(:checked) { border-color: var(--color-board-4); background: var(--color-board-8); }
+.account-role:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.account-role:has(:disabled) { cursor: default; }
+.account-role:has(:disabled:not(:checked)) { opacity: .5; }
+.account-modules li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: var(--radius-lg); background: var(--color-surface-header); color: var(--color-ink-subtle); text-decoration: line-through; }
+.account-modules li[data-open="true"] { background: var(--color-board-8); color: var(--color-board-2); text-decoration: none; }
+.account-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
+.account-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.account-line + .account-line { border-top: 1px solid var(--color-line-soft); }
+.account-ok { color: var(--color-success); }
+.account-warn { color: var(--color-warning); }
+.account-actions > .cenit-button { min-height: 44px; }
+.account-selection ul { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.account-selection li { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.account-selection li + li { border-top: 1px solid var(--color-line-soft); }
+.account-selection li .data-two { flex: 1; }
+
+.admin-grid { flex: 1; display: grid; gap: 16px; }
+.admin-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-modules { flex: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.admin-card { display: flex; flex-direction: column; min-width: 0; padding: 20px; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface); }
+.admin-card h2 { overflow-wrap: anywhere; }
+.admin-card > h2:first-child:not(:has(+ p)) { margin-bottom: 10px; }
+.admin-grid--3 .account-line, .admin-modules .account-line { flex: 1; }
+.admin-card header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.admin-card dl { flex: 1; display: flex; flex-direction: column; margin: 0 0 16px; }
+.admin-card dd { margin: 0; text-align: right; }
+.admin-card .data-muted { color: var(--color-ink-subtle); }
+.admin-chip { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: var(--color-board-8); color: var(--color-board-2); }
+.admin-mails { flex: 1; margin-top: 10px; }
+.admin-mails__none { display: grid; place-items: center; height: 100%; min-height: 64px; color: var(--color-ink-muted); }
+.admin-mail-form { display: flex; gap: 10px; margin-top: 14px; }
+.admin-mail-form .cenit-input { flex: 1; min-width: 0; min-height: 44px; }
+.admin-steps { flex: 1; display: flex; flex-direction: column; margin-top: 4px; }
+.admin-steps li { flex: 1; display: flex; align-items: center; gap: 14px; min-height: 64px; }
+.admin-steps li + li { border-top: 1px solid var(--color-line-soft); }
+.admin-steps li > span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--color-board-8); color: var(--color-board-2); font-weight: 700; }
+.admin-next { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 160px; padding: 20px; border: 1px dashed var(--color-line-dashed); border-radius: var(--radius-xl); background: var(--color-surface-subtle); text-align: center; }
+.admin-next .admin-chip { margin-bottom: 8px; }
+@container (max-width: 760px) { .accounts-table li .data-avatar { display: none; } .accounts-table .data-pill { --data-pill: 112px; } }
+@container (max-width: 900px) { .admin-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (hover: hover) {
+  .accounts-table li:not([data-current="true"]):hover { background: var(--color-surface-hover); }
+  .account-role:not(:has(:disabled), :has(:checked)):hover { background: var(--color-surface-hover); }
+  .admin-tabs a:not([aria-current="page"]):hover { background: var(--color-surface-muted); }
+}

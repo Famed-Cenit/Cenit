@@ -7,13 +7,16 @@ import { PurchaseCapture } from '../features/compras/pages/PurchaseCapture.js';
 import { Purchases } from '../features/compras/pages/Purchases.js';
 import { PurchaseCreate } from '../features/compras/pages/PurchaseCreate.js';
 import { PurchaseEdit } from '../features/compras/pages/PurchaseEdit.js';
-import { AdministrativeLayout } from './AdministrativeLayout.js';
+import { AccessPolicy } from '../features/acceso/pages/AccessPolicy.js';
+import { Modules } from '../features/acceso/pages/Modules.js';
+import { AdministrativeBrand, AdministrativeLayout, AdministrativeNavigation } from './AdministrativeLayout.js';
 import { Home } from '../features/administracion/pages/Home.js';
 import { ServiceCommission } from '../features/personal/pages/ServiceCommission.js';
 import { LeaveRequest } from '../features/personal/pages/LeaveRequest.js';
 import { Personnel } from '../features/personal/pages/Personnel.js';
 import { rutasDeBienes } from '../features/bienes/RutasBienes.js';
 import { AccessLayout } from '../features/acceso/components/AccessLayout.js';
+import { StudentHome, CareerWithoutPlan } from '../features/academico/pages/StudentHome.js';
 import { Academic } from '../features/academico/pages/Academic.js';
 import { UnsavedChangesProvider, useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { StatusNotice } from '../shared/components/StatusNotice.js';
@@ -36,11 +39,15 @@ function WorkspaceSessionLoading() {
 function AdministrativeArea() {
   const auth = useAuth(), guard = useUnsavedChanges();
   const session = auth.session!;
+  const { pathname } = useLocation();
+  const administrator = session.account.role === 'administrador';
+  // La consulta académica conserva su propio marco; al administrador le muestra el menú administrativo.
+  if (administrator && pathname === '/academico') return <Academic administration={{ brand: <AdministrativeBrand />, navigation: <AdministrativeNavigation role={session.account.role} /> }} />;
   const logout = async (origin?: HTMLElement) => { guard.request(() => { void auth.logout(); }, origin ?? null); };
   return <AdministrativeLayout account={session.account} expiresAt={session.expiresAt} logout={logout}>
     <Routes>
       <Route path="/administracion" element={<Home />} />
-      <Route path="/administracion/usuarios" element={auth.session!.account.role === 'administrador' ? <Users /> : <Navigate to="/administracion" replace />} />
+      {administrator && <Route path="/administracion/usuarios"><Route index element={<Users />} /><Route path="ingreso" element={<AccessPolicy />} /><Route path="modulos" element={<Modules />} /></Route>}
       <Route path="/administracion/perfil" element={<Profile key={session.account.id} />} />
       <Route path="/administracion/compras" element={<Purchases key={session.account.id} />} />
       <Route path="/administracion/compras/nueva" element={<PurchaseCreate key={session.account.id} />} />
@@ -62,7 +69,8 @@ export function App() {
   const checking = auth.status === 'checking';
   if (checking && /^\/(administracion|academico)(\/|$)/.test(pathname)) return <WorkspaceSessionLoading />;
   if (auth.status === 'authenticated' && auth.session && !['administrativo', 'administrador'].includes(auth.session.account.role)) {
-    return <Routes><Route path="/academico" element={<Academic key={auth.session.account.id} />} /><Route path="/academico/perfil" element={<AcademicProfile key={auth.session.account.id} />} /><Route path="*" element={<Navigate to="/academico" replace />} /></Routes>;
+    const student = auth.session.account.role === 'estudiante';
+    return <Routes>{student && <><Route path="/academico/inicio" element={<StudentHome key={auth.session.account.id} />} /><Route path="/academico/carrera/:career" element={<CareerWithoutPlan />} /></>}<Route path="/academico" element={<Academic key={auth.session.account.id} />} /><Route path="/academico/perfil" element={<AcademicProfile key={auth.session.account.id} />} /><Route path="*" element={<Navigate to={student ? '/academico/inicio' : '/academico'} replace />} /></Routes>;
   }
   let content;
   if (auth.status === 'closing') content = <>

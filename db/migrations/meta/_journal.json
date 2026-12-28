@@ -183,6 +183,13 @@
       "when": 1797798321001,
       "tag": "0025_asset_operation_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798479163139,
+      "tag": "0026_access_policy",
+      "breakpoints": true
     }
   ]
 }
