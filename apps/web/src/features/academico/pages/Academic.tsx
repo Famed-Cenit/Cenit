@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router';
 import { BookOpenIcon } from '@phosphor-icons/react/dist/csr/BookOpen';
 import { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import type { AcademicCourse } from '@cenit/contracts/academic';
 import { useAuth } from '../../acceso/model/session.js';
 import { SessionWarning } from '../../acceso/components/SessionWarning.js';
@@ -15,6 +16,7 @@ import { CurriculumBoard, CurriculumBoardSkeleton, SemesterNavigation, useCurric
 import { CatalogDetails } from '../components/CatalogDetails.js';
 import { StudentLookup, type StudentLookupHandle, type Student } from '../components/StudentLookup.js';
 import { StudentProgressSummary } from '../components/StudentProgressSummary.js';
+import { catalogLabel, NUTRITION, offeredCatalogs } from '../model/catalog-versions.js';
 import { progressLabels } from '../model/progress-presentation.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
 import { AcademicBrand, AcademicNavigation } from '../components/AcademicNavigation.js';
@@ -25,9 +27,6 @@ import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 // Estado de la fuente principal del catálogo; una malla validada institucionalmente no necesita etiqueta.
 // La cabecera sólo avisa cuando el catálogo es inventado; la revisión de cada fuente se lee en el detalle del ramo.
 const catalogStatusLabels = { example: 'Catálogo de ejemplo', teamReviewed: null, clientValidated: null } as const;
-const catalogLabel = (version: string) => version === 'argos-201810' ? 'Malla antigua · 201810'
-  : /^argos-202610(?:-r2)?$/.test(version) ? 'Malla nueva · 202610'
-  : version === 'diagrama-r2' ? 'Malla nueva · referencia' : `Malla · ${version}`;
 
 function ProgressSkeleton() {
   return <>
@@ -64,22 +63,23 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => { document.title = 'Cenit · Malla curricular'; return () => { document.title = 'Cenit'; }; }, []);
   const plans = useQuery({ queryKey: ['academic', account.id, 'plans'], queryFn: ({ signal }) => getPlans(signal), retry: retryAcademicRead });
-  const available = plans.data?.find(plan => plan.planId === 'nutricion-dietetica');
+  const nutrition = plans.data?.find(plan => plan.planId === NUTRITION);
   const hasStudent = !consults || studentId !== null;
   const progress = useQuery({
     queryKey: ['academic', account.id, 'progress', !consults ? 'me' : studentId],
     queryFn: ({ signal }) => getProgress(!consults ? null : studentId, signal),
     enabled: hasStudent, retry: retryAcademicRead,
   });
-  const published = new Set(available?.versions.map(v=>v.version));
-  const currentVersion = ['argos-202610-r2','argos-202610','diagrama-r2'].find(v=>published.has(v));
-  const previewVersions = [published.has('argos-201810') ? 'argos-201810' : undefined,currentVersion].filter((v):v is string=>Boolean(v));
-  const fallbackVersion=currentVersion ?? previewVersions[0];
-  const requestedPreview=params.get('malla');
-  const previewVersion=consults && requestedPreview && previewVersions.includes(requestedPreview) ? requestedPreview : fallbackVersion;
+  const published = new Set(nutrition?.versions.map(v=>v.version));
+  const { current: currentVersion, offered } = useMemo(() => offeredCatalogs(plans.data ?? []), [plans.data]);
+  const withoutHistory = !consults && progress.error instanceof HttpError && progress.error.status === 404;
+  // Quien consulta elige la malla; un estudiante sin historial puede llegar desde Inicio a la de otra carrera.
+  const requestedPreview = consults || withoutHistory ? offered.find(item => item.version === params.get('malla')) : undefined;
+  const preview = requestedPreview ?? offered.find(item => item.version === currentVersion) ?? offered[0];
   const importedProgress = hasStudent && progress.data?.origin === 'imported' ? progress.data : undefined;
-  const importedVersion = importedProgress?.plan.planId === available?.planId ? importedProgress?.plan.version : undefined;
-  const version = importedVersion ?? previewVersion;
+  const importedVersion = importedProgress?.plan.planId === nutrition?.planId ? importedProgress?.plan.version : undefined;
+  const version = importedVersion ?? preview?.version;
+  const available = importedVersion ? nutrition : plans.data?.find(plan => plan.planId === preview?.planId);
   const catalog = useQuery({
     queryKey: ['academic', account.id, available?.planId, version],
     queryFn: ({ signal }) => getPlan(available!.planId, version!, signal), enabled: Boolean(available && version), retry: retryAcademicRead,
@@ -88,9 +88,9 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
   const otherVersion = importedProgress?.plan.version === 'argos-201810' ? (currentVersion?.startsWith('argos-202610') ? currentVersion : undefined)
     : importedProgress?.plan.version.startsWith('argos-202610') && published.has('argos-201810') ? 'argos-201810' : undefined;
   const otherCatalog = useQuery({
-    queryKey: ['academic', account.id, available?.planId, otherVersion],
-    queryFn: ({ signal }) => getPlan(available!.planId, otherVersion!, signal),
-    enabled: Boolean(available && otherVersion && importedProgress?.otherCourses?.length), retry: retryAcademicRead,
+    queryKey: ['academic', account.id, nutrition?.planId, otherVersion],
+    queryFn: ({ signal }) => getPlan(nutrition!.planId, otherVersion!, signal),
+    enabled: Boolean(nutrition && otherVersion && importedProgress?.otherCourses?.length), retry: retryAcademicRead,
   });
   const restoredStudent = !selectedStudent && pendingStudent && progress.data?.student.id === pendingStudent ? progress.data.student : null;
   useEffect(() => { if (restoredStudent) { setSelectedStudent(restoredStudent); setPendingStudent(null); } }, [restoredStudent]);
@@ -109,7 +109,6 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
   const hybridCodes = useMemo(() => new Set(hybrid.map(item=>item.course.code)), [hybrid]);
   const boardPlan = useMemo(() => plan && hybrid.length ? {...plan, courses:[...plan.courses,...hybrid.map(item=>item.course)]} : plan, [plan, hybrid]);
   const courseProgress = useMemo(() => new Map([...(matchingProgress?.courses ?? []).map(course => [course.code, course] as const), ...hybrid.map(item=>[item.course.code,item.progress] as const)]), [matchingProgress, hybrid]);
-  const withoutHistory = !consults && progress.error instanceof HttpError && progress.error.status === 404;
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
   const role = accountRoleLabels[account.role];
@@ -127,16 +126,17 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
       {consults && !restoringStudent && !error && (loading || plan) && <StudentLookup ref={lookup} accountId={account.id} selected={selectedStudent} onSelect={selectStudent} />}
     </>}
     toolbarEnd={version && !error && <div className="academic-toolbar__meta">
-      {consults && previewVersions.length > 1 ? <div className="academic-version">
+      {consults && offered.length > 1 ? <div className="academic-version">
         <Select label="Malla previsualizada" className="cenit-select-trigger academic-version__trigger"
           value={version==='argos-202610' && currentVersion==='argos-202610-r2' ? currentVersion : version}
-          options={previewVersions.map(v=>({value:v,label:catalogLabel(v)}))} onValueChange={nextVersion=>{
-          if(!previewVersions.includes(nextVersion) || nextVersion===version)return;
+          options={offered.map(item=>({value:item.version,label:item.planId===NUTRITION ? item.label : `${item.planName} · ${item.label}`}))} onValueChange={nextVersion=>{
+          if(nextVersion===version)return;
           if(lookup.current)lookup.current.drop(false);else selectStudent(null);
           setDetail(null);board.clearRelations(0);
           setParams(previous=>{const next=new URLSearchParams(previous);next.delete('estudiante');next.set('malla',nextVersion);return next;},{replace:true});
         }} />
-      </div> : <span className="academic-tag" aria-label="Malla previsualizada">{catalogLabel(version)}</span>}
+      </div> : <span className="academic-tag" aria-label="Malla previsualizada">{catalogLabel(version, available?.versions.find(item => item.version === version)?.label)}</span>}
+      {administration && plan && <Link className="cenit-button" to={`/administracion/usuarios/mallas/${plan.planId}/${plan.version}`}><PencilSimpleIcon size={16} aria-hidden="true" />Editar malla</Link>}
       {plan && <SemesterNavigation board={board} />}
       {plan && catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
     </div>}>

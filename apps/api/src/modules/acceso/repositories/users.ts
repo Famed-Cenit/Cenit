@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import type { ManagedUser, UserCreate, UserUpdate, UsersBulkUpdate, UsersQuery, UsersResponse } from '@cenit/contracts/auth';
+import type { ManagedUser, UserCreate, UserUpdate, UsersBulkUpdate, UsersQuery, UsersResponse, UsersSummary } from '@cenit/contracts/auth';
 import { ApiError } from '../../../infrastructure/errors.js';
 import { readGoogleEmailPolicy, type GoogleEmailPolicy } from '../services/google-policy.js';
 
 // Bootstrap and changes share this lock, including changes to the last administrator.
 export const USER_MANAGEMENT_LOCK = 1390001;
+const history = 'EXISTS (SELECT 1 FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id WHERE s.account_id=a.id)';
+// Las mismas condiciones filtran el listado y cuentan en el resumen.
+const states = { pending: 'a.active AND g.account_id IS NULL AND a.password_hash IS NULL', withoutHistory: `a.role='estudiante' AND NOT ${history}` };
 const projection = `a.id,a.email,a.name,a.role,a.active,coalesce(w.email,a.email) AS "googleEmail",
   (a.google_access_enabled AND w.account_id IS NOT NULL) AS "googleEnabled",
   (g.account_id IS NOT NULL) AS "googleLinked",
-  EXISTS (SELECT 1 FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id WHERE s.account_id=a.id) AS "hasHistory",a.user_version AS version`;
+  ${history} AS "hasHistory",a.user_version AS version`;
 const joins = 'FROM cenit.accounts a LEFT JOIN cenit.google_authorizations w ON w.account_id=a.id LEFT JOIN cenit.google_identities g ON g.account_id=a.id';
 
 export class UsersRepository {
@@ -19,14 +22,30 @@ export class UsersRepository {
     const values = [query.q?.trim() ?? '', query.role ?? null, query.status ?? null];
     const where = `WHERE ($1='' OR strpos(lower(a.name),lower($1))>0 OR strpos(lower(a.email),lower($1))>0 OR strpos(lower(coalesce(w.email,'')),lower($1))>0)
       AND ($2::text IS NULL OR a.role=$2) AND ($3::text IS NULL OR CASE $3 WHEN 'active' THEN a.active WHEN 'inactive' THEN NOT a.active
-        WHEN 'pending' THEN a.active AND g.account_id IS NULL AND a.password_hash IS NULL
-        ELSE a.role='estudiante' AND NOT EXISTS (SELECT 1 FROM cenit.academic_students s JOIN cenit.academic_enrollments e ON e.student_id=s.id WHERE s.account_id=a.id) END)`;
+        WHEN 'pending' THEN ${states.pending} ELSE ${states.withoutHistory} END)`;
     const db = await this.pool.connect();
     try {
       await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const total = Number((await db.query(`SELECT count(*) AS total ${joins} ${where}`, values)).rows[0].total);
-      const data = (await db.query<ManagedUser>(`SELECT ${projection} ${joins} ${where} ORDER BY lower(a.name),a.id LIMIT 20 OFFSET $4`, [...values, (page-1)*20])).rows;
-      await db.query('COMMIT'); return { data, total, page, pageSize: 20 };
+      const data = (await db.query<ManagedUser>(`SELECT ${projection} ${joins} ${where} ORDER BY lower(a.name),a.id LIMIT 24 OFFSET $4`, [...values, (page-1)*24])).rows;
+      await db.query('COMMIT'); return { data, total, page, pageSize: 24 };
+    } catch (error) { await db.query('ROLLBACK'); throw error; } finally { db.release(); }
+  }
+  async summary(): Promise<UsersSummary> {
+    const db = await this.pool.connect();
+    try {
+      await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const count = (condition: string) => `count(*) FILTER (WHERE ${condition})::int`;
+      const totals = (await db.query<Omit<UsersSummary, 'domains' | 'people' | 'recent'>>(`SELECT count(*)::int AS total,
+        json_build_object(${['estudiante', 'docente', 'administrativo', 'administrador'].map(role => `'${role}',${count(`a.role='${role}'`)}`).join(',')}) AS roles ${joins}`)).rows[0]!;
+      const domains = (await db.query<UsersSummary['domains'][number]>(`SELECT split_part(coalesce(w.email,a.email),'@',2) AS domain,count(*)::int AS accounts,
+        ${count('g.account_id IS NOT NULL OR EXISTS (SELECT 1 FROM cenit.sessions s WHERE s.account_id=a.id)')} AS entered ${joins} GROUP BY 1 ORDER BY 2 DESC,1`)).rows;
+      const people = (await db.query<UsersSummary['people'][number]>(`SELECT id,name,role,active FROM (SELECT id,name,role,active,
+        row_number() OVER (PARTITION BY role ORDER BY active DESC,lower(name),id) AS place FROM cenit.accounts) ranked WHERE place<=4 ORDER BY role,place`)).rows;
+      const recent = (await db.query<Omit<UsersSummary['recent'][number], 'at'> & { at: Date }>(`SELECT a.id,a.email,a.name,a.role,max(s.created_at) AS at
+        FROM cenit.sessions s JOIN cenit.accounts a ON a.id=s.account_id GROUP BY a.id ORDER BY at DESC,a.id LIMIT 20`)).rows;
+      await db.query('COMMIT');
+      return { ...totals, domains, people, recent: recent.map(row => ({ ...row, at: row.at.toISOString() })) };
     } catch (error) { await db.query('ROLLBACK'); throw error; } finally { db.release(); }
   }
   private async manage<T>(actorId: string, action: (db: pg.PoolClient) => Promise<T>): Promise<T> {

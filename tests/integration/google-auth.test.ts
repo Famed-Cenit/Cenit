@@ -10,6 +10,9 @@ import { crearAplicacionApi } from '../../apps/api/src/app.js';
 import { PurchaseRepository } from '../../apps/api/src/modules/compras/repositories/purchases.js';
 import { RepositorioBienes } from '../../apps/api/src/modules/bienes/repositories/bienes.js';
 import { AcademicRepository } from '../../apps/api/src/modules/academico/repositories/academic.js';
+import { CatalogRepository } from '../../apps/api/src/modules/academico/repositories/catalog.js';
+import { loadCatalog, readCatalog } from '../../db/seeds/load-academic.js';
+import type { EditableCatalog } from '../../packages/contracts/src/academic/index.js';
 import { AuthRepository } from '../../apps/api/src/modules/acceso/repositories/auth.js';
 import { readGoogleEmailPolicy } from '../../apps/api/src/modules/acceso/services/google-policy.js';
 import { AccessPolicyRepository } from '../../apps/api/src/modules/acceso/repositories/access-policy.js';
@@ -44,7 +47,7 @@ let pool: ReturnType<typeof createTestPool>, auth: AuthService, googleRepo: Goog
 let app: ReturnType<typeof crearAplicacionApi>, oldToken: string;
 let counter = 1;
 function build(enabled = true) {
-  return crearAplicacionApi({ users: new UsersRepository(pool, policy.allows), accessPolicy: policy, repositorioAcademico: new AcademicRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
+  return crearAplicacionApi({ users: new UsersRepository(pool, policy.allows), accessPolicy: policy, repositorioAcademico: new AcademicRepository(pool), catalogs: new CatalogRepository(pool), auth: { service: auth, config: { allowedOrigins: [origin], cookieSecure: true },
     google: new GoogleService(enabled ? { enabled: true, clientId } : { enabled: false }, googleRepo, auth, async (credential, hash) => {
       const parsed = JSON.parse(credential);
       if (googleHash(parsed.nonce) !== hash) throw invalidGoogle();
@@ -486,6 +489,18 @@ it('cerrar un dominio corta sus sesiones Google y el administrador no puede quit
   expect((await policyRequest('POST','/emails/remove',session,{email:'admin.externo@gmail.com'})).statusCode).toBe(200);
   expect((await request('/session',undefined,external)).statusCode).toBe(401);
 });
+it('resumen de cuentas: coincide con los filtros por rol, muestra pocas personas y es sólo del administrador', async () => {
+  const users = new UsersRepository(pool), summary = await users.summary();
+  for (const role of ['estudiante', 'docente', 'administrativo', 'administrador'] as const) {
+    expect(summary.roles[role]).toBe((await users.list({ role })).total);
+    expect(summary.people.filter(person => person.role === role)).toHaveLength(Math.min(4, summary.roles[role]));
+  }
+  expect(summary.total).toBe((await users.list({})).total);
+  expect(Object.values(summary.roles).reduce((sum, value) => sum + value, 0)).toBe(summary.total);
+  expect(summary.domains.reduce((sum, item) => sum + item.accounts, 0)).toBe(summary.total);
+  expect(new Set(summary.recent.map(item => item.id)).size).toBe(summary.recent.length);
+  expect((await app.inject({ url: '/api/v1/users/summary' })).statusCode).toBe(401);
+});
 it('cambio en grupo: se aplica a todas las cuentas o a ninguna', async () => {
   const session=await administrator();
   const one=(await newUser(session,'uno@ucn.cl')).json().data,two=(await newUser(session,'dos@ucn.cl')).json().data;
@@ -551,4 +566,87 @@ it('administrador accede a Compras, Bienes y Personal sin conceder esos permisos
       expect(response.json().error.code).toBe('VALIDATION_ERROR');
     }
   } finally {await expanded.close();}
+});
+
+const catalogRequest=(method:'GET'|'POST'|'PUT'|'DELETE',path:string,session?:string,payload?:object,suppliedOrigin:string|null=origin)=>app.inject({
+  method,url:`/api/v1/academic/catalogs/${path}`,headers:{...(session?{cookie:session}:{}),...(suppliedOrigin?{origin:suppliedOrigin}:{})},
+  ...(payload?{payload}:{}),remoteAddress:`198.51.102.${counter++%250}`,
+});
+const catalogPath=(item:EditableCatalog)=>`${item.planId}/${item.version}`;
+const draftBody=(item:EditableCatalog,changes:Partial<EditableCatalog>={})=>{ const {name,label,courses,relations}={...item,...changes}; return {expectedRevision:item.revision,name,label,courses,relations}; };
+const newCourse=(code:string,name:string,semester:number):EditableCatalog['courses'][number]=>({code,codeKind:'internal',officialCode:null,name,semester,semesterEnd:semester,credits:5.5,displayOrder:1,prerequisites:{kind:'pending',description:'Requisitos por confirmar.'}});
+it('mallas: sólo el administrador las edita y exige Origin', async () => {
+  expect((await catalogRequest('GET','')).statusCode).toBe(401);
+  for(const other of [credentials[0]!,credentials[1]!]) expect((await catalogRequest('GET','',await local(other))).statusCode).toBe(403);
+  const session=await administrator();
+  expect((await catalogRequest('GET','',session)).statusCode).toBe(200);
+  expect((await catalogRequest('POST','',session,{name:'Carrera ficticia',label:'Malla 1'},'https://foreign.invalid')).statusCode).toBe(403);
+  expect((await catalogRequest('POST','',await local(credentials[0]!),{name:'Carrera ficticia',label:'Malla 1'})).statusCode).toBe(403);
+});
+it('mallas: se crean a mano, se publican, se editan publicadas y se ocultan', async () => {
+  const session=await administrator();
+  const created=await catalogRequest('POST','',session,{name:'Carrera Ficticia',label:'Malla de prueba'});
+  expect(created.statusCode).toBe(201);
+  let item:EditableCatalog=created.json().data;
+  expect(item).toMatchObject({planId:'carrera-ficticia',version:'malla-de-prueba',status:'draft',revision:1,courses:[]});
+  expect((await catalogRequest('POST','',session,{name:'carrera ficticia',label:'Malla de prueba'})).statusCode).toBe(409);
+  const path=catalogPath(item),put=async(payload:object,suffix='')=>catalogRequest('PUT',`${path}${suffix}`,session,payload);
+  expect((await put({expectedRevision:1,status:'published'},'/status')).statusCode).toBe(400);
+  const courses=[newCourse('RAMO-001','Uno',1),newCourse('RAMO-002','Dos',2)];
+  courses[1]!.prerequisites={kind:'course',code:'RAMO-001'};
+  const relations=[{fromCode:'RAMO-001',toCode:'RAMO-002'}];
+  item=(await put(draftBody(item,{courses,relations}))).json().data;
+  expect(item).toMatchObject({revision:2,relations}); expect(item.courses.map(course=>course.name)).toEqual(['Uno','Dos']);
+  // Quien no es administrador no ve el borrador.
+  const docente=await local(credentials[0]!),plans=async()=>JSON.stringify((await app.inject({url:'/api/v1/academic/plans',headers:{cookie:docente}})).json());
+  expect(await plans()).not.toContain('carrera-ficticia');
+  item=(await put({expectedRevision:2,status:'published'},'/status')).json().data;
+  expect(item).toMatchObject({status:'published',revision:3}); expect(await plans()).toContain('Malla de prueba');
+  // Publicada: cambia nombres y orden; un círculo o una referencia inexistente no dejan rastro.
+  const renamed=[{...item.courses[1]!,name:'Dos corregido'},item.courses[0]!];
+  item=(await put(draftBody(item,{name:'Carrera Renombrada',courses:renamed}))).json().data;
+  expect(item).toMatchObject({name:'Carrera Renombrada',revision:4}); expect(item.courses.map(course=>course.name)).toEqual(['Dos corregido','Uno']);
+  const shown=(await app.inject({url:`/api/v1/academic/plans/${item.planId}/versions/${item.version}`,headers:{cookie:docente}})).json();
+  expect(JSON.stringify(shown)).toContain('Dos corregido');
+  const circle=item.courses.map(course=>course.code==='RAMO-001'?{...course,prerequisites:{kind:'course' as const,code:'RAMO-002'}}:course);
+  expect((await put(draftBody(item,{courses:circle}))).statusCode).toBe(400);
+  expect((await put(draftBody(item,{relations:[{fromCode:'NO-EXISTE',toCode:'RAMO-001'}]}))).statusCode).toBe(400);
+  expect((await put(draftBody(item,{courses:[],relations:[]}))).statusCode).toBe(400);
+  expect((await catalogRequest('GET',path,session)).json().data).toEqual(item);
+  expect((await put({...draftBody(item),expectedRevision:3})).statusCode).toBe(409);
+  const both=await Promise.all([put(draftBody(item,{label:'Una'})),put(draftBody(item,{label:'Otra'}))]);
+  expect(both.map(response=>response.statusCode).sort()).toEqual([200,409]);
+  // Fuera de la edición, la base sigue rechazando cambios a lo publicado.
+  await expect(pool.query("UPDATE cenit.academic_courses SET name='Directo' WHERE code='RAMO-001'")).rejects.toMatchObject({code:'23514'});
+  expect((await catalogRequest('DELETE',path,session,{expectedRevision:5})).statusCode).toBe(409);
+  const hidden=await put({expectedRevision:5,status:'draft'},'/status'); expect(hidden.statusCode).toBe(200);
+  expect(await plans()).not.toContain('carrera-ficticia');
+  expect((await catalogRequest('DELETE',path,session,{expectedRevision:6})).statusCode).toBe(204);
+  expect((await catalogRequest('GET',path,session)).statusCode).toBe(404);
+  expect((await pool.query("SELECT count(*)::int AS n FROM cenit.academic_plans WHERE id='carrera-ficticia'")).rows[0].n).toBe(0);
+});
+it('mallas: la cargada se renombra completa y se copia; los ramos con historial no se quitan', async () => {
+  const session=await administrator(),source=readCatalog('catalogs/academic/nutricion-diagrama-r2.json');
+  await loadCatalog(pools[0]!,source,true);
+  const path=`${source.planId}/${source.version}`;
+  let item:EditableCatalog=(await catalogRequest('GET',path,session)).json().data;
+  expect(item.courses).toHaveLength(source.courses.length);
+  const [first]=item.courses,notes=async()=>(await pool.query('SELECT from_code,to_code,source_id,interpretation,note FROM cenit.academic_prerequisite_edges e JOIN cenit.academic_versions v ON v.id=e.version_id WHERE v.version=$1 ORDER BY 1,2',[source.version])).rows,before=await notes();
+  const saved=await catalogRequest('PUT',path,session,draftBody(item,{courses:item.courses.map(course=>course===first?{...course,name:'Ramo renombrado'}:course)}));
+  expect(saved.statusCode).toBe(200); item=saved.json().data;
+  expect(item.courses[0]!.name).toBe('Ramo renombrado'); expect(await notes()).toEqual(before);
+  // Volver a cargar el catálogo de siempre no pisa lo editado.
+  expect(await loadCatalog(pools[0]!,source,true)).toBe('unchanged');
+  const copy=await catalogRequest('POST','',session,{name:item.name,label:'Copia de prueba',from:{planId:item.planId,version:item.version}});
+  expect(copy.statusCode).toBe(201); expect(copy.json().data).toMatchObject({planId:source.planId,status:'draft',courses:item.courses,relations:item.relations});
+  const student='30000000-0000-4000-8000-000000000001',enrollment='30000000-0000-4000-8000-000000000002';
+  await pool.query("INSERT INTO cenit.academic_students(id,account_id,name,rut,rut_search) VALUES($1,$2,'Estudiante ficticio','99.999.999-9','99999999-9')",[student,credentials[1]!.id]);
+  await pool.query('INSERT INTO cenit.academic_enrollments(id,student_id,version_id) SELECT $1,$2,id FROM cenit.academic_versions WHERE version=$3',[enrollment,student,source.version]);
+  await pool.query("INSERT INTO cenit.academic_attempts(id,enrollment_id,version_id,course_code,attempt_number,status,grade) SELECT '30000000-0000-4000-8000-000000000003',$1,id,$2,1,'passed',5.5 FROM cenit.academic_versions WHERE version=$3",[enrollment,first!.code,source.version]);
+  item=(await catalogRequest('GET',path,session)).json().data;
+  expect(item).toMatchObject({students:1,usedCourses:[first!.code]});
+  const without=item.courses.filter(course=>course.code!==first!.code).map(course=>({...course,prerequisites:{kind:'none' as const}}));
+  const refused=await catalogRequest('PUT',path,session,draftBody(item,{courses:without,relations:[]}));
+  expect(refused.statusCode).toBe(409); expect(refused.json().error.code).toBe('COURSE_IN_USE');
+  expect((await catalogRequest('PUT',`${path}/status`,session,{expectedRevision:item.revision,status:'draft'})).statusCode).toBe(409);
 });

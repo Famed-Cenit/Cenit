@@ -42,7 +42,7 @@ function ProjectSkeleton({ enter }: { enter: string }) {
 }
 
 /** Inicio administrativo. Sin filtro muestra el resumen general; con `?project=` se transforma en el resumen de ese proyecto. */
-export function Home() {
+export function Home({ title = 'Inicio' }: { title?: string }) {
   const [params, setParams] = useSearchParams();
   const project = params.get('project')?.trim() ?? '';
   const enter = useEnterOnChange(project);
@@ -79,7 +79,7 @@ export function Home() {
   return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
     <header className="admin-home-heading">
       <div key={project} className={`admin-home-title${enter}`}>{project ? <>
-        <BackTitle to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} label="Volver a Inicio"
+        <BackTitle to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} label={`Volver a ${title}`}
           title={projectName ?? (detail.isPending ? <Skeleton width="22rem" height="30px" /> : `Proyecto ${project}`)}>
           <div className="admin-home-subtitle"><span>Proyecto <b>{project}</b></span>
             {!!projectData?.units.length && <ul aria-label="Unidades del proyecto">
@@ -87,7 +87,7 @@ export function Home() {
                 return <li key={unit.code ?? 'none'}>{unit.code ?? 'Sin código'} {name}</li>; })}</ul>}
           </div>
         </BackTitle>
-      </> : <h1>Inicio</h1>}</div>
+      </> : <h1>{title}</h1>}</div>
       <div className="admin-home-actions">
         <div className="admin-home-year"><Select className="cenit-button admin-home-select" label="Año" value={year} onValueChange={value => navigate({ year: value })}
           options={years.map(value => ({ value: String(value).padStart(4, '0'), label: String(value) }))} /></div>

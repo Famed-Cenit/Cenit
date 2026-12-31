@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, matchPath, useLocation } from 'react-router';
-import { useAuth } from '../features/acceso/model/session.js';
+import { destination, useAuth } from '../features/acceso/model/session.js';
 import { Login } from '../features/acceso/pages/Login.js';
 import { Users } from '../features/acceso/pages/Users.js';
 import { Profile, AcademicProfile } from '../features/acceso/pages/Profile.js';
@@ -8,6 +8,8 @@ import { Purchases } from '../features/compras/pages/Purchases.js';
 import { PurchaseCreate } from '../features/compras/pages/PurchaseCreate.js';
 import { PurchaseEdit } from '../features/compras/pages/PurchaseEdit.js';
 import { AccessPolicy } from '../features/acceso/pages/AccessPolicy.js';
+import { AdminHome } from '../features/acceso/pages/AdminHome.js';
+import { MarcoAdministrar } from '../features/acceso/pages/MarcoAdministrar.js';
 import { Modules } from '../features/acceso/pages/Modules.js';
 import { AdministrativeBrand, AdministrativeLayout, AdministrativeNavigation } from './AdministrativeLayout.js';
 import { Home } from '../features/administracion/pages/Home.js';
@@ -17,6 +19,8 @@ import { Personnel } from '../features/personal/pages/Personnel.js';
 import { rutasDeBienes } from '../features/bienes/RutasBienes.js';
 import { AccessLayout } from '../features/acceso/components/AccessLayout.js';
 import { StudentHome, CareerWithoutPlan } from '../features/academico/pages/StudentHome.js';
+import { CatalogEditor } from '../features/academico/pages/CatalogEditor.js';
+import { CatalogList } from '../features/academico/pages/CatalogList.js';
 import { Academic } from '../features/academico/pages/Academic.js';
 import { UnsavedChangesProvider, useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { StatusNotice } from '../shared/components/StatusNotice.js';
@@ -42,12 +46,14 @@ function AdministrativeArea() {
   const { pathname } = useLocation();
   const administrator = session.account.role === 'administrador';
   // La consulta académica conserva su propio marco; al administrador le muestra el menú administrativo.
-  if (administrator && pathname === '/academico') return <Academic administration={{ brand: <AdministrativeBrand />, navigation: <AdministrativeNavigation role={session.account.role} /> }} />;
+  if (administrator && pathname === '/academico') return <Academic administration={{ brand: <AdministrativeBrand role={session.account.role} />, navigation: <AdministrativeNavigation role={session.account.role} /> }} />;
   const logout = async (origin?: HTMLElement) => { guard.request(() => { void auth.logout(); }, origin ?? null); };
   return <AdministrativeLayout account={session.account} expiresAt={session.expiresAt} logout={logout}>
     <Routes>
-      <Route path="/administracion" element={<Home />} />
-      {administrator && <Route path="/administracion/usuarios"><Route index element={<Users />} /><Route path="ingreso" element={<AccessPolicy />} /><Route path="modulos" element={<Modules />} /></Route>}
+      <Route path="/administracion" element={<Home title={administrator ? 'Resumen de compras' : 'Inicio'} />} />
+      {administrator && <Route path="/administracion/inicio" element={<AdminHome />} />}
+      {administrator && <Route path="/administracion/usuarios" element={<MarcoAdministrar />}><Route index element={<Users />} /><Route path="ingreso" element={<AccessPolicy />} /><Route path="modulos" element={<Modules />} /><Route path="mallas" element={<CatalogList />} /></Route>}
+      {administrator && <Route path="/administracion/usuarios/mallas/:planId/:version" element={<CatalogEditor />} />}
       <Route path="/administracion/perfil" element={<Profile key={session.account.id} />} />
       <Route path="/administracion/compras" element={<Purchases key={session.account.id} />} />
       <Route path="/administracion/compras/nueva" element={<PurchaseCreate key={session.account.id} />} />
@@ -58,7 +64,7 @@ function AdministrativeArea() {
       <Route path="/administracion/personal/comision" element={<ServiceCommission />} />
       <Route path="/administracion/personal/permiso" element={<LeaveRequest />} />
       {rutasDeBienes()}
-      <Route path="*" element={<Navigate to="/administracion" replace />} />
+      <Route path="*" element={<Navigate to={destination(session)} replace />} />
     </Routes>
   </AdministrativeLayout>;
 }

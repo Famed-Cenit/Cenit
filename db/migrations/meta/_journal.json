@@ -190,6 +190,13 @@
       "when": 1798479163139,
       "tag": "0026_access_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798602862620,
+      "tag": "0027_academic_catalog_editing",
+      "breakpoints": true
     }
   ]
 }

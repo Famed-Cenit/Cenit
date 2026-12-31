@@ -2,6 +2,7 @@ import { accountRoleLabels } from '@cenit/contracts/auth';
 import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { HouseIcon } from '@phosphor-icons/react/dist/csr/House';
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar';
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import type { Account } from '@cenit/contracts/auth';
@@ -9,17 +10,19 @@ import { SessionWarning } from '../features/acceso/components/SessionWarning.js'
 import { AccountProfileLink } from '../features/acceso/components/AccountProfileLink.js';
 import { usePurchaseReturnTo } from '../features/compras/model/location.js';
 import { useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
-import { modulesFor } from '../features/acceso/model/modules.js';
-import { adminTabs } from '../features/acceso/components/AdminHeading.js';
+import { adminTabs, modulesFor } from '../features/acceso/model/modules.js';
 import { rutaBaseBienes, rutaListadoBienes, tituloDeBienes } from '../features/bienes/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
 import { WorkspaceShell } from '../shared/components/WorkspaceShell.js';
 import '../shared/components/administrative-records.css';
 import './administration.css';
-const accountsPath = '/administracion/usuarios';
+const accountsPath = '/administracion/usuarios', catalogsPath = `${accountsPath}/mallas/`;
+/** El administrador tiene su propio Inicio; el de compras queda en su menú como Resumen de compras. */
+const homeFor = (role: Account['role']) => role === 'administrador' ? '/administracion/inicio' : '/administracion';
 /** El menú sale de la lista de módulos: el administrador ve todos y, además, Administrar. */
 const linksFor = (role: Account['role']) => [
-  { to: '/administracion', label: 'Inicio', end: true, icon: HouseIcon },
+  { to: homeFor(role), label: 'Inicio', end: true, icon: HouseIcon },
+  ...(role === 'administrador' ? [{ to: '/administracion', label: 'Resumen de compras', end: true, icon: ChartBarIcon }] : []),
   ...modulesFor(role).map(module => ({ to: module.to, label: module.menu, end: false, icon: module.icon })),
   ...(role === 'administrador' ? [{ to: accountsPath, label: 'Administrar', end: false, icon: GearSixIcon }] : []),
 ];
@@ -34,8 +37,8 @@ function useFollow() {
     guard.request(() => { navigate(target.pathname + target.search); }, target);
   };
 }
-export function AdministrativeBrand() {
-  return <NavLink to="/administracion" onClick={useFollow()} className="workspace-brand" aria-label="Cenit, inicio administrativo">Cenit<span>Espacio administrativo</span></NavLink>;
+export function AdministrativeBrand({ role }: { role: Account['role'] }) {
+  return <NavLink to={homeFor(role)} onClick={useFollow()} className="workspace-brand" aria-label="Cenit, inicio administrativo">Cenit<span>Espacio administrativo</span></NavLink>;
 }
 export function AdministrativeNavigation({ role }: { role: Account['role'] }) {
   const follow = useFollow();
@@ -80,9 +83,10 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
     : location.pathname === '/administracion/compras/laboratorio' ? 'Revisar datos'
     : /\/administracion\/compras\/[^/]+\/editar$/.test(location.pathname) ? 'Editar compra'
     : location.pathname.startsWith('/administracion/compras/') ? 'Detalle del registro'
+    : location.pathname.startsWith(catalogsPath) ? 'Editar malla'
     : adminTabs.find(tab => tab.to === location.pathname)?.label ?? tituloDeBienes(location.pathname) ?? personnelDocuments[location.pathname] ?? current?.label ?? 'Inicio';
-  const parent = project ? { label: 'Inicio', to: `/administracion${search.size ? `?${search}` : ''}` } : location.pathname === '/administracion/perfil' || page === current?.label ? null : current?.to === '/administracion/personal' ? { label: 'Personal', to: current.to }
-    : current?.to === accountsPath ? { label: 'Administrar', to: accountsPath } : current?.to === rutaBaseBienes ? { label: 'Bienes', to: current.to } : { label: 'Compras', to: returnTo };
+  const parent = project ? { label: current?.label ?? 'Inicio', to: `/administracion${search.size ? `?${search}` : ''}` } : location.pathname === '/administracion/perfil' || page === current?.label ? null : current?.to === '/administracion/personal' ? { label: 'Personal', to: current.to }
+    : page === 'Editar malla' ? { label: 'Mallas', to: catalogsPath } : current?.to === accountsPath ? { label: 'Administrar', to: accountsPath } : current?.to === rutaBaseBienes ? { label: 'Bienes', to: current.to } : { label: 'Compras', to: returnTo };
   const purchaseRegister = location.pathname === '/administracion/compras' || page === 'Detalle del registro';
   // Los listados de Bienes comparten encabezado, y su ficha abierta es un panel sobre el listado: ni el cambio de pestaña ni abrir una ficha repiten la animación de entrada.
   const assetsList = rutaListadoBienes(location.pathname);
@@ -96,8 +100,8 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   }, [contentPath]);
   return <WorkspaceShell sidebarState={sidebarState} className="admin-workspace" skip={{ href: '#admin-content', label: 'Ir al contenido' }}
     navigationId="admin-navigation" navigationLabel="Navegación administrativa" account={{ name: account.name, role: accountRoleLabels[account.role] }} accountActions={<AccountProfileLink to="/administracion/perfil" onClick={follow} />} logout={logout}
-    brand={<AdministrativeBrand />} navigation={<AdministrativeNavigation role={account.role} />}
-    toolbarStart={<nav className="admin-breadcrumb" aria-label="Ubicación"><NavLink to="/administracion" onClick={follow}>Administración</NavLink><CaretRightIcon size={12} aria-hidden="true" />{parent && <><Link to={parent.to} onClick={follow}>{parent.label}</Link><CaretRightIcon size={12} aria-hidden="true" /></>}<span aria-current="page" data-confirm-fallback tabIndex={-1}>{page}</span></nav>}>
+    brand={<AdministrativeBrand role={account.role} />} navigation={<AdministrativeNavigation role={account.role} />}
+    toolbarStart={<nav className="admin-breadcrumb" aria-label="Ubicación"><NavLink to={homeFor(account.role)} onClick={follow}>Administración</NavLink><CaretRightIcon size={12} aria-hidden="true" />{parent && <><Link to={parent.to} onClick={follow}>{parent.label}</Link><CaretRightIcon size={12} aria-hidden="true" /></>}<span aria-current="page" data-confirm-fallback tabIndex={-1}>{page}</span></nav>}>
     <main className={`admin-content${location.pathname === '/administracion/personal' ? ' admin-content--fill' : ''}`} id="admin-content" ref={main} tabIndex={-1} onFocusCapture={event => revealFocus(event.target)}>
       <SessionWarning expiresAt={expiresAt} logout={logout} />
       <div key={assetsList ? 'bienes' : contentPath} className="cenit-page-enter">{children}</div>

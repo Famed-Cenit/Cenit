@@ -9,8 +9,11 @@ export const academicPlans = cenit.table('academic_plans', {
 export const academicVersions = cenit.table('academic_versions', {
   id: uuid('id').primaryKey(), planId: text('plan_id').notNull().references(() => academicPlans.id),
   version: text('version').notNull(), status: text('status').notNull().default('draft'), isExample: boolean('is_example').notNull(), contentHash: text('content_hash').notNull(),
+  // Nombre visible y número de edición. `content_hash` sigue identificando el catálogo con que se creó la versión.
+  label: text('label'), revision: integer('revision').notNull().default(1),
 }, t => [unique('academic_plan_version').on(t.planId, t.version),
-  check('version_hash', sql`${t.contentHash} ~ '^[0-9a-f]{64}$'`), check('version_slug', sql`${t.version} ~ '^[A-Za-z0-9_-]{1,64}$'`), check('version_status', sql`${t.status} IN ('draft','published')`)]);
+  check('version_hash', sql`${t.contentHash} ~ '^[0-9a-f]{64}$'`), check('version_slug', sql`${t.version} ~ '^[A-Za-z0-9_-]{1,64}$'`), check('version_status', sql`${t.status} IN ('draft','published')`),
+  check('version_label', sql`${t.label} IS NULL OR (length(${t.label}) BETWEEN 1 AND 80 AND ${t.label} = btrim(${t.label}))`), check('version_revision', sql`${t.revision} > 0`)]);
 export const academicSources = cenit.table('academic_sources', {
   versionId: uuid('version_id').notNull().references(() => academicVersions.id), id: text('id').notNull(),
   title: text('title').notNull(), reference: text('reference'), sha256: text('sha256').notNull(),

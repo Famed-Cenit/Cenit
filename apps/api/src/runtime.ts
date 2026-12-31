@@ -3,6 +3,7 @@ import { crearAplicacionApi } from './app.js';
 import { createPool, databaseUrl } from './infrastructure/database/connection.js';
 import { createReadiness } from './infrastructure/database/readiness.js';
 import { AcademicRepository } from './modules/academico/repositories/academic.js';
+import { CatalogRepository } from './modules/academico/repositories/catalog.js';
 import { UsersRepository } from './modules/acceso/repositories/users.js';
 import { AccessPolicyRepository } from './modules/acceso/repositories/access-policy.js';
 import { AuthRepository } from './modules/acceso/repositories/auth.js';
@@ -36,7 +37,7 @@ export function createRuntimeApp() {
   const sheets = target ? { repository: new PurchaseSheetsRepository(pool, purchases), spreadsheetId: target.spreadsheetId } : undefined;
   const readiness = createReadiness(databaseUrl(), fileURLToPath(new URL('../../../db/migrations/', import.meta.url)));
   const trustedProxyAddresses = process.env.CENIT_TRUSTED_PROXY_IP ? [process.env.CENIT_TRUSTED_PROXY_IP] : [];
-  const app = crearAplicacionApi({ users: new UsersRepository(pool, accessPolicy.allows), accessPolicy, extraction, captureReceipts, repositorioAcademico: new AcademicRepository(pool), purchases, assets: new RepositorioBienes(pool, mindicadorUf()), personnel: new PersonnelRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
+  const app = crearAplicacionApi({ users: new UsersRepository(pool, accessPolicy.allows), accessPolicy, extraction, captureReceipts, repositorioAcademico: new AcademicRepository(pool), catalogs: new CatalogRepository(pool), purchases, assets: new RepositorioBienes(pool, mindicadorUf()), personnel: new PersonnelRepository(pool), purchaseCapabilities, sheets, trustedProxyAddresses, frontendRoot: process.env.NODE_ENV === 'production' ? fileURLToPath(new URL('../../web/dist/', import.meta.url)) : undefined, auth: { service: auth, google, config } });
   if (sheets && writer) {
     let stop: (() => Promise<void>) | undefined;
     app.addHook('onReady', async () => { stop = startSheetsSync(sheets.repository, sheets.spreadsheetId, writer); });

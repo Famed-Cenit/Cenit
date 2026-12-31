@@ -7,6 +7,7 @@ import { BookOpenIcon } from '@phosphor-icons/react/dist/csr/BookOpen';
 import { BowlFoodIcon } from '@phosphor-icons/react/dist/csr/BowlFood';
 import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar';
 import { FirstAidKitIcon } from '@phosphor-icons/react/dist/csr/FirstAidKit';
+import { GraduationCapIcon } from '@phosphor-icons/react/dist/csr/GraduationCap';
 import { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
 import { PersonSimpleRunIcon } from '@phosphor-icons/react/dist/csr/PersonSimpleRun';
 import { StethoscopeIcon } from '@phosphor-icons/react/dist/csr/Stethoscope';
@@ -20,14 +21,16 @@ import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { personName } from '../../../shared/lib/text-case.js';
+import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
 import { AcademicBrand, AcademicNavigation } from '../components/AcademicNavigation.js';
-import { getProgress, retryAcademicRead } from '../api/academic.js';
+import { getPlans, getProgress, retryAcademicRead } from '../api/academic.js';
+import { NUTRITION, offeredCatalogs } from '../model/catalog-versions.js';
 import '../student-home.css';
 
-// Sólo Nutrición tiene su malla validada en Cenit; las demás se anuncian sin adelantar contenido.
-const careers: { slug: string; name: string; icon: Icon; ready?: boolean }[] = [
-  { slug: 'nutricion', name: 'Nutrición y Dietética', icon: BowlFoodIcon, ready: true }, { slug: 'medicina', name: 'Medicina', icon: StethoscopeIcon },
+// Las carreras sin malla publicada se anuncian sin adelantar contenido. `slug` es el identificador de su plan.
+const careers: { slug: string; name: string; icon: Icon }[] = [
+  { slug: NUTRITION, name: 'Nutrición y Dietética', icon: BowlFoodIcon }, { slug: 'medicina', name: 'Medicina', icon: StethoscopeIcon },
   { slug: 'enfermeria', name: 'Enfermería', icon: FirstAidKitIcon }, { slug: 'kinesiologia', name: 'Kinesiología', icon: PersonSimpleRunIcon },
 ];
 
@@ -47,12 +50,16 @@ export function StudentHome() {
   const account = useAuth().session!.account;
   const [checked, setChecked] = useState(false);
   const progress = useQuery({ queryKey: ['academic', account.id, 'progress', 'me'], queryFn: ({ signal }) => getProgress(null, signal), retry: retryAcademicRead });
+  const plans = useQuery({ queryKey: ['academic', account.id, 'plans'], queryFn: ({ signal }) => getPlans(signal), retry: retryAcademicRead });
+  const arrival = useArrival(progress.isPending), offered = offeredCatalogs(plans.data ?? []).offered;
+  // Además de las carreras de la Facultad, las que la administración haya creado y publicado.
+  const others = offered.filter((item, index) => !careers.some(career => career.slug === item.planId) && offered.findIndex(other => other.planId === item.planId) === index).map(item => ({ slug: item.planId, name: item.planName, icon: GraduationCapIcon }));
   if (progress.isPending) return <StudentShell title="Inicio"><LoadingLabel>Consultando tu historial…</LoadingLabel><div className="student-cards" aria-hidden="true"><Skeleton height="100%" /><Skeleton height="100%" /></div></StudentShell>;
   // Un error distinto de «sin perfil» lo explica la malla, con su propio reintento.
   if (progress.data || !(progress.error instanceof HttpError && progress.error.status === 404)) return <Navigate to="/academico" replace />;
   return <StudentShell title="Inicio">
     <header className="student-heading"><h1>Hola, {personName(account.name).split(' ')[0]}</h1><p>Tu cuenta está lista. Falta cargar tu historial para mostrarte tu avance.</p></header>
-    <div className="student-cards">
+    <div className={`student-cards${arrival}`}>
       <section className="student-card"><h2>Tu avance</h2>
         <ol>
           <li><span className="student-step student-step--ok"><UserCheckIcon size={24} aria-hidden="true" /></span><div><strong>Cuenta creada</strong><p>Entras con tu correo institucional</p></div><StatePill tone="ok" label="Lista" /></li>
@@ -63,14 +70,14 @@ export function StudentHome() {
         <p role="status" className="student-status">{checked ? 'Todavía no está cargado. Vuelve a intentarlo más adelante.' : ''}</p>
       </section>
       <section className="student-card"><h2>Mientras tanto, mira la malla de tu carrera</h2>
-        <div className="student-careers">{careers.map(({ slug, name, icon: Icon, ready }) => <Link key={slug} to={ready ? '/academico' : `/academico/carrera/${slug}`} data-ready={Boolean(ready)}><Icon size={34} aria-hidden="true" /><strong>{name}</strong><span>{ready ? 'Ver malla' : 'Aún no disponible'}</span></Link>)}</div>
+        <div className="student-careers">{[...careers, ...others].map(({ slug, name, icon: Icon }) => { const version = offered.findLast(item => item.planId === slug)?.version, ready = slug === NUTRITION || version; return <Link key={slug} to={slug === NUTRITION ? '/academico' : version ? `/academico?malla=${version}` : `/academico/carrera/${slug}`} data-ready={Boolean(ready)}><Icon size={34} aria-hidden="true" /><strong>{name}</strong><span>{ready ? 'Ver malla' : 'Aún no disponible'}</span></Link>; })}</div>
       </section>
     </div>
   </StudentShell>;
 }
 
 export function CareerWithoutPlan() {
-  const { career: slug } = useParams(), career = careers.find(item => item.slug === slug && !item.ready);
+  const { career: slug } = useParams(), career = careers.find(item => item.slug === slug && slug !== NUTRITION);
   if (!career) return <Navigate to="/academico" replace />;
   return <StudentShell title="Malla curricular" subtitle={career.name}>
     <div className="student-empty"><div className="student-empty__board" aria-hidden="true">{[6, 5, 6, 6, 5, 6, 5, 5, 4].map((count, index) => <div key={index}>{Array.from({ length: count }, (_, row) => <span key={row} />)}</div>)}</div>

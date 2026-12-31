@@ -8,7 +8,7 @@ export function administratorOnly({ authenticate, allowedOrigins }: { authentica
   const access = async (request: FastifyRequest) => {
     const principal = await authenticate(request);
     if (!principal) throw new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Debes iniciar sesión.');
-    if (principal.role !== 'administrador') throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a la gestión de usuarios.');
+    if (principal.role !== 'administrador') throw new ApiError(403, 'FORBIDDEN', 'Sólo el administrador del sistema puede hacer esto.');
     actors.set(request, principal.accountId);
     if (request.method !== 'GET' && (!request.headers.origin || !allowedOrigins.includes(request.headers.origin))) throw new ApiError(403, 'FORBIDDEN', 'Origen no autorizado.');
   };

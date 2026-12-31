@@ -18,12 +18,12 @@ export class AcademicRepository {
     finally { db.release(); }
   }
   async plans(): Promise<PlansResponse> {
-    const { rows } = await this.pool.query<{ plan_id: string; name: string; version: string; is_example: boolean }>(`SELECT v.plan_id, p.name, v.version, v.is_example FROM cenit.academic_versions v JOIN cenit.academic_plans p ON p.id=v.plan_id WHERE v.status='published' ORDER BY v.plan_id,v.version`);
+    const { rows } = await this.pool.query<{ plan_id: string; name: string; version: string; is_example: boolean; label: string | null }>(`SELECT v.plan_id, p.name, v.version, v.is_example, v.label FROM cenit.academic_versions v JOIN cenit.academic_plans p ON p.id=v.plan_id WHERE v.status='published' ORDER BY v.plan_id,v.version`);
     const data: PlansResponse['data'] = [];
     for (const row of rows) {
       let plan = data.find(p => p.planId === row.plan_id);
       if (!plan) { plan = { planId: row.plan_id, name: row.name, versions: [] }; data.push(plan); }
-      plan.versions.push({ version: row.version, isExample: row.is_example });
+      plan.versions.push({ version: row.version, isExample: row.is_example, label: row.label });
     }
     return { data };
   }

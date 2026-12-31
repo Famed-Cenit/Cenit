@@ -45,7 +45,7 @@ export const UsersQuerySchema = Type.Object({
   status: Type.Optional(Type.Union([Type.Literal('active'), Type.Literal('inactive'), Type.Literal('pending'), Type.Literal('withoutHistory')])),
   page: Type.Optional(Type.Integer({ minimum: 1, maximum: 100000 })),
 }, { additionalProperties: false });
-export const UsersResponseSchema = Type.Object({ data: Type.Array(ManagedUserSchema), total: Type.Integer({ minimum: 0 }), page: Type.Integer({ minimum: 1 }), pageSize: Type.Literal(20) }, { additionalProperties: false });
+export const UsersResponseSchema = Type.Object({ data: Type.Array(ManagedUserSchema), total: Type.Integer({ minimum: 0 }), page: Type.Integer({ minimum: 1 }), pageSize: Type.Literal(24) }, { additionalProperties: false });
 export const UserCreateSchema = Type.Object({ name: AccountSchema.properties.name, email: AccountEmailSchema,
   role: AccountRoleSchema,
 }, { additionalProperties: false });
@@ -66,6 +66,19 @@ export const UsersBulkUpdateSchema = Type.Object({
 }, { additionalProperties: false, minProperties: 2 });
 export const ManagedUsersResponseSchema = Type.Object({ data: Type.Array(ManagedUserSchema) }, { additionalProperties: false });
 export type UsersBulkUpdate = Static<typeof UsersBulkUpdateSchema>;
+
+const Count = Type.Integer({ minimum: 0 });
+/** Personas por rol y últimos ingresos para el Inicio del administrador e Ingreso UCN. Un ingreso es una sesión iniciada. */
+export const UsersSummaryResponseSchema = Type.Object({ data: Type.Object({
+  total: Count,
+  roles: Type.Object({ estudiante: Count, docente: Count, administrativo: Count, administrador: Count }, { additionalProperties: false }),
+  /** Cuentas por dominio del correo Google autorizado y cuántas de ellas han ingresado alguna vez. */
+  domains: Type.Array(Type.Object({ domain: Type.String(), accounts: Count, entered: Count }, { additionalProperties: false })),
+  /** Hasta cuatro personas de cada rol, para las carpetas de Inicio. */
+  people: Type.Array(Type.Object({ id: AccountSchema.properties.id, name: AccountSchema.properties.name, role: AccountRoleSchema, active: Type.Boolean() }, { additionalProperties: false }), { maxItems: 16 }),
+  recent: Type.Array(Type.Object({ ...AccountSchema.properties, at: Type.String() }, { additionalProperties: false }), { maxItems: 20 }),
+}, { additionalProperties: false }) }, { additionalProperties: false });
+export type UsersSummary = Static<typeof UsersSummaryResponseSchema>['data'];
 
 export const studentDomain = 'alumnos.ucn.cl';
 export const AccessDomainSchema = Type.Object({
