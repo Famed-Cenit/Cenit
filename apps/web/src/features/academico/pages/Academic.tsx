@@ -19,7 +19,7 @@ import { StudentProgressSummary } from '../components/StudentProgressSummary.js'
 import { catalogLabel, NUTRITION, offeredCatalogs } from '../model/catalog-versions.js';
 import { progressLabels } from '../model/progress-presentation.js';
 import { useSidebar } from '../../../shared/lib/use-sidebar.js';
-import { AcademicBrand, AcademicNavigation } from '../components/AcademicNavigation.js';
+import { AcademicBrand, AcademicNavigation, ownProgress } from '../components/AcademicNavigation.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
 import { Select } from '../../../shared/components/Select.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
@@ -60,6 +60,12 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
     setDetail(null); setPendingStudent(null); setSelectedStudent(student);
     setParams(previous => { const next = new URLSearchParams(previous); if (student) next.set('estudiante', student.id); else next.delete('estudiante'); return next; }, { replace: true });
   }
+  // Si la dirección cambia desde afuera (por ejemplo, «Malla curricular» en el menú), el estudiante en pantalla la sigue.
+  useEffect(() => {
+    if (requestedStudent === studentId || !consults) return;
+    if (!requestedStudent && lookup.current) lookup.current.drop(false);
+    else { setDetail(null); setSelectedStudent(null); setPendingStudent(requestedStudent); }
+  }, [requestedStudent]);
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => { document.title = 'Cenit · Malla curricular'; return () => { document.title = 'Cenit'; }; }, []);
   const plans = useQuery({ queryKey: ['academic', account.id, 'plans'], queryFn: ({ signal }) => getPlans(signal), retry: retryAcademicRead });
@@ -67,12 +73,13 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
   const hasStudent = !consults || studentId !== null;
   const progress = useQuery({
     queryKey: ['academic', account.id, 'progress', !consults ? 'me' : studentId],
-    queryFn: ({ signal }) => getProgress(!consults ? null : studentId, signal),
+    queryFn: ({ signal }) => consults ? getProgress(studentId, signal) : ownProgress(signal),
     enabled: hasStudent, retry: retryAcademicRead,
   });
   const published = new Set(nutrition?.versions.map(v=>v.version));
   const { current: currentVersion, offered } = useMemo(() => offeredCatalogs(plans.data ?? []), [plans.data]);
-  const withoutHistory = !consults && progress.error instanceof HttpError && progress.error.status === 404;
+  const withoutHistory = !consults && progress.data === null;
+  const missingStudent = consults && progress.error instanceof HttpError && progress.error.status === 404;
   // Quien consulta elige la malla; un estudiante sin historial puede llegar desde Inicio a la de otra carrera.
   const requestedPreview = consults || withoutHistory ? offered.find(item => item.version === params.get('malla')) : undefined;
   const preview = requestedPreview ?? offered.find(item => item.version === currentVersion) ?? offered[0];
@@ -141,14 +148,15 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
       {plan && catalogStatusLabels[plan.source.validationStatus] && <span className="academic-tag">{catalogStatusLabels[plan.source.validationStatus]}</span>}
     </div>}>
         <main id="academic-content" className="academic-content cenit-page-enter" tabIndex={-1}>
-          <SessionWarning expiresAt={auth.session!.expiresAt} logout={auth.logout} />
+          <SessionWarning readOnly expiresAt={auth.session!.expiresAt} logout={auth.logout} />
           {error && <div className="cenit-empty"><span className="cenit-empty__icon"><InfoIcon size={26} aria-hidden="true" /></span><h2>{error instanceof HttpError && error.status === 403 ? 'Acceso no autorizado' : 'No pudimos cargar la malla'}</h2><p role="alert">{error.message}</p><button className="cenit-button" type="button" onClick={() => { void (plans.error ? plans.refetch() : catalog.refetch()); }}>Reintentar</button></div>}
           {!loading && !error && !version && <div className="cenit-empty"><span className="cenit-empty__icon"><BookOpenIcon size={26} aria-hidden="true" /></span><h2>La malla todavía no está disponible</h2><p>La malla vigente de Nutrición y Dietética aún no está publicada.</p><button className="cenit-button" type="button" onClick={() => { void plans.refetch(); }}>Volver a consultar</button></div>}
           {!error && (loading || plan) && <>
             {hasStudent && <section className="academic-progress-context" aria-label="Avance curricular">
               {progress.isPending && <ProgressSkeleton />}
-              {withoutHistory && <div className="academic-pending" role="status"><HourglassMediumIcon size={22} aria-hidden="true" /><div><strong>Tu historial aún no está cargado</strong><p>Ves la malla completa, sin notas ni estados</p></div><Link className="cenit-button" to="/academico/inicio">Ver mi cuenta</Link></div>}
-              {progress.error && !withoutHistory && <div className="academic-inline-error"><p role="alert">{progress.error instanceof HttpError && progress.error.status === 404 ? 'Este estudiante aún no tiene un perfil académico preparado.' : progress.error.message}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
+              {withoutHistory && <div className="academic-pending" role="status"><HourglassMediumIcon size={22} aria-hidden="true" /><div><strong>Tu historial aún no está cargado</strong><p>Ves la malla completa, sin notas ni estados</p></div><Link className="cenit-button" to="/academico/perfil">Ver mi cuenta</Link></div>}
+              {missingStudent ? <div className="academic-inline-error"><p role="alert">No encontramos el historial de este estudiante. Búscalo por nombre o RUT.</p><button className="cenit-button" onClick={() => lookup.current?.drop()}>Buscar otro estudiante</button></div>
+                : progress.error && !withoutHistory && <div className="academic-inline-error"><p role="alert">{`No pudimos cargar ${consults ? 'el historial de este estudiante' : 'tu historial'}. ${progress.error instanceof HttpError && progress.error.status === 0 ? progress.error.message : 'Inténtalo de nuevo en unos minutos.'}`}</p><button className="cenit-button" onClick={() => { void progress.refetch(); }}>Reintentar historial</button></div>}
               {!progress.error && plan && matchingProgress && <StudentProgressSummary key={matchingProgress.student.id} plan={plan} progress={matchingProgress} onClear={consults ? () => lookup.current?.drop() : undefined} />}
               {!progress.error && matchingProgress && <><ul className="academic-progress-legend" aria-label="Estados del historial">{Object.entries(progressLabels).filter(([status])=>status!=='unknown' || matchingProgress.courses.some(c=>c.status==='unknown')).map(([status, label]) => <li key={status}><span className={`academic-progress-dot academic-progress-dot--${status}`} aria-hidden="true" />{label}</li>)}</ul></>}
               {otherCatalog.error && <p role="alert">No pudimos cargar los ramos de la otra malla. Vuelve a intentar la consulta.</p>}

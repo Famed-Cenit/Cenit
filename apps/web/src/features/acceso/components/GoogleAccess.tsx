@@ -7,6 +7,15 @@ import { useAuth } from '../model/session.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import './google.css';
 
+// El desafío de vinculación sirve cinco minutos en la misma sesión: volver a Mi perfil no pide otro. Se descarta al usarlo o al fallar.
+let linkChallenge: { session: string; challenge: Awaited<ReturnType<typeof createGoogleChallenge>> } | null = null;
+
+function googleMessage(error: unknown, purpose: GooglePurpose) {
+  // El límite es por red, no por persona: quien lo ve puede no haber intentado nada.
+  if (error instanceof HttpError && error.status === 429) return `Google está ocupado. Espera un minuto ${purpose === 'login' ? 'o entra con tu contraseña' : 'y vuelve a intentarlo'}.`;
+  return error instanceof Error ? error.message : 'No se pudo completar el acceso con Google.';
+}
+
 export function useGoogleAvailability(enabled = true) {
   return useQuery({ queryKey: ['auth', 'google'], queryFn: ({ signal }) => getGoogleAvailability(signal), enabled, retry: false, staleTime: Infinity });
 }
@@ -30,10 +39,15 @@ export function GoogleAccess({ clientId, purpose, disabled = false, onBusy, onLi
   const attempt = useRef<AbortController | null>(null);
   const client = useRef<GoogleClient | null>(null);
   const expiry = useRef<number | undefined>(undefined);
+  // Sólo se mueve el foco si la persona inició el intento; al preparar o renovar podría estar escribiendo.
+  const asked = useRef(false);
   const busyCallback = useRef(onBusy);
   busyCallback.current = onBusy;
   useEffect(() => { void prepare(); }, [clientId, purpose]);
-  useEffect(() => { if (stage === 'idle' && message) retry.current?.focus(); }, [stage, message]);
+  useEffect(() => {
+    if (stage !== 'idle' || !message || !asked.current) return;
+    if (!document.activeElement?.matches('input, textarea, select')) retry.current?.focus();
+  }, [stage, message]);
 
   function cancel() {
     attempt.current?.abort(); attempt.current = null;
@@ -64,12 +78,15 @@ export function GoogleAccess({ clientId, purpose, disabled = false, onBusy, onLi
       const sdk = await loadGoogleClient();
       if (controller.signal.aborted) return;
       client.current = sdk;
-      const challenge = await createGoogleChallenge(purpose, controller.signal);
+      const session = purpose === 'link' && auth.session ? `${auth.session.account.id} ${auth.session.expiresAt}` : undefined;
+      const saved = !renewing && linkChallenge && linkChallenge.session === session && Date.parse(linkChallenge.challenge.expiresAt) - Date.now() > 60_000 ? linkChallenge.challenge : null;
+      const challenge = saved ?? await createGoogleChallenge(purpose, controller.signal);
       if (controller.signal.aborted) return;
+      linkChallenge = session ? { session, challenge } : null;
       let submitted = false;
       sdk.initialize({ client_id: clientId, nonce: challenge.nonce, auto_select: false, ux_mode: 'popup', callback: response => {
         if (controller.signal.aborted || submitted) return;
-        submitted = true;
+        submitted = true; asked.current = true; linkChallenge = null;
         clearTimeout(expiry.current);
         button.current?.replaceChildren();
         setStage('verifying'); busyCallback.current?.(true);
@@ -90,9 +107,9 @@ export function GoogleAccess({ clientId, purpose, disabled = false, onBusy, onLi
   }
   async function failure(error: unknown, controller: AbortController) {
     if (controller.signal.aborted) return;
+    linkChallenge = null;
     cancel(); setStage('idle');
-    setMessage(error instanceof Error ? error.message : 'No se pudo completar el acceso con Google.');
-    retry.current?.focus();
+    setMessage(googleMessage(error, purpose));
     // A rejected Google credential can coexist with a valid local session.
     if (purpose === 'link' && error instanceof HttpError && error.status === 401) await auth.refresh();
   }
@@ -110,10 +127,10 @@ export function GoogleAccess({ clientId, purpose, disabled = false, onBusy, onLi
     } catch (error) { await failure(error, controller); }
   }
   const controls = <>
-    {stage === 'idle' && <button ref={retry} type="button" className="cenit-button google-access__retry" disabled={disabled} onClick={() => { void prepare(); }}>Reintentar Google</button>}
+    {stage === 'idle' && <button ref={retry} type="button" className="cenit-button google-access__retry" disabled={disabled} onClick={() => { asked.current = true; void prepare(); }}>Reintentar Google</button>}
     <div ref={button} className="google-access__button" inert={disabled || stage !== 'choosing'} />
     {(stage === 'loading' || stage === 'verifying') && <p role="status">{stage === 'loading' ? 'Preparando Google…' : 'Verificando con Cenit…'}</p>}
-    {stage === 'loading' && <button type="button" className="cenit-button" onClick={() => { cancel(); setStage('idle'); setMessage('Intento cancelado. Puedes volver a intentarlo.'); }}>Cancelar intento</button>}
+    {stage === 'loading' && <button type="button" className="cenit-button" onClick={() => { asked.current = true; cancel(); setStage('idle'); setMessage('Intento cancelado. Puedes volver a intentarlo.'); }}>Cancelar intento</button>}
   </>;
   const working = stage === 'loading' || stage === 'verifying';
   const feedback = message && <p role={stage === 'linked' ? 'status' : 'alert'}>{message}</p>;

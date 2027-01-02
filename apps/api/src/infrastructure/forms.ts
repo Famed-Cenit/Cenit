@@ -55,9 +55,10 @@ export async function fillForm<Cell extends string>(template: URL, layout: FormL
     const text = (style.upper ? value.toLocaleUpperCase('es') : value).replace(/\r/g, '').replace(/\t/g, ' ');
     const [x, y, w, h] = style.box, inset = 2 * scale;
     let lines: string[] = [], size = 0;
-    for (let candidate = style.size * scale; candidate >= formMinSize; candidate -= 0.25) {
+    for (let candidate = style.size * scale; ; candidate = Math.max(formMinSize, candidate - 0.25)) {
       const wrapped = wrapText(text, typeface, candidate, w * scale - 2 * inset);
       if (wrapped.length * candidate * formLineHeight <= h * scale - (style.valign === 'top' ? inset : 0)) { lines = wrapped; size = candidate; break; }
+      if (candidate <= formMinSize) break;
     }
     if (!size) { fields[field] = 'El texto no cabe en el documento; acórtalo.'; continue; }
     const block = lines.length * size * formLineHeight;

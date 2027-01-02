@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 
 export function PurchaseDetailSkeleton() {
@@ -16,15 +17,30 @@ export function PurchaseDetailSkeleton() {
   </>;
 }
 
+/** El formulario de una compra: la compra a la izquierda y el riel de monto y cuenta a la derecha. */
 export function PurchaseEditSkeleton() {
+  const fields = (count: number, className = '') => Array.from({ length: count }, (_, index) => <div className={`purchase-cell purchase-cell--span3 ${className}`} key={`${className}${index}`}><Skeleton width="6rem" /><Skeleton height="42px" /></div>);
   return <>
     <LoadingLabel>Cargando detalle…</LoadingLabel>
-    <div className="purchase-form-layout" aria-hidden="true">
-      <div className="purchase-loading__panel"><Skeleton width="9rem" height="22px" />
-        <div className="purchase-input-grid purchase-main-grid">{[0, 1, 2, 3].map(index => <div className={`purchase-loading__panel${index === 3 ? ' purchase-input--wide' : ''}`} key={index}><Skeleton width="7rem" /><Skeleton height={index === 3 ? '72px' : '42px'} /></div>)}</div>
-        <Skeleton width="10rem" height="22px" /><div className="purchase-item purchase-loading__item"><Skeleton width="48%" /></div>
-      </div>
-      <div className="purchase-form-summary purchase-detail-box purchase-loading__panel"><Skeleton width="8rem" height="22px" /><Skeleton /><Skeleton width="64%" /></div>
-    </div>
+    <div className="purchase-record-form" aria-hidden="true"><div className="purchase-b">
+      <div className="purchase-row-card purchase-b__main"><div className="purchase-row-card__heading"><Skeleton width="9rem" height="22px" /></div><div className="purchase-row-grid">{fields(8)}</div></div>
+      <div className="purchase-row-card purchase-b__rail"><div className="purchase-row-grid">{fields(4)}</div></div>
+    </div></div>
   </>;
+}
+
+/** El registro: cabecera, un mes y sus días en el riel, con la misma forma que la lista. */
+export function RegisterSkeleton() {
+  return <div className="data-list data-list--rail purchase-loading--register" aria-hidden="true" style={{ '--data-cols': 'minmax(0, 1fr) 112px 128px 128px' } as CSSProperties}>
+    <div className="data-list__head"><div className="data-list__row" /></div>
+    <div className="data-list__section">
+      <div className="data-list__title"><div><Skeleton width="8rem" height="22px" /><span className="data-list__rule" /><Skeleton width="7rem" height="20px" /></div></div>
+      <div className="data-list__groups">{[2, 1, 3].map((rows, group) => <div className="data-list__group" key={group}>
+        <span className="data-list__label"><Skeleton width="3rem" /></span><span className="data-list__dot" />
+        <div className="data-list__block">{Array.from({ length: rows }, (_, row) => <div className="data-list__row" key={row}>
+          <span className="purchase-loading__lines"><Skeleton width="46%" /><Skeleton width="64%" /></span><Skeleton width="5rem" /><Skeleton width="6rem" /><Skeleton width="7rem" height="28px" />
+        </div>)}</div>
+      </div>)}</div>
+    </div>
+  </div>;
 }

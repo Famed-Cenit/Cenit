@@ -94,7 +94,7 @@ textarea.cenit-input { resize: vertical; }
 }
 
 .cenit-confirm-overlay { position: fixed; inset: 0; z-index: 100; background: var(--color-scrim); pointer-events: auto; transition: opacity 150ms ease-out; }
-.cenit-confirm { z-index: 101; box-sizing: border-box; width: min(340px, calc(100vw - 32px)); max-height: var(--radix-popover-content-available-height); overflow-y: auto; overscroll-behavior: contain; padding: 18px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); font: 13px/1.6 var(--font-sans); box-shadow: var(--shadow-dialog); transition: opacity 150ms ease-out; }
+.cenit-confirm { z-index: 101; box-sizing: border-box; width: min(340px, calc(100vw - 32px)); max-height: var(--radix-popover-content-available-height); overflow-y: auto; overscroll-behavior: contain; padding: 18px; border: 1px solid transparent; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); font: 14px/1.6 var(--font-sans); box-shadow: var(--shadow-dialog); transition: opacity 150ms ease-out; }
 .cenit-confirm-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cenit-confirm-heading > svg { flex: none; color: var(--color-warning); }
 .cenit-confirm-heading--destructive > svg { color: var(--color-danger); }

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { assetLoanEntries, assetLoanForm, type AssetListItem, type Person } from '@cenit/contracts/assets';
 import { createLoan, getAsset } from '../api/assets.js';
 import { today } from '../model/labels.js';
-import { BackLink, DateBlock, TextField, focusFirstError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
+import { BackLink, DateBlock, TextField, focusFirstError, lengthError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
 import { AssetPicker, PersonPicker } from '../components/Pickers.js';
 import { FormPreview, ItemsTable, overflowMessage } from '../components/Documents.js';
 import template from '../components/loan-template.png';
@@ -25,13 +25,17 @@ export function LoanCreate() {
   const [date, setDate] = useState(today()), [due, setDue] = useState(addDays(today(), 14)), [location, setLocation] = useState('');
   const [authorizer, setAuthorizer] = useState(''), [authorizerUnit, setAuthorizerUnit] = useState('Facultad de Medicina'), [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}), [failure, setFailure] = useState(''), [busy, setBusy] = useState(false), [overflow, setOverflow] = useState<string[]>([]);
+  const [borrowerPending, setBorrowerPending] = useState(false), [preloaded, setPreloaded] = useState(''), [saved, setSaved] = useState(false);
   const operation = useRef(crypto.randomUUID()), loaded = useRef(false), preset = params.get('bien');
   const options = useAssetFormOptions();
   const locations = options?.locations ?? [];
   const authorizers = options?.authorizers ?? [];
   const presetAsset = useQuery({ queryKey: ['assets', 'detail', preset], queryFn: ({ signal }) => getAsset(preset!, signal), enabled: !!preset });
-  useEffect(() => { if (!loaded.current && presetAsset.data && !presetAsset.data.loan) { loaded.current = true; setAssets([presetAsset.data]); } }, [presetAsset.data]);
-  useProtectUnsavedChanges((!!borrower || !!authorizer || (!preset && assets.length > 0)) && !busy, busy, useCallback(() => {}, []));
+  useEffect(() => { if (!loaded.current && presetAsset.data && !presetAsset.data.loan) { loaded.current = true; setAssets([presetAsset.data]); setPreloaded(presetAsset.data.id); } }, [presetAsset.data]);
+  // El bien cargado desde su ficha no cuenta como cambio; quitarlo o elegir otro, sí.
+  const fields = JSON.stringify([date, due, location, authorizer, authorizerUnit, notes]), [initial] = useState(fields);
+  const dirty = !saved && (fields !== initial || !!borrower || borrowerPending || assets.map(asset => asset.id).join() !== preloaded);
+  useProtectUnsavedChanges(dirty && !busy, busy, useCallback(() => {}, []));
   const items = assets.map(asset => ({ key: asset.id, assetId: asset.id, code: asset.code, quantity: asset.quantity, description: asset.description, brand: asset.brand, serialNumber: asset.serialNumber, kind: asset.kind,
     detail: asset.custodian ? `responsable: ${asset.custodian.name}` : 'sin responsable' }));
   const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -44,6 +48,9 @@ export function LoanCreate() {
     if (due && !valid(due)) next.due = 'Completa la fecha o déjala en blanco.';
     else if (due && due < date) next.due = 'La devolución no puede ser antes del préstamo.';
     if (!authorizer.trim()) next.authorizer = 'Escribe quién autoriza el préstamo.';
+    for (const [key, value, max] of [['authorizer', authorizer, 200], ['location', location], ['authorizerUnit', authorizerUnit], ['notes', notes, 1000]] as [string, string, number?][]) {
+      const problem = lengthError(value, max); if (problem) next[key] = problem;
+    }
     setErrors(next); setFailure('');
     if (Object.keys(next).length) { setFailure(missingMessage(Object.keys(next).length)); focusFirstError(); return; }
     // El documento firmado no se puede corregir después: sólo se guarda si todo cabe en el formato.
@@ -53,7 +60,7 @@ export function LoanCreate() {
       const loan = await createLoan({ operationId: operation.current, borrowerId: borrower!.id, loanedOn: date, dueOn: due || null, location: nullable(location),
         authorizerName: authorizer.trim(), authorizerUnit: nullable(authorizerUnit), notes: nullable(notes), assetIds: assets.map(asset => asset.id) });
       await client.invalidateQueries({ queryKey: ['assets'] });
-      setBorrower(null); setAssets([]); setAuthorizer('');
+      setSaved(true);
       toast.success(`Préstamo N° ${loan.number} guardado`, { description: 'Descarga el documento para imprimirlo y firmarlo.' });
       guard.leave(() => navigate(enlaceBienes('fichaPrestamo', loan.id), { replace: true }));
     } catch (cause) { setFailure(cause instanceof HttpError ? cause.message : 'No pudimos guardar el préstamo. Tus datos siguen en el formulario.'); } finally { setBusy(false); }
@@ -75,7 +82,7 @@ export function LoanCreate() {
             {assets.length >= 1 && <p className="assets-sub" style={{ margin: '8px 0 0' }}>El formulario de préstamo es para un bien. Si va con accesorios (cargador, mouse), anótalos en Observaciones.</p>}
           </fieldset>
           <fieldset><legend>2. ¿Quién lo recibe?</legend>
-            <PersonPicker id="loan-borrower" label="Persona que recibe el préstamo" value={borrower} onChange={person => { setBorrower(person); setErrors({ ...errors, borrower: '' }); }} error={errors.borrower} />
+            <PersonPicker id="loan-borrower" label="Persona que recibe el préstamo" value={borrower} onChange={person => { setBorrower(person); setErrors({ ...errors, borrower: '' }); }} error={errors.borrower} onPending={setBorrowerPending} />
           </fieldset>
           <fieldset><legend>3. Fechas y lugar</legend>
             <div className="assets-grid">
@@ -87,10 +94,10 @@ export function LoanCreate() {
           </fieldset>
           <fieldset><legend>4. Quién autoriza</legend>
             <div className="assets-grid">
-              <TextField id="loan-authorizer" label="Nombre de quien autoriza" value={authorizer} onChange={value => { setAuthorizer(value); setErrors({ ...errors, authorizer: '' }); }} error={errors.authorizer} suggestions={[...new Set(authorizers.map(person => person.name))]} />
+              <TextField id="loan-authorizer" max={200} label="Nombre de quien autoriza" value={authorizer} onChange={value => { setAuthorizer(value); setErrors({ ...errors, authorizer: '' }); }} error={errors.authorizer} suggestions={[...new Set(authorizers.map(person => person.name))]} />
               <TextField id="loan-authorizer-unit" label="Unidad" optional value={authorizerUnit} onChange={setAuthorizerUnit}
                 suggestions={[...new Set(authorizers.flatMap(person => person.unit && person.name === authorizer.trim() ? [person.unit] : []))]} />
-              <TextField id="loan-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} hint="Accesorios que se prestan junto al bien o su estado al salir. Se escriben en «MÁS DATOS» del documento." />
+              <TextField id="loan-notes" max={1000} label="Observaciones" optional textarea wide value={notes} onChange={setNotes} hint="Accesorios que se prestan junto al bien o su estado al salir. Se escriben en «MÁS DATOS» del documento." />
             </div>
           </fieldset>
           <div className="assets-footer">

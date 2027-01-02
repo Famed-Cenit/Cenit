@@ -1,5 +1,5 @@
 /* Mi perfil: franja con la persona y, debajo, una tarjeta por acceso. El reparto deja la cuadrícula completa en cada rol. */
-.profile-content { flex: 1; display: flex; flex-direction: column; padding: 28px; overflow: auto; }
+.profile-content { flex: 1; display: flex; flex-direction: column; padding: 28px; overflow: auto; outline: none; }
 .profile-page h1 { margin: 0; font-size: 30px; font-weight: 600; line-height: 44px; letter-spacing: -.8px; }
 .profile-hero { flex: 1 0 auto; display: flex; align-items: center; gap: 28px; min-height: 160px; padding: 24px 32px; border-radius: var(--radius-lg); background: var(--color-board-8); }
 .profile-hero > div { min-width: 0; }

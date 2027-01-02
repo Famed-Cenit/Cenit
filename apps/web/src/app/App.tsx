@@ -71,9 +71,12 @@ function AdministrativeArea() {
 
 export function App() {
   const auth = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search, state } = useLocation();
   const checking = auth.status === 'checking';
   if (checking && /^\/(administracion|academico)(\/|$)/.test(pathname)) return <WorkspaceSessionLoading />;
+  // Quien abrió un enlace directo sin sesión vuelve a esa página después de ingresar; si su rol no la abre, va a su inicio.
+  const from = pathname === '/login' ? (state as { from?: string } | null)?.from : undefined;
+  if (auth.status === 'authenticated' && auth.session && from) return <Navigate to={from} replace />;
   if (auth.status === 'authenticated' && auth.session && !['administrativo', 'administrador'].includes(auth.session.account.role)) {
     const student = auth.session.account.role === 'estudiante';
     return <Routes>{student && <><Route path="/academico/inicio" element={<StudentHome key={auth.session.account.id} />} /><Route path="/academico/carrera/:career" element={<CareerWithoutPlan />} /></>}<Route path="/academico" element={<Academic key={auth.session.account.id} />} /><Route path="/academico/perfil" element={<AcademicProfile key={auth.session.account.id} />} /><Route path="*" element={<Navigate to={student ? '/academico/inicio' : '/academico'} replace />} /></Routes>;
@@ -90,7 +93,7 @@ export function App() {
   </>;
   else if (checking || !auth.session) content = <>
     <Login checking={checking} />
-    {!checking && !matchPath('/login', pathname) && <Navigate to="/login" replace />}
+    {!checking && !matchPath('/login', pathname) && <Navigate to="/login" replace state={auth.notice ? undefined : { from: pathname + search }} />}
   </>;
   if (auth.status === 'authenticated' && auth.session && ['administrativo', 'administrador'].includes(auth.session.account.role)) return <UnsavedChangesProvider key={auth.session.account.id}><AdministrativeArea /></UnsavedChangesProvider>;
   return <AccessLayout>{content}</AccessLayout>;

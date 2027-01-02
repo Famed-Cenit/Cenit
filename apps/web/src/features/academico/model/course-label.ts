@@ -85,6 +85,10 @@ const sourceLabels: [string,string][] = [
   ['ECON. Y COMERC. DE ALIMENTOS', 'Economía y comercialización'],
   ['PLAN. ALIMENTARIA NUTRICIONAL', 'Planificación alimentaria'],
   ['INTERN. APS INTERDISCIPLINARIO', 'Internado APS'],
+  ['CIENCIAS SOCIALES DE LA SALUD', 'Cs. sociales de la salud'],
+  ['GESTIÓN Y PROGRAMAS DE SALUD', 'Gestión y prog. de salud'],
+  ['NUT Y ALIM MATERNO INFANTO-JUV', 'Nut y alim mat. infanto-juv'],
+  ['EC. Y COMERCIALIZACIÓN DE ALIM', 'Ec. y comerc. de alim'],
 ];
 const academicLocale = 'es-CL';
 const compactLabels = new Map([...labels, ...sourceLabels].map(([name, label]) => [name.toLocaleLowerCase(academicLocale), label]));
@@ -119,6 +123,11 @@ const sourceTitles = new Map([
   ['MO. INTEGR. PRÁCT. PROFESIONAL', 'Módulo integrador práctico profesional'],
   ['PROY. INTERVENCIÓN COMUNITARIA', 'Proyecto de intervención comunitaria'],
   ['INTERN. APS INTERDISCIPLINARIO', 'Internado APS interdisciplinario'],
+  // Errata del catálogo 201810: los internados I, II, IV y V dicen «PROFESIONAL». Los demás nombres abreviados de esa malla no tienen fuente completa.
+  ['INTERNADO PROFESONAL III', 'Internado profesional III'],
+  ['GEST. DEL RUBRO ALIMENTARIO I', 'Gestión del rubro alimentario I'],
+  ['GEST. DEL RUBRO ALIMENTARIO II', 'Gestión del rubro alimentario II'],
+  ['ANTROPOLOGIA CRISTIANA', 'Antropología cristiana'],
 ]);
 
 function normalCase(name: string) {
@@ -131,5 +140,5 @@ export const courseTitle = (name: string) => sourceTitles.get(name) ?? normalCas
 
 /** Nombre corto para las tarjetas de la malla. */
 export function courseLabel(name: string) {
-  return compactLabels.get(name.toLocaleLowerCase(academicLocale)) ?? normalCase(name);
+  return compactLabels.get(name.toLocaleLowerCase(academicLocale)) ?? courseTitle(name);
 }

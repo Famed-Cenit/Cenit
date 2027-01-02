@@ -13,6 +13,7 @@ import { useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
 import { adminTabs, modulesFor } from '../features/acceso/model/modules.js';
 import { rutaBaseBienes, rutaListadoBienes, tituloDeBienes } from '../features/bienes/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
+import { ErrorBoundary } from '../shared/components/ErrorBoundary.js';
 import { WorkspaceShell } from '../shared/components/WorkspaceShell.js';
 import '../shared/components/administrative-records.css';
 import './administration.css';
@@ -101,10 +102,10 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   return <WorkspaceShell sidebarState={sidebarState} className="admin-workspace" skip={{ href: '#admin-content', label: 'Ir al contenido' }}
     navigationId="admin-navigation" navigationLabel="Navegación administrativa" account={{ name: account.name, role: accountRoleLabels[account.role] }} accountActions={<AccountProfileLink to="/administracion/perfil" onClick={follow} />} logout={logout}
     brand={<AdministrativeBrand role={account.role} />} navigation={<AdministrativeNavigation role={account.role} />}
-    toolbarStart={<nav className="admin-breadcrumb" aria-label="Ubicación"><NavLink to={homeFor(account.role)} onClick={follow}>Administración</NavLink><CaretRightIcon size={12} aria-hidden="true" />{parent && <><Link to={parent.to} onClick={follow}>{parent.label}</Link><CaretRightIcon size={12} aria-hidden="true" /></>}<span aria-current="page" data-confirm-fallback tabIndex={-1}>{page}</span></nav>}>
+    toolbarStart={<nav className="admin-breadcrumb" aria-label="Ubicación"><NavLink to={homeFor(account.role)} onClick={follow}>Administración</NavLink><CaretRightIcon size={12} aria-hidden="true" />{page === 'Editar malla' && <><Link to={accountsPath} onClick={follow}>Administrar</Link><CaretRightIcon size={12} aria-hidden="true" /></>}{parent && <><Link to={parent.to} onClick={follow}>{parent.label}</Link><CaretRightIcon size={12} aria-hidden="true" /></>}<span aria-current="page" data-confirm-fallback tabIndex={-1}>{page}</span></nav>}>
     <main className={`admin-content${location.pathname === '/administracion/personal' ? ' admin-content--fill' : ''}`} id="admin-content" ref={main} tabIndex={-1} onFocusCapture={event => revealFocus(event.target)}>
       <SessionWarning expiresAt={expiresAt} logout={logout} />
-      <div key={assetsList ? 'bienes' : contentPath} className="cenit-page-enter">{children}</div>
+      <div key={assetsList ? 'bienes' : contentPath} className="cenit-page-enter"><ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary></div>
     </main>
   </WorkspaceShell>;
 }

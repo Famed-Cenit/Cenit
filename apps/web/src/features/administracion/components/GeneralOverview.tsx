@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import type { PurchaseSummaryResponse } from '@cenit/contracts/purchases';
 import { PurchaseCapabilitiesProvider } from '../../compras/model/capabilities.js';
 import { SheetsSyncStatus } from '../../compras/components/SheetsSyncStatus.js';
@@ -13,6 +14,7 @@ import { homePurchaseLinkId } from './HomePurchaseSheet.js';
 import { monthLabel, purchasesLabel } from './labels.js';
 import { accountTileId, accountTone, periodAccounts } from '../model/accounts.js';
 import { monthRange, useHomeAccount, useHomeMonth, useHomePurchase, useMonthPurchases } from '../model/selection.js';
+import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
 import { capitalizeFirst, companyName } from '../../../shared/lib/text-case.js';
 
@@ -29,7 +31,6 @@ function Integrations() {
 function YearSpending({ overview, year, current, picked, onSelect }: { overview: Overview; year: string; current: boolean; picked: Month | null; onSelect?: (month: string | null) => void }) {
   const months = overview.monthlyTotals ?? [];
   const peak = months.reduce<Month | undefined>((top, month) => !top || BigInt(month.amount) > BigInt(top.amount) ? month : top, undefined);
-  const empty = !months.some(month => BigInt(month.amount) > 0n);
   const total = overview.documentTotalThisYear ? amountLabel(overview.documentTotalThisYear) : '—';
   const month = picked ?? (current ? { month: overview.registrationMonth, amount: overview.documentTotalThisMonth, count: overview.registeredThisMonth } : null);
   const yearDetail = `${purchasesLabel(overview.registeredThisYear)}${overview.projectCount ? ` · ${overview.projectCount} ${overview.projectCount === 1 ? 'proyecto' : 'proyectos'}` : ''}`;
@@ -45,7 +46,7 @@ function YearSpending({ overview, year, current, picked, onSelect }: { overview:
         : <div className="home-figure home-figure--month"><dt>Mes de mayor gasto</dt><dd className="home-figure__value">{peak && BigInt(peak.amount) ? amountLabel(peak.amount) : '—'}</dd>
           <dd className="home-figure__detail">{peak && BigInt(peak.amount) ? `${capitalizeFirst(monthLabel(peak.month))} · ${purchasesLabel(peak.count)}` : 'Sin compras ese año'}</dd></div>}
     </dl>
-    {empty ? <p className="home-muted home-spend__empty">Aún no hay compras registradas en {year}.</p>
+    {!months.some(item => BigInt(item.amount) > 0n) ? <p className="home-muted home-spend__empty">Aún no hay compras registradas en {year}.</p>
       : <MonthlyChart months={months} current={current ? overview.registrationMonth : null} selected={picked?.month ?? null} onSelect={onSelect} />}
   </section>;
 }
@@ -70,9 +71,26 @@ function RecentPurchases({ title, link, to, rows, loading, error, empty }: { tit
   </section>;
 }
 
+/** Año sin compras (como cada 1 de enero): en vez de cifras en cero, ofrece el último año con datos y las compras más recientes. */
+function EmptyYear({ overview, year, last, current, onYear }: { overview: Overview; year: string; last: number; current: boolean; onYear: (year: string) => void }) {
+  const { path } = useHomePurchase();
+  return <EmptyPanel className="home-project-empty" icon={<ReceiptIcon size={26} aria-hidden="true" />}
+    title={current ? `Aún no hay compras en ${year}` : `No hay compras en ${year}`}
+    text={current ? 'El gasto del año, sus meses y sus cuentas aparecerán aquí cuando registres la primera.' : 'Elige otro año para ver su gasto.'}
+    actions={<>
+      <button type="button" className="cenit-button cenit-button--primary" onClick={() => onYear(String(last).padStart(4, '0'))}>Ver {last}</button>
+      <Link className="cenit-button" to="/administracion/compras">Ir a Compras</Link>
+    </>}
+    footer={!!overview.recentRecords.length && <section className="home-project-empty__others" aria-labelledby="recent-title">
+      <div className="home-project-empty__heading"><h3 id="recent-title" tabIndex={-1}>Últimas compras registradas</h3></div>
+      <ul className="cenit-panel__cards">{overview.recentRecords.slice(0, 4).map(row => <li key={row.id}><Link className="home-card" id={homePurchaseLinkId(row.id)} to={path(row.id)} state={{ homeSheet: true }}>
+        <span title={row.description}>{row.description}</span><b>{amountLabel(row.totalAmount)}</b><small>{dateLabel(row.sentDate)} · {row.requestNumber}</small></Link></li>)}</ul>
+    </section>} />;
+}
+
 /** Vista general: arriba el gasto del año y las últimas compras; debajo, a todo el ancho, en qué se gasta por cuenta
  *  contable. El detalle de cada proyecto se abre desde el selector de proyectos del encabezado. */
-export function GeneralOverview({ data }: { data: Summary }) {
+export function GeneralOverview({ data, onYear }: { data: Summary; onYear: (year: string) => void }) {
   const overview = data.overview;
   const { month: requested, select } = useHomeMonth();
   const account = useHomeAccount();
@@ -110,6 +128,12 @@ export function GeneralOverview({ data }: { data: Summary }) {
       meta: [dateLabel(fechaRegistro), item.requestNumber, item.projectCode && `Proyecto ${item.projectCode}`].filter(Boolean).join(' · '),
     }));
 
+  // Sin compras en ningún año no hay adónde ir: quedan las cifras en cero.
+  const last = Math.max(...(overview.availableYears ?? []).filter(value => String(value).padStart(4, '0') !== year));
+  if (!overview.registeredThisYear && Number.isFinite(last)) return <>
+    <EmptyYear overview={overview} year={year} last={last} current={current} onYear={onYear} />
+    <PurchaseCapabilitiesProvider fallback={null}><Integrations /></PurchaseCapabilitiesProvider>
+  </>;
   return <div className="home-layout">
     <div className="home-top">
       <YearSpending overview={overview} year={year} current={current} picked={picked} onSelect={monthly ? value => select(value ? Number(value.slice(5, 7)) : null) : undefined} />

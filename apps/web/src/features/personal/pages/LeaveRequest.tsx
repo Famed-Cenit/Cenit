@@ -11,7 +11,7 @@ import { useProtectUnsavedChanges } from '../../../shared/components/UnsavedChan
 import { StaffSearch } from '../components/StaffSearch.js';
 import { LeaveDocument } from '../components/LeaveDocument.js';
 import { personnelForm } from '../components/FormControls.js';
-import { PdfActions, usePersonnelPdf } from '../components/PdfOutput.js';
+import { PdfActions, PdfMessage, usePersonnelPdf } from '../components/PdfOutput.js';
 import { BackToPersonnel, DocumentPreview, ReviewSection, StepNav } from '../components/PersonnelLayout.js';
 import { useStaffUnits } from '../api/history.js';
 import { requestLeavePdf } from '../api/leave.js';
@@ -57,7 +57,9 @@ export function LeaveRequest() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { abort: abortPdf, setMessage: setPdfMessage } = pdf;
   const reset = useCallback(() => { abortPdf(); serverErrors.current = {}; setDraft(emptyLeave()); setStep('funcionario'); setErrors({}); setTried({}); setPreview(false); setPdfMessage(''); }, [abortPdf, setPdfMessage]);
-  useProtectUnsavedChanges(dirty, false, reset);
+  // Lo que ya se descargó no se pierde al salir: sólo se avisa si cambió después.
+  const [downloaded, setDownloaded] = useState('');
+  useProtectUnsavedChanges(dirty && JSON.stringify(draft) !== downloaded, false, reset);
 
   useEffect(() => { if (focusKey) document.getElementById(fieldId(focusKey.key))?.focus(); }, [focusKey]);
 
@@ -103,7 +105,7 @@ export function LeaveRequest() {
   }
   async function preparePdf(action: 'download' | 'print') {
     if (pdf.busy.current || showFirstError()) return;
-    await pdf.run(action);
+    if (await pdf.run(action) && action === 'download') setDownloaded(JSON.stringify(draft));
   }
   const pending = formSteps.reduce((total, target) => total + new Set([...Object.keys(validateLeaveStep(draft, target)), ...leaveStepFields[target].filter(key => serverErrors.current[key])]).size, 0);
 
@@ -135,8 +137,8 @@ export function LeaveRequest() {
     <ContextualConfirm open={!!discardOrigin} origin={discardOrigin} title="¿Descartar esta solicitud?" description="Se borrarán todos los datos ingresados."
       confirmLabel="Descartar" destructive onCancel={() => setDiscardOrigin(null)} onConfirm={() => { setDiscardOrigin(null); reset(); }} />
 
-    {pdf.message && <p role="alert" className="personnel-print-error">{pdf.message}</p>}
-    {preview ? <DocumentPreview onClose={() => setPreview(false)} actions={pdfActions} pending={pending} onFix={showFirstError}><LeaveDocument draft={draft} /></DocumentPreview>
+    {!preview && step !== 'revision' && <PdfMessage message={pdf.message} />}
+    {preview ? <DocumentPreview onClose={() => setPreview(false)} actions={pdfActions} pending={pending} onFix={showFirstError} message={<PdfMessage message={pdf.message} />}><LeaveDocument draft={draft} /></DocumentPreview>
     : <div className="personnel-layout">
       <StepNav steps={leaveSteps} current={step} errors={stepErrors} complete={complete} onGo={go} />
 
@@ -147,7 +149,7 @@ export function LeaveRequest() {
           <StaffSearch id={fieldId('name')} label="Nombre del funcionario" value={draft.name} error={errors.name} onChange={name => update({ name, staffId: undefined })}
             onPick={person => update({ staffId: person.id, name: person.name, rut: formatRut(person.rut ?? ''), unit: person.unit })} />
           <div className="personnel-grid">
-            <Field name="rut" label="RUT" placeholder="Ej.: 12.345.678-5" value={draft.rut} error={errors.rut} onChange={rut => update({ rut: formatRut(rut) })} />
+            <Field name="rut" label="RUT" placeholder="Ej.: 12.345.678-5" value={draft.rut} error={errors.rut} format={formatRut} onChange={rut => update({ rut })} />
             <DateInputField name="requestDate" label="Fecha de la solicitud" value={draft.requestDate} error={errors.requestDate} onChange={requestDate => update({ requestDate })} />
           </div>
           <Field name="unit" label="Unidad en que trabaja" value={draft.unit} error={errors.unit} list="leave-units" onChange={unit => update({ unit })} />
@@ -188,6 +190,7 @@ export function LeaveRequest() {
         {step === 'revision' && <div>
           {review.map(block => <ReviewSection key={block.step} title={block.title} errors={stepErrors(block.step)} rows={block.rows} onEdit={() => go(block.step)} />)}
           <p className="personnel-hint">El documento lleva en blanco los espacios de firma y la sección de uso exclusivo de Recursos Humanos. Según el formulario, el VºBº del VAEA o del VR de sede corresponde sólo a permisos sin goce de sueldo.</p>
+          <PdfMessage message={pdf.message} />
           <div className="personnel-review-actions">
             <button type="button" className="cenit-button" onClick={() => setPreview(true)}><EyeIcon size={16} aria-hidden="true" />Vista previa</button>
             {pdfActions}

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { emptyDraft, type ContractProblem, type PurchaseDraft, type RecordSources } from '@cenit/contracts/purchases';
 import { createPurchase } from '../api/purchases.js';
 import { RecordForm } from '../components/RecordForm.js';
+import { SaveNotice } from '../components/SaveNotice.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
 import { useAuth } from '../../acceso/model/session.js';
 import { usePurchaseDraft } from '../model/drafts.js';
@@ -27,6 +28,7 @@ export function PurchaseCreate() {
   const [operationId, setOperationId] = useState(() => restored?.operationId ?? crypto.randomUUID());
   const [submitted, setSubmitted] = useState(() => restored?.submitted ?? false);
   const [problems, setProblems] = useState<ContractProblem[]>([]);
+  const form = useRef<HTMLFormElement>(null), focusFirst = useRef(false);
   const another = useRef(false), saved = useRef(false), active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => { if (!saved.current) snapshot.current = { kind: 'create', accountId, draft, operationId, submitted }; }, [accountId, draft, operationId, submitted, snapshot]);
@@ -36,12 +38,19 @@ export function PurchaseCreate() {
     toast.success('Compra guardada', { description: `Solicitud ${result.data.record.requestNumber}` });
     if (another.current) {
       const next = fresh(); setInitial(next); setDraft(next); setSources({}); setOperationId(crypto.randomUUID()); setSubmitted(false); setProblems([]);
-      window.scrollTo({ top: 0 });
+      focusFirst.current = true;
       return;
     }
     saved.current = true; snapshot.current = null;
     guard.leave(() => navigate(`/administracion/compras/${result.data.id}`, { replace: true, state: { purchasesReturnTo: returnTo } }));
   } });
+  // «Guardar y registrar otra»: los campos se habilitan al terminar el envío; recién ahí se vuelve al primero.
+  useEffect(() => {
+    if (mutation.isPending || !focusFirst.current) return;
+    focusFirst.current = false;
+    form.current?.closest('.admin-content')?.scrollTo({ top: 0 });
+    form.current?.querySelector<HTMLElement>('#purchase-record-requestNumber')?.focus();
+  }, [mutation.isPending]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   useProtectUnsavedChanges(dirty && !saved.current, mutation.isPending, () => { snapshot.current = null; });
   function submit(more: boolean) {
@@ -50,11 +59,11 @@ export function PurchaseCreate() {
     setProblems(errors); if (errors.length) return;
     another.current = more; setSubmitted(true); mutation.mutate({ operationId, origin: { type: 'manual' }, ...payload });
   }
-  return <form className="purchase-records purchase-entry admin-fill" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); submit(false); }}>
+  return <form ref={form} className="purchase-records purchase-entry admin-fill" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); submit(false); }}>
     <div className="purchase-page-heading"><BackTitle to={returnTo} label="Volver al registro" title="Registrar a mano"
       onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); }}>
       <p>Los mismos datos de tu planilla. Cenit completa lo que puede a partir de lo que escribes.</p></BackTitle></div>
-    {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} Tus datos siguen aquí.</p>}
+    {mutation.isError && <SaveNotice><p>{mutation.error.message} Tus datos siguen aquí.</p></SaveNotice>}
     <RecordForm heading="La fila que se guardará" draft={draft} sources={sources} problems={problems} disabled={mutation.isPending} submitted={submitted}
       onChange={(next, nextSources) => { setDraft(next); setSources(nextSources); setProblems([]); mutation.reset(); }}
       note="Completa Fecha, Nº Documento, Detalle, Monto y Documento. Los códigos se pueden completar después."

@@ -1,5 +1,8 @@
 /* Marco de las fichas laterales de Compras y Bienes. */
 .purchase-sheet { position: fixed; inset: 16px 16px 16px auto; margin: 0; padding: 0; width: min(720px, calc(100vw - 32px)); max-width: none; height: calc(100svh - 32px); max-height: none; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-ink); box-shadow: 0 0 0 1px #0000000f, 0 18px 60px #1a20302e, 0 4px 14px #1a203014; font: 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; transition: opacity 200ms ease-out; }
+/* Los avisos se ven junto a la ficha, sin tapar sus botones; en ventanas angostas se acercan hasta caber. */
+.purchase-sheet > .cenit-notices [data-sonner-toaster] { right: min(752px, calc(100vw - 376px)); }
+.purchase-sheet--left > .cenit-notices [data-sonner-toaster] { right: auto; left: min(752px, calc(100vw - 376px)); }
 /* Desde Inicio general entra por la izquierda para dejar a la vista «Últimas compras». */
 .purchase-sheet--left { inset: 16px auto 16px 16px; }
 .purchase-sheet::backdrop { background: #252a3633; }

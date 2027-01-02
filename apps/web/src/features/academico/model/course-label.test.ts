@@ -7,6 +7,13 @@ describe('nombres de las asignaturas', () => {
     expect(courseTitle('INTERNADO ELECTIVO')).toBe('Internado electivo');
     expect(courseTitle('INGLÉS II')).toBe('Inglés II');
   });
+  it('corrige la errata del catálogo antiguo en la tarjeta y en la ficha', () => {
+    expect(courseTitle('INTERNADO PROFESONAL III')).toBe('Internado profesional III');
+    expect(courseLabel('INTERNADO PROFESONAL III')).toBe('Internado profesional III');
+    expect(courseLabel('GEST. DEL RUBRO ALIMENTARIO II')).toBe('Gestión del rubro alimentario II');
+    expect(courseTitle('CIENCIAS SOCIALES DE LA SALUD')).toBe('Ciencias sociales de la salud');
+    expect(courseLabel('INTERNADO PROFESIONAL IV')).toBe('Internado profesional IV');
+  });
   it('respeta el nombre que ya viene escrito y mantiene el corto de la malla', () => {
     expect(courseTitle('Ciencia de los alimentos')).toBe('Ciencia de los alimentos');
     expect(courseLabel('GEST.LIDERAZGO Y TALENT.HUMANO')).toBe('Gestión y liderazgo');

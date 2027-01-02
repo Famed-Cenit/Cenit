@@ -5,9 +5,15 @@ import { CatalogCreateSchema, CatalogListResponseSchema, CatalogRemoveSchema, Ca
   type CatalogCreate, type CatalogStatusUpdate, type CatalogUpdate } from '@cenit/contracts/academic';
 import type { Authenticate } from '../../acceso/services/principal.js';
 import { administratorOnly } from '../../acceso/routes/administrator.js';
+import { ApiError } from '../../../infrastructure/errors.js';
 import type { CatalogRepository } from '../repositories/catalog.js';
+import { checkStructure } from '../services/catalog.js';
 
 type Params = Static<typeof PlanParamsSchema>;
+/** Los requisitos se anidan: su profundidad se acota antes de la validación recursiva del contrato. */
+const shallow = async ({ body }: { body: unknown }) => {
+  try { checkStructure(body); } catch (error) { throw new ApiError(400, 'VALIDATION_ERROR', (error as Error).message); }
+};
 /** Edición de mallas: sólo el administrador del sistema; los demás roles leen las publicadas por las rutas de consulta. */
 export async function catalogRoutes(app: FastifyInstance, options: { repository: CatalogRepository; authenticate: Authenticate; allowedOrigins: string[] }) {
   const { access, actor } = administratorOnly(options), { repository } = options;
@@ -19,7 +25,7 @@ export async function catalogRoutes(app: FastifyInstance, options: { repository:
   app.get<{ Params: Params }>('/:planId/:version', { onRequest: access, schema: { params: PlanParamsSchema, response } },
     async ({ params }) => ({ data: await repository.get(params.planId, params.version) }));
   // La malla viaja completa: una de 500 ramos con sus requisitos supera el límite general de la API.
-  app.put<{ Params: Params; Body: CatalogUpdate }>('/:planId/:version', { onRequest: access, config, bodyLimit: 1024 * 1024, schema: { params: PlanParamsSchema, body: CatalogUpdateSchema, response } },
+  app.put<{ Params: Params; Body: CatalogUpdate }>('/:planId/:version', { onRequest: access, config, bodyLimit: 1024 * 1024, preValidation: shallow, schema: { params: PlanParamsSchema, body: CatalogUpdateSchema, response } },
     async request => ({ data: await repository.save(actor(request), request.params.planId, request.params.version, request.body) }));
   app.put<{ Params: Params; Body: CatalogStatusUpdate }>('/:planId/:version/status', { onRequest: access, config, schema: { params: PlanParamsSchema, body: CatalogStatusUpdateSchema, response } },
     async request => ({ data: await repository.setStatus(actor(request), request.params.planId, request.params.version, request.body) }));

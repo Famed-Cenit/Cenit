@@ -625,6 +625,23 @@ it('mallas: se crean a mano, se publican, se editan publicadas y se ocultan', as
   expect((await catalogRequest('GET',path,session)).statusCode).toBe(404);
   expect((await pool.query("SELECT count(*)::int AS n FROM cenit.academic_plans WHERE id='carrera-ficticia'")).rows[0].n).toBe(0);
 });
+it('mallas: ningún cambio deja dos iguales a la vista y los mensajes nombran los ramos', async () => {
+  const session=await administrator(),create=async(name:string,label:string)=>catalogRequest('POST','',session,{name,label});
+  const first:EditableCatalog=(await create('Repetida Uno','Malla 1')).json().data,second:EditableCatalog=(await create('Repetida Dos','Malla 1')).json().data;
+  const refused=await catalogRequest('PUT',catalogPath(second),session,draftBody(second,{name:'REPETIDA  uno'}));
+  expect(refused.statusCode).toBe(409); expect(refused.json().error).toMatchObject({code:'CATALOG_EXISTS',message:expect.stringContaining('Cambia uno de los dos nombres')});
+  // Un nombre que quedó libre se puede volver a usar, con otro identificador.
+  expect((await catalogRequest('PUT',catalogPath(first),session,draftBody(first,{label:'Malla vieja'}))).statusCode).toBe(200);
+  const reused=await create('Repetida Uno','Malla 1');
+  expect(reused.statusCode).toBe(201); expect(reused.json().data.planId).toBe(first.planId); expect(reused.json().data.version).not.toBe(first.version);
+  const courses=[newCourse('RAMO-001','Uno',1),newCourse('RAMO-002','Dos',2)];
+  courses[0]!.prerequisites={kind:'course',code:'RAMO-002'}; courses[1]!.prerequisites={kind:'course',code:'RAMO-001'};
+  const circle=await catalogRequest('PUT',catalogPath(second),session,draftBody(second,{courses}));
+  expect(circle.statusCode).toBe(400); expect(circle.json().error.message).toMatch(/«Uno».+«Dos».+se piden entre sí|«Dos».+«Uno».+se piden entre sí/);
+});
+it('un carácter nulo en la búsqueda es un dato inválido', async () => {
+  expect((await usersRequest('GET','?q=%00',await administrator())).statusCode).toBe(400);
+});
 it('mallas: la cargada se renombra completa y se copia; los ramos con historial no se quitan', async () => {
   const session=await administrator(),source=readCatalog('catalogs/academic/nutricion-diagrama-r2.json');
   await loadCatalog(pools[0]!,source,true);

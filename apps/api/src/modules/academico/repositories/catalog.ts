@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { AcademicCourse, CatalogCreate, CatalogStatusUpdate, CatalogSummary, CatalogUpdate, EditableCatalog, Prerequisite } from '@cenit/contracts/academic';
 import { ApiError } from '../../../infrastructure/errors.js';
-import { canonicalJson, validateCatalog } from '../services/catalog.js';
+import { canonicalJson, leavesTwins, validateCatalog, type NamedCatalog } from '../services/catalog.js';
 
 type Version = { id: string; plan_id: string; version: string; name: string; label: string | null; status: 'draft' | 'published'; revision: number; is_example: boolean; students: number };
 type Edge = { fromCode: string; toCode: string; sourceId: string; interpretation: 'pending' | 'confirmed'; note: string };
@@ -10,6 +10,12 @@ const versions = `SELECT v.id,v.plan_id,v.version,p.name,v.label,v.status,v.revi
   (SELECT count(*)::int FROM cenit.academic_enrollments e WHERE e.version_id=v.id) AS students
   FROM cenit.academic_versions v JOIN cenit.academic_plans p ON p.id=v.plan_id`;
 const slug = (text: string, size = 48) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, size).replace(/-+$/, '');
+/** El identificador no cambia al renombrar: si ya está ocupado se numera, para que un nombre que quedó libre se pueda volver a usar. */
+const available = (base: string, used: string[]) => {
+  let id = base;
+  for (let number = 2; used.includes(id); number++) id = `${base.slice(0, 60)}-${number}`;
+  return id;
+};
 const invalid = (message: string) => new ApiError(400, 'VALIDATION_ERROR', message);
 const relationKey = ({ fromCode, toCode }: { fromCode: string; toCode: string }) => JSON.stringify([fromCode, toCode]);
 
@@ -35,6 +41,12 @@ export class CatalogRepository {
     const row = (await db.query<Version>(`${versions} WHERE v.id=$1`, [id])).rows[0]!, { courses, edges, used } = await this.content(db, id);
     return { planId: row.plan_id, version: row.version, name: row.name, label: row.label, status: row.status, revision: row.revision, students: row.students,
       courses, relations: edges.map(({ fromCode, toCode }) => ({ fromCode, toCode })), usedCourses: used };
+  }
+  /** Rechaza el alta o el cambio de nombre que dejaría dos mallas imposibles de distinguir; el bloqueo ordena los cambios simultáneos. */
+  private async distinct(db: PoolClient, change: (items: NamedCatalog[]) => NamedCatalog[]) {
+    await db.query("SELECT pg_advisory_xact_lock(hashtextextended('cenit:academic_catalog_names', 0))");
+    const { rows } = await db.query<NamedCatalog>('SELECT v.id,v.plan_id AS "planId",v.version,p.name,v.label FROM cenit.academic_versions v JOIN cenit.academic_plans p ON p.id=v.plan_id');
+    if (leavesTwins(rows, change(rows))) throw new ApiError(409, 'CATALOG_EXISTS', 'Ya hay una malla con ese nombre en esa carrera. Cambia uno de los dos nombres.');
   }
   private async find(db: PoolClient, planId: string, version: string): Promise<Version> {
     const row = (await db.query<Version>(`${versions} WHERE v.plan_id=$1 AND v.version=$2`, [planId, version])).rows[0];
@@ -68,12 +80,12 @@ export class CatalogRepository {
     const name = input.name.trim(), label = input.label.trim(), base = slug(label);
     if (!slug(name) || !base) throw invalid('Usa letras o números en la carrera y en el nombre de la malla.');
     return this.transaction('', async db => {
+      await this.distinct(db, items => [...items, { id: '', planId: '', version: '', name, label }]);
       const { rows: plans } = await db.query<{ id: string; name: string }>('SELECT id,name FROM cenit.academic_plans');
-      const plan = plans.find(item => slug(item.name) === slug(name)) ?? { id: slug(name), name };
-      const { rows: taken } = await db.query<{ plan_id: string; version: string }>('SELECT plan_id,version FROM cenit.academic_versions');
-      if (taken.some(item => item.plan_id === plan.id && [base, slug(`${base}-${plan.id}`, 64)].includes(item.version))) throw new ApiError(409, 'CATALOG_EXISTS', 'Esa carrera ya tiene una malla con ese nombre.');
+      const plan = plans.find(item => slug(item.name) === slug(name)) ?? { id: available(slug(name), plans.map(item => item.id)), name };
+      const { rows: taken } = await db.query<{ version: string }>('SELECT version FROM cenit.academic_versions');
       // El identificador es único entre carreras para poder enlazar la malla sólo con él.
-      const version = taken.some(item => item.version === base) ? slug(`${base}-${plan.id}`, 64) : base;
+      const used = taken.map(item => item.version), version = available(used.includes(base) ? slug(`${base}-${plan.id}`, 64) : base, used);
       const origin = input.from && await this.find(db, input.from.planId, input.from.version), id = randomUUID();
       const hash = createHash('sha256').update(canonicalJson({ planId: plan.id, version, from: input.from ?? null })).digest('hex');
       await db.query('INSERT INTO cenit.academic_plans(id,name) VALUES($1,$2) ON CONFLICT(id) DO NOTHING', [plan.id, plan.name]);
@@ -88,7 +100,7 @@ export class CatalogRepository {
     });
   }
   save(actorId: string, planId: string, version: string, input: CatalogUpdate): Promise<EditableCatalog> {
-    const name = input.name.trim();
+    const name = input.name.trim(), label = input.label?.trim() ?? null;
     if (!name) throw invalid('Indica el nombre de la carrera.');
     return this.edit(actorId, planId, version, input.expectedRevision, async (db, row) => {
       const before = await this.content(db, row.id);
@@ -100,6 +112,7 @@ export class CatalogRepository {
       const edges = await this.edges(db, row.id, courses, input.relations, before.edges);
       if (row.status === 'published' && !courses.length) throw invalid('Una malla publicada necesita al menos un ramo.');
       if (courses.length) await this.check(db, row, name, courses, edges);
+      if (name !== row.name || label !== row.label) await this.distinct(db, items => items.map(item => ({ ...item, name: item.planId === planId ? name : item.name, label: item.id === row.id ? label : item.label })));
       if (name !== row.name) await db.query('UPDATE cenit.academic_plans SET name=$2 WHERE id=$1', [planId, name]);
       await db.query('DELETE FROM cenit.academic_prerequisite_edges WHERE version_id=$1', [row.id]);
       await db.query('DELETE FROM cenit.academic_courses WHERE version_id=$1 AND code=ANY($2)', [row.id, removed.map(course => course.code)]);
@@ -109,7 +122,7 @@ export class CatalogRepository {
         ON CONFLICT(version_id,code) DO UPDATE SET official_code=excluded.official_code,name=excluded.name,semester=excluded.semester,semester_end=excluded.semester_end,credits=excluded.credits,display_order=excluded.display_order,prerequisites=excluded.prerequisites`,
       [row.id, course.code, course.officialCode, course.name, course.semester, course.semesterEnd, course.credits?.toFixed(2) ?? null, course.displayOrder, JSON.stringify(course.prerequisites)]);
       for (const edge of edges) await db.query('INSERT INTO cenit.academic_prerequisite_edges(version_id,from_code,to_code,source_id,interpretation,note) VALUES($1,$2,$3,$4,$5,$6)', [row.id, edge.fromCode, edge.toCode, edge.sourceId, edge.interpretation, edge.note]);
-      return { label: input.label?.trim() ?? null };
+      return { label };
     });
   }
   /** Las flechas que siguen conservan su fuente y su nota; las nuevas quedan a nombre de la edición. */

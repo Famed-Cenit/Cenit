@@ -38,8 +38,13 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await page.getByLabel('Nombre de quien autoriza', { exact: true }).fill(authorizer);
   await page.getByRole('button', { name: 'Guardar préstamo', exact: true }).click();
   const loanSheet = page.getByRole('dialog');
-  await expect(loanSheet.getByText(/^Préstamo N° \d+\/\d{4}/)).toBeVisible();
+  await expect(loanSheet.getByText(/^Préstamo N° \d+\/\d{4}(?! guardado)/)).toBeVisible();
   await expect(loanSheet.getByRole('heading', { name: borrower, exact: true })).toBeVisible();
+  // El aviso se ve y se puede cerrar aunque la ficha esté abierta.
+  const notice = page.getByRole('region', { name: /^Avisos/ }).getByRole('listitem').filter({ hasText: /^Préstamo N° .* guardado/ });
+  await notice.getByRole('button', { name: 'Cerrar aviso', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(loanSheet).toBeVisible();
 
   // El bien se mira al lado, sin salir del préstamo; desde su ficha completa se vuelve al mismo préstamo.
   const loanUrl = page.url();
@@ -83,4 +88,24 @@ test('Bienes: registrar, encontrar, prestar y confirmar la devolución', async (
   await inventory.click();
   await page.getByRole('combobox', { name: 'Buscar bienes', exact: true }).fill(description);
   await expect(status).toHaveText('Sin responsable');
+});
+
+test('Bienes: una entrega no se guarda con un bien a medio escribir', async ({ page }) => {
+  await login(page, 'administrativo');
+  await page.goto('/administracion/bienes/entregas/nueva');
+  await page.getByRole('combobox', { name: 'Persona que recibe', exact: true }).fill('Persona a medio escribir');
+  await page.getByRole('option', { name: /^Agregar «/ }).click();
+  const person = page.getByRole('group', { name: 'Persona nueva' });
+  await person.getByLabel(/^RUT/).fill('123456789');
+  await person.getByRole('button', { name: 'Agregar persona', exact: true }).click();
+  await expect(person.getByRole('alert')).toContainText('El RUT no es válido');
+  await person.getByLabel(/^RUT/).fill('');
+  await person.getByRole('button', { name: 'Agregar persona', exact: true }).click();
+  await page.getByLabel('Motivo', { exact: true }).fill('Uso docente ficticio');
+  await page.getByRole('button', { name: 'Agregar un bien que no está en el inventario', exact: true }).click();
+  await page.locator('#fresh-description').fill('Cable ficticio');
+  await page.getByRole('button', { name: 'Guardar entrega', exact: true }).click();
+  await expect(page.locator('.assets-footer').getByRole('alert')).toContainText('Este bien aún no está en la entrega');
+  await expect(page.locator('#fresh-description')).toBeFocused();
+  await expect(page).toHaveURL(/\/entregas\/nueva$/);
 });

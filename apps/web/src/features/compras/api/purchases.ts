@@ -42,7 +42,9 @@ export const setPaymentSituation = async (id: string, expectedVersion: number, p
 export const getPurchaseCatalog = async (signal: AbortSignal) => read(PurchaseCatalogResponseSchema, await api('/purchases/catalog', { signal }));
 export const findProviders = async (q: string, signal: AbortSignal) => read(PurchaseProvidersResponseSchema, await api(`/purchases/providers?${new URLSearchParams({ q })}`, { signal }));
 const busyRetries = 10, busyDelayMs = 3000;
-const readerBusy = (error: unknown) => error instanceof HttpError && Value.Check(ErrorResponseSchema, error.body) && error.body.error.code === 'EXTRACTION_BUSY';
+/** Código público del error del servidor, si lo trae. */
+export const errorCode = (error: unknown) => error instanceof HttpError && Value.Check(ErrorResponseSchema, error.body) ? error.body.error.code : undefined;
+const readerBusy = (error: unknown) => errorCode(error) === 'EXTRACTION_BUSY';
 const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
   signal.throwIfAborted();
   const cancel = () => { clearTimeout(timer); reject(signal.reason); };

@@ -1,6 +1,6 @@
 import { accountRoleLabels } from '@cenit/contracts/auth';
 import { useEffect, useRef } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link } from 'react-router';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { EnvelopeSimpleIcon } from '@phosphor-icons/react/dist/csr/EnvelopeSimple';
 import { GoogleLogoIcon } from '@phosphor-icons/react/dist/csr/GoogleLogo';
@@ -8,6 +8,8 @@ import { modulesFor, roleIcons } from '../model/modules.js';
 import { useProfile } from '../model/profile.js';
 import { ProfileAvatar } from '../components/ProfileAvatar.js';
 import { AccountProfileLink } from '../components/AccountProfileLink.js';
+import { SessionWarning } from '../components/SessionWarning.js';
+import { AcademicBrand, AcademicNavigation, useOwnProgress } from '../../academico/components/AcademicNavigation.js';
 import { useAuth } from '../model/session.js';
 import { GoogleAccess, useGoogleAvailability } from '../components/GoogleAccess.js';
 import { WorkspaceShell } from '../../../shared/components/WorkspaceShell.js';
@@ -55,14 +57,14 @@ export function Profile() {
 export function AcademicProfile() {
   const auth = useAuth(), account = auth.session!.account;
   const sidebar = useSidebar();
+  const withoutHistory = useOwnProgress(account.role === 'estudiante').data === null;
   const main = useRef<HTMLElement>(null);
   useEffect(() => { document.title = 'Cenit · Mi perfil'; main.current?.focus(); return () => { document.title = 'Cenit'; }; }, []);
   return <WorkspaceShell sidebarState={sidebar} className="academic-workspace" skip={{ href: '#profile-content', label: 'Ir al perfil' }}
     navigationId="academic-navigation" navigationLabel="Área académica" account={{ name: account.name, role: accountRoleLabels[account.role] }} logout={auth.logout}
     accountActions={<AccountProfileLink to="/academico/perfil" />}
-    brand={<div className="workspace-brand">Cenit<span>Consulta académica</span></div>}
-    navigation={<nav className="workspace-nav" aria-label="Navegación académica">{account.role === 'administrador' && <NavLink to="/administracion" className="workspace-nav-item">Volver a Administración</NavLink>}<NavLink to="/academico" className="workspace-nav-item">Malla curricular</NavLink></nav>}
+    brand={<AcademicBrand />} navigation={<AcademicNavigation withHome={withoutHistory} />}
     toolbarStart={<span>Mi perfil</span>}>
-    <main ref={main} id="profile-content" className="profile-content cenit-page-enter" tabIndex={-1}><Profile /></main>
+    <main ref={main} id="profile-content" className="profile-content cenit-page-enter" tabIndex={-1}><SessionWarning readOnly expiresAt={auth.session!.expiresAt} logout={auth.logout} /><Profile /></main>
   </WorkspaceShell>;
 }

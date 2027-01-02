@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus';
@@ -6,7 +6,7 @@ import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import type { AssetListItem, Person } from '@cenit/contracts/assets';
 import { createPerson, listAssets, listPeople } from '../api/assets.js';
 import { brandLine, statuses } from '../model/labels.js';
-import { Avatar, TextField, nullable } from './AssetsUi.js';
+import { Avatar, PersonFields, nullable, personError, type PersonDraft } from './AssetsUi.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { displayDate } from '../../../shared/lib/dates.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
@@ -43,11 +43,14 @@ function Combo<T>({ id, label, placeholder, text, setText, results, loading, ren
         aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-error` : undefined}
         onChange={event => { setText(event.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
         onKeyDown={event => {
+          // Sin lista a la vista, Escape borraría lo escrito: es lo que hace el navegador en un campo de búsqueda.
+          if (event.key === 'Escape') { event.preventDefault(); setOpen(false); return; }
+          // Mientras busca, Enter elegiría un resultado anterior o «agregar como nueva» a quien ya está en la lista.
+          if (event.key === 'Enter' && shown && loading) { event.preventDefault(); return; }
           if (!shown || !count) { if (event.key === 'ArrowDown') setOpen(true); return; }
           if (event.key === 'ArrowDown') { event.preventDefault(); setActive((active + 1) % count); }
           else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((active - 1 + count) % count); }
           else if (event.key === 'Enter') { event.preventDefault(); choose(active); }
-          else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
         }} />
       {shown && <ul id={listId} role="listbox" aria-label={label} className="assets-options">
         {loading && !options.length && <li className="assets-options__note" role="presentation">Buscando…</li>}
@@ -73,16 +76,23 @@ export function PersonCard({ person, action }: { person: Person; action?: ReactN
 }
 
 /** Elige a una persona de la lista de responsables o la agrega en el momento. Quien ya no pertenece no se puede elegir. */
-export function PersonPicker({ id, label, value, onChange, error }: { id: string; label: string; value: Person | null; onChange: (person: Person | null) => void; error?: string }) {
+export function PersonPicker({ id, label, value, onChange, error, onPending }: { id: string; label: string; value: Person | null; onChange: (person: Person | null) => void; error?: string;
+  /** Hay un nombre escrito o una persona nueva sin agregar: todavía no se eligió a nadie. */
+  onPending?: (pending: boolean) => void }) {
   const [text, setText] = useState(''), q = useDebounced(text.trim());
-  const [draft, setDraft] = useState<{ name: string; rut: string; unit: string; position: string } | null>(null);
+  const [draft, setDraft] = useState<PersonDraft | null>(null);
   const [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
+  const pending = !value && (!!text.trim() || !!draft), notify = useRef(onPending);
+  notify.current = onPending;
+  useEffect(() => { notify.current?.(pending); }, [pending]);
   const client = useQueryClient();
   const results = useQuery({ queryKey: ['assets', 'people', 'search', q], queryFn: ({ signal }) => listPeople({ q }, signal), enabled: q.length >= 2 && !value, placeholderData: keepPreviousData });
   if (value) return <div className="assets-field"><span style={{ color: 'var(--color-ink-label)', fontSize: 13, fontWeight: 500 }}>{label}</span>
     <PersonCard person={value} action={<button type="button" className="cenit-button cenit-button--quiet" onClick={() => onChange(null)}>Cambiar</button>} /></div>;
   async function save() {
-    if (!draft?.name.trim()) { setSaveError('Escribe el nombre completo.'); return; }
+    if (!draft) return;
+    const problem = personError(draft);
+    if (problem) { setSaveError(problem); return; }
     setSaving(true); setSaveError('');
     try {
       const person = await createPerson({ name: draft.name.trim(), rut: nullable(draft.rut), unit: nullable(draft.unit), position: nullable(draft.position) });
@@ -95,14 +105,11 @@ export function PersonPicker({ id, label, value, onChange, error }: { id: string
       results={text.trim().length >= 2 ? results.data ?? [] : []} loading={results.isFetching || q !== text.trim()}
       render={person => ({ key: person.id, disabled: !person.active, content: <><Avatar name={person.name} inactive={!person.active} /><div><span>{person.name}</span><small>{person.active ? personDetail(person) || 'Sin datos adicionales' : 'Ya no pertenece a la institución'}</small></div></> })}
       onPick={person => { setText(''); onChange(person); }}
-      extra={{ label: `Agregar «${text.trim()}» como persona nueva`, run: () => setDraft({ name: text.trim(), rut: '', unit: '', position: '' }) }} />
+      extra={{ label: `Agregar «${text.trim()}» como persona nueva`, run: () => { setSaveError(''); setDraft({ name: text.trim(), rut: '', unit: '', position: '' }); } }} />
     {draft && <div className="assets-newperson" role="group" aria-label="Persona nueva">
       <p>Persona nueva</p>
       <div className="assets-grid">
-        <TextField id={`${id}-name`} label="Nombre completo" value={draft.name} onChange={name => setDraft({ ...draft, name })} />
-        <TextField id={`${id}-rut`} label="RUT" optional value={draft.rut} onChange={rut => setDraft({ ...draft, rut })} placeholder="12.345.678-9" />
-        <TextField id={`${id}-unit`} label="Unidad" optional value={draft.unit} onChange={unit => setDraft({ ...draft, unit })} />
-        <TextField id={`${id}-position`} label="Cargo" optional value={draft.position} onChange={position => setDraft({ ...draft, position })} />
+        <PersonFields id={id} draft={draft} onChange={setDraft} />
       </div>
       {saveError && <p className="assets-error" role="alert">{saveError}</p>}
       <div><button type="button" className="cenit-button" disabled={saving} onClick={() => { void save(); }}>{saving ? 'Agregando…' : 'Agregar persona'}</button><button type="button" className="cenit-button cenit-button--quiet" onClick={() => setDraft(null)}>Cancelar</button></div>

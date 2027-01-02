@@ -9,8 +9,8 @@
 
 
 /* Pestañas y, a su derecha, la herramienta de la vista (la búsqueda del inventario). */
-.assets-tabbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid var(--color-line); }
-.assets-tabbar__tools { display: flex; gap: 8px; width: min(420px, 38%); padding-bottom: 8px; }
+.assets-tabbar { display: flex; box-sizing: border-box; min-height: 49px; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; border-bottom: 1px solid var(--color-line); }
+.assets-tabbar__tools { display: flex; gap: 8px; width: min(420px, 38%); padding-bottom: 6px; }
 .assets-tabbar__tools .assets-search { flex: 1; }
 .assets-tabbar__tools .cenit-input { min-height: 40px; }
 .assets-tabs { display: flex; gap: 28px; }
@@ -205,7 +205,9 @@
   .assets-aside { position: static; max-width: 560px; }
 }
 /* El pie fijo llega al borde inferior del panel: sin relleno debajo que deje ver el contenido. */
-.admin-content:has(.assets-footer) { padding-bottom: 0; }
+.admin-content:has(.assets-footer) { padding-bottom: 0; scroll-padding-bottom: 80px; }
+/* Al recorrer con el teclado, el campo enfocado queda sobre el pie, también cuando muestra un aviso. */
+.admin-content:has(.assets-footer .cenit-notice) { scroll-padding-bottom: 170px; }
 .assets-items .assets-table td:nth-child(3) { white-space: nowrap; }
 .assets-table .assets-actions-cell { overflow-wrap: normal; }
 /* Las palabras se cortan sólo entre espacios; columnas de texto con ancho mínimo legible. */
@@ -380,3 +382,29 @@
 .assets-records .purchase-sheet .assets-table td:not(.assets-num) { white-space: normal; }
 .assets-records .purchase-sheet .assets-items .assets-table td:nth-child(3) { white-space: nowrap; }
 .purchase-sheet .assets-table thead th:first-child { width: 4.5rem; }
+
+/* «Ya no pertenece» entra completo en la columna Situación. */
+.assets-page:not(.assets-records) .data-list { --data-pill: 140px; }
+
+/* Ventanas de 1280 px: los seis estados y la ubicación caben en una fila. */
+@media (max-width: 1360px) {
+  .assets-pills { gap: 5px; }
+  .assets-pills button { gap: 6px; padding: 0 9px; }
+}
+/* El título ocupa lo mismo en las cuatro pestañas: al cambiar de una a otra nada salta. */
+@media (max-width: 1180px) {
+  .assets-page:has(> .assets-tabbar) > .assets-heading { min-height: 93px; }
+}
+/* Pantallas bajas: menos aire arriba y en cada tarjeta, para ver más bienes sin desplazar. */
+@media (max-height: 900px) {
+  .assets-page:has(> .assets-tabbar) > .assets-heading { margin-bottom: 10px; }
+  .assets-page--fill .assets-filters, .assets-page--fill .assets-body { margin-top: 12px; }
+  .assets-card-item { min-height: 0; padding: 12px 14px; }
+  .assets-card-item .assets-icon--lg { width: 42px; height: 42px; }
+  .assets-card-item__name { margin-top: 8px; }
+  .assets-card-item > .assets-sub { margin-bottom: 8px; }
+  .assets-card-item__meta { gap: 2px; padding-top: 8px; }
+}
+@media (max-height: 760px) and (min-width: 1181px) {
+  .assets-page:has(> .assets-tabbar) > .assets-heading p { display: none; }
+}

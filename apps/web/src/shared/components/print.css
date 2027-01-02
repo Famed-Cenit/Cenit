@@ -1,0 +1,40 @@
+/* Impresión desde el navegador (⌘P / Ctrl+P). La pantalla vive en un marco del alto de la ventana con zonas que se
+   desplazan por dentro; en papel eso cortaba el contenido y sacaba hojas casi en blanco. Aquí el contenido fluye completo
+   y sin menú. Donde hay un formulario oficial en pantalla se imprime sólo el documento. */
+@media print {
+  /* El formulario oficial anula este margen (OfficialForm.tsx): su hoja ya trae los propios. */
+  @page { size: letter; margin: 12mm; }
+  html, body { background: #fff !important; }
+  /* Al cambiar de pantalla a papel las animaciones de entrada volverían a empezar y el texto saldría deslavado. */
+  *, *::before, *::after { animation: none !important; transition: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .workspace, .workspace-shell, .workspace-main, .workspace-main > main, .admin-content, .admin-content > * {
+    display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important; overflow: visible !important; border: 0 !important; background: none !important; box-shadow: none !important;
+  }
+  .workspace .workspace-sidebar, .workspace .workspace-toolbar:not(.academic-toolbar), .workspace-main .cenit-button, .workspace-skip, [data-sonner-toaster] { display: none !important; }
+  /* La app se diseña para escritorio: se achica para que las columnas quepan en el papel sin encimarse. */
+  .workspace:not(:has(.cenit-form)) .workspace-main { zoom: .6; }
+  .workspace-main :is([role="row"], tr, li, .folder) { break-inside: avoid; }
+  .workspace-main > main { padding-right: 4px !important; }
+  /* La malla conserva su título y sus diez semestres a la vista. */
+  .workspace .academic-toolbar { height: auto; min-height: 0; margin-bottom: 18px; padding: 0; border: 0; }
+  .academic-toolbar :is(.academic-students, .academic-board-actions) { display: none !important; }
+  .workspace .academic-board { height: auto; max-height: none; padding: 0; overflow: visible; }
+  .workspace-main:has(.academic-board) { zoom: .53 !important; }
+
+  /* Con una ficha abierta: sólo la ficha, completa y sin el velo gris sobre el listado. */
+  .workspace-main:has(dialog[open]) :not(:has(dialog[open]), dialog[open], dialog[open] *) { display: none !important; }
+  dialog[open]::backdrop { display: none; }
+  dialog[open] { position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; margin: 0 !important; box-shadow: none !important; filter: none !important; }
+  dialog[open], dialog[open] * { max-height: none !important; overflow: visible !important; }
+  dialog[open], dialog[open] > * { height: auto !important; border: 0 !important; }
+  dialog[open] :is(.data-action, .cenit-notices) { display: none !important; }
+
+  /* Con un formulario oficial a la vista: sólo la hoja, a página completa como en la vista previa. */
+  .workspace:has(.cenit-form) :not(:has(.cenit-form), .cenit-form, .cenit-form *) { display: none !important; }
+  .workspace :has(.cenit-form) {
+    display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important; overflow: visible !important; border: 0 !important; background: none !important; box-shadow: none !important; zoom: 1 !important;
+  }
+  .workspace .cenit-form { width: 100vw !important; max-width: 215.9mm; box-shadow: none; break-inside: avoid; }
+}

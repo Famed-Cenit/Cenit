@@ -39,10 +39,11 @@ export class AuthRepository {
   private async createStudent(db: pg.PoolClient, identity: GoogleIdentity) {
     const known = () => db.query('SELECT 1 FROM cenit.google_authorizations WHERE email=$1', [identity.email]);
     if ((await known()).rowCount) return;
-    // La fila queda bloqueada: apagar el alta automática espera a los ingresos en curso.
-    const enabled = await db.query("SELECT 1 FROM cenit.access_domains WHERE domain=split_part($1,'@',2) AND allowed AND auto_create FOR SHARE", [identity.email]);
-    if (!enabled.rowCount) return;
+    const enabled = async () => (await db.query("SELECT 1 FROM cenit.access_domains WHERE domain=split_part($1,'@',2) AND allowed AND auto_create", [identity.email])).rowCount;
+    if (!await enabled()) return;
+    // Mismo bloqueo, y antes que ningún otro, que al cambiar los dominios: apagar el alta automática espera a los ingresos en curso y se vuelve a comprobar.
     await db.query('SELECT pg_advisory_xact_lock($1)', [USER_MANAGEMENT_LOCK]);
+    if (!await enabled()) return;
     // Una cuenta existente con ese correo nunca se toma automáticamente: la autoriza un administrador.
     if ((await known()).rowCount || (await db.query('SELECT 1 FROM cenit.accounts WHERE email=$1', [identity.email])).rowCount) return;
     const id = randomUUID();

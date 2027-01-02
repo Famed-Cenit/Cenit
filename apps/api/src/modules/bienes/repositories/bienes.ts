@@ -5,8 +5,10 @@ import type {
   Delivery, DeliveryListResponse, DocumentItem, DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, UpdateAsset,
 } from '@cenit/contracts/assets';
 import { assetKinds } from '@cenit/contracts/assets';
+import { compactRut, isValidRut } from '@cenit/contracts/academic';
 import { ApiError } from '../../../infrastructure/errors.js';
 import { buscarReferenciaCompra } from '../../compras/repositories/referencia-compra.js';
+import { deliveryPdf, loanPdf } from '../services/pdf.js';
 import type { UfLookup } from '../services/uf.js';
 
 type Db = Pick<PoolClient, 'query'>;
@@ -262,15 +264,29 @@ export class RepositorioBienes {
     const { rows: [row] } = await db.query(`SELECT ${personColumns('p', '')} FROM cenit.asset_people p WHERE p.id = $1`, [id]);
     return row ? person(row) : null;
   }
+  /** Un RUT identifica a una sola persona activa. Las repetidas de antes se conservan; el bloqueo evita dos altas simultáneas. */
+  private async checkRut(db: Db, id: string, rut: string | null) {
+    const key = compactRut(rut ?? '').replace(/^0+/, '');
+    if (!key) return;
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`cenit:asset_people:${key}`]);
+    const { rows: [same] } = await db.query<{ name: string }>(`SELECT name FROM cenit.asset_people
+      WHERE active AND id <> $1 AND ltrim(upper(regexp_replace(rut, '[.[:space:]-]', '', 'g')), '0') = $2 ORDER BY created_at LIMIT 1`, [id, key]);
+    if (same) throw new ApiError(409, 'PERSON_RUT_CONFLICT', `${same.name} ya está en la lista con ese RUT. Usa ese registro o corrige el RUT.`);
+  }
   async createPerson(input: PersonInput, actor: string): Promise<Person> {
+    // Sólo al crear: las personas ya guardadas con un RUT distinto se conservan.
+    if (input.rut && !isValidRut(input.rut)) throw new ApiError(422, 'VALIDATION_ERROR', 'El RUT no es válido. Revisa el número y el dígito verificador.');
     return this.transaction(async db => {
       const id = randomUUID();
+      await this.checkRut(db, id, input.rut);
       await db.query('INSERT INTO cenit.asset_people (id, name, rut, unit, position, created_by) VALUES ($1,$2,$3,$4,$5,$6)', [id, input.name.trim(), input.rut, input.unit, input.position, actor]);
       return (await this.person(db, id))!;
     });
   }
   async setPersonStatus(id: string, active: boolean): Promise<Person> {
     return this.transaction(async db => {
+      const { rows: [current] } = await db.query<{ rut: string | null; active: boolean }>('SELECT rut, active FROM cenit.asset_people WHERE id = $1 FOR UPDATE', [id]);
+      if (active && current && !current.active) await this.checkRut(db, id, current.rut);
       const { rowCount } = await db.query(`UPDATE cenit.asset_people SET active = $2, inactive_since = CASE WHEN $2 THEN NULL ELSE coalesce(inactive_since, ${today}) END WHERE id = $1`, [id, active]);
       if (!rowCount) throw new ApiError(404, 'NOT_FOUND', 'La persona no existe.');
       return (await this.person(db, id))!;
@@ -342,7 +358,9 @@ export class RepositorioBienes {
         }
         await this.saveDocumentItem(db, 'delivery', id, index + 1, assetId);
       }
-      return { created: true, record: (await this.delivery(db, id))! };
+      const record = (await this.delivery(db, id))!;
+      await deliveryPdf(record); // si el acta no se puede imprimir, no se guarda
+      return { created: true, record };
     });
   }
   private async delivery(db: Db, id: string): Promise<Delivery | null> {
@@ -395,15 +413,18 @@ export class RepositorioBienes {
         await db.query('UPDATE cenit.assets SET version = version + 1 WHERE id = $1', [assetId]);
         await this.event(db, actor, { assetId, kind: 'prestamo', occurredOn: input.loanedOn, personId: input.borrowerId, loanId: id, locationTo: input.location, note: input.notes });
       }
-      return { created: true, record: (await this.loan(db, id))! };
+      const record = (await this.loan(db, id))!;
+      await loanPdf(record); // si el formulario no se puede imprimir, no se guarda
+      return { created: true, record };
     });
   }
   async returnLoan(id: string, input: ReturnLoan, actor: string): Promise<Loan> {
     return this.transaction(async db => {
-      const { rows: [loan] } = await db.query('SELECT loaned_on::text AS loaned_text, returned_on, borrower_id FROM cenit.asset_loans WHERE id = $1 FOR UPDATE', [id]);
+      const { rows: [loan] } = await db.query(`SELECT loaned_on::text AS loaned_text, returned_on, borrower_id, ${today}::text AS today_text FROM cenit.asset_loans WHERE id = $1 FOR UPDATE`, [id]);
       if (!loan) throw new ApiError(404, 'NOT_FOUND', 'El préstamo no existe.');
       if (loan.returned_on) throw new ApiError(409, 'ALREADY_RETURNED', 'Este préstamo ya tiene su devolución registrada.');
       if (input.returnedOn < loan.loaned_text) throw new ApiError(422, 'VALIDATION_ERROR', 'La devolución no puede ser anterior al préstamo.');
+      if (input.returnedOn > loan.today_text) throw new ApiError(422, 'VALIDATION_ERROR', 'La devolución no puede tener una fecha futura.');
       await db.query('UPDATE cenit.asset_loans SET returned_on = $2, return_note = $3, returned_by = $4 WHERE id = $1', [id, input.returnedOn, input.note, actor]);
       const { rows: items } = await db.query('SELECT asset_id FROM cenit.asset_loan_items WHERE loan_id = $1', [id]);
       for (const { asset_id: assetId } of items) {

@@ -63,7 +63,7 @@ describe('PDF provisional de la solicitud de permiso', () => {
     for (const text of ['09:15', '11:45', '30', '27']) expect(content).toContain(shown(text));
   });
   it('rechaza textos que no caben y caracteres no soportados sin devolver un PDF cortado', async () => {
-    const long = await request({ ...input, notes: 'X'.repeat(500) });
+    const long = await request({ ...input, notes: 'W'.repeat(500) });
     expect(long.statusCode).toBe(422);
     expect(long.json().error.fields.notes).toBeTruthy();
     const unsupported = await request({ ...input, unit: 'Unidad 🐙' });

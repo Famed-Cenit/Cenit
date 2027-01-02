@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { ApiError } from './infrastructure/errors.js';
+import { logFailure } from './infrastructure/log.js';
 import { authRoutes, SESSION_COOKIE, type AuthConfig } from './modules/acceso/routes/index.js';
 import type { Authenticate } from './modules/acceso/services/principal.js';
 import type { AuthService } from './modules/acceso/services/auth.js';
@@ -48,7 +49,10 @@ export function crearAplicacionApi(options: { repositorioAcademico: AcademicRead
     else if (error.code === 'AUTH_RATE_LIMIT') { status = 429; code = 'RATE_LIMIT_EXCEEDED'; message = 'Demasiados intentos. Inténtalo más tarde.'; }
     else if (error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') { status = 413; code = 'PAYLOAD_TOO_LARGE'; message = 'La solicitud supera el tamaño permitido.'; }
     else if (error.validation || ['FST_ERR_CTP_INVALID_JSON_BODY', 'FST_ERR_CTP_EMPTY_JSON_BODY', 'FST_ERR_CTP_INVALID_MEDIA_TYPE', 'FST_ERR_CTP_BODY_TOO_LARGE'].includes(error.code ?? '')) { status = 400; code = 'VALIDATION_ERROR'; message = 'Revisa los datos de la solicitud.'; }
+    // PostgreSQL no admite el carácter nulo en un texto: es un dato inválido, no una falla.
+    else if (['22021', '22P05'].includes(error.code ?? '')) { status = 400; code = 'VALIDATION_ERROR'; message = 'El texto contiene un carácter que no se puede guardar ni buscar.'; }
     else if (['42P01', 'ECONNREFUSED', '57P01', '57P03', 'ETIMEDOUT', '08006', '53300'].includes(error.code ?? '')) { status = 503; code = 'SERVICE_UNAVAILABLE'; message = 'El servicio no está disponible.'; }
+    if (status >= 500 && !(error instanceof ApiError)) logFailure('request_failed', error, { requestId: request.id, method: request.method, route: request.routeOptions.url ?? 'sin ruta', status });
     return reply.status(status).send({ error: { code, message, requestId: request.id } });
   });
   if (options.frontendRoot) registerFrontend(app, options.frontendRoot);

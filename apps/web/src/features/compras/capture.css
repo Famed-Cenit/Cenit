@@ -53,7 +53,10 @@
 
 /* El avance de la cola va al lado del título. */
 .capture-title { display: flex; align-items: center; gap: 12px; }
+.capture-queue-page .purchase-heading-actions { flex: none; flex-wrap: nowrap; }
 .capture-title__progress { color: var(--color-ink-muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.capture-title__legend { padding: 2px 10px; border: 1px solid var(--color-info-icon); border-radius: var(--radius-sm); background: var(--color-info-soft); color: var(--color-ink-secondary); font-size: 14px; line-height: 20px; white-space: nowrap; }
+@media (max-width: 1100px) { .capture-title { flex-wrap: wrap; row-gap: 6px; } .capture-title__progress { white-space: nowrap; } }
 .capture-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--color-danger-line); border-radius: var(--radius-md); background: var(--color-danger-soft); color: var(--color-danger); font-size: 14px; line-height: 1.5; }
 .capture-notice > svg { flex: none; margin-top: 2px; color: var(--color-danger-icon); }
 .capture-notice > span { flex: 1; padding-top: 1px; }
@@ -71,13 +74,26 @@
 .capture-queue__provider { overflow: hidden; color: var(--color-ink-muted); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
 .capture-queue__status { display: flex; align-items: center; gap: 5px; margin-top: 1px; color: var(--color-ink-muted); font-size: 14px; }
 .capture-queue__item[data-status="ready"] .capture-queue__status { color: var(--color-success); }
-.capture-queue__item[data-status="failed"] .capture-queue__status { color: var(--color-warning); }
+.capture-queue__item:is([data-status="failed"], [data-status="incomplete"]) .capture-queue__status { color: var(--color-warning); }
 .capture-queue__item[data-status="saved"] { opacity: .75; }
 .capture-queue__remove { flex: none; margin-right: 6px; }
 .capture-queue__add { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 1.5px dashed var(--color-line-dashed); border-radius: var(--radius-md); background: transparent; color: var(--color-ink-secondary); font: inherit; font-size: 14px; cursor: pointer; }
 .capture-queue__main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .capture-queue__main > :is(.capture-panel, .capture-done) { flex: 1; }
-.capture-queue__preview .capture-preview__viewport { height: min(55svh, 560px); }
+/* Completar a mano: la imagen queda fija a la izquierda y la fila se llena a su lado. */
+.capture-read { display: contents; }
+.capture-manual { display: grid; flex: 1; grid-template-columns: minmax(0, 5fr) minmax(520px, 7fr); gap: 12px; }
+.capture-manual .capture-preview { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; box-sizing: border-box; height: 100%; min-height: 320px; max-height: calc(100svh - 170px); padding: 12px; }
+.capture-manual .capture-preview__viewport { flex: 1; height: auto; }
+.capture-manual .capture-preview__stage { place-items: start center; }
+.capture-manual .purchase-account__tip { display: none; }
+/* Con la imagen al lado estos campos son angostos: «Honorarios» debe leerse entero a 1280 px. */
+.capture-queue__main .purchase-cell:is([data-field="documentType"], [data-field="bi"], [data-field="item"]) .cenit-input { padding-inline: 8px; }
+.capture-manual .purchase-cell[data-field="document"] .cenit-input { padding-inline: 10px; }
+@media (max-width: 1100px) {
+  .capture-manual { grid-template-columns: minmax(0, 1fr); }
+  .capture-manual .capture-preview { z-index: 4; height: 40svh; min-height: 0; }
+}
 /* La lupa: el trozo de la captura del campo que se revisa, sobre la fila. */
 /* La lupa se queda arriba mientras se baja por la fila: así se ve de dónde sale cada campo, también los de más abajo. */
 .capture-lens { position: sticky; top: 0; z-index: 4; padding: 8px 10px 10px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface-subtle); box-shadow: 0 8px 12px -10px oklch(0 0 0 / .25); }

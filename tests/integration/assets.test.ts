@@ -248,6 +248,41 @@ describe('Bienes: validaciones con mensaje claro', () => {
     expect(response.status).toBe(422);
     expect((await response.json()).error.message).toMatch(/no se puede imprimir/);
   });
+  it('no guarda un préstamo que no cabe en el formulario oficial', async () => {
+    const borrower = await newPerson('Persona texto largo');
+    const asset = await newAsset(`Bien con descripción larga ${'detalle '.repeat(55)}`);
+    const before = (await (await api('/summary')).json()).data.loans;
+    const response = await api('/loans', 'POST', { ...loanBody(borrower.id, [asset.id]), notes: 'Observación extensa del préstamo. '.repeat(29).trim() });
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.code).toBe('DOCUMENT_TOO_LONG');
+    expect((await (await api('/summary')).json()).data.loans).toBe(before);
+    expect((await (await api(`/${asset.id}`)).json()).data.loan).toBeNull();
+  });
+  it('no acepta devoluciones futuras ni anteriores al préstamo', async () => {
+    const borrower = await newPerson('Persona devolución');
+    const asset = await newAsset('Bien para devolver');
+    const loan = (await (await api('/loans', 'POST', loanBody(borrower.id, [asset.id]))).json()).data as { id: string };
+    const back = (returnedOn: string) => api(`/loans/${loan.id}/return`, 'POST', { returnedOn, note: null });
+    expect((await back('2999-01-01')).status).toBe(422);
+    expect((await back('2020-01-01')).status).toBe(422);
+    expect((await back(today())).status).toBe(200);
+  });
+  it('rechaza un RUT con dígito verificador inválido al crear a una persona', async () => {
+    const response = await api('/people', 'POST', { name: 'Persona RUT inválido', rut: '12.345.678-9', unit: null, position: null });
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.message).toMatch(/RUT no es válido/);
+  });
+  it('no repite el RUT de una persona activa, tampoco en altas simultáneas', async () => {
+    const add = (name: string, rut: string) => api('/people', 'POST', { name, rut, unit: null, position: null });
+    const both = await Promise.all([add('Persona RUT uno', '20.000.003-K'), add('Persona RUT dos', '20000003k')]);
+    expect(both.map(response => response.status).sort()).toEqual([201, 409]);
+    const [created, refused] = both[0]!.status === 201 ? both : [both[1]!, both[0]!];
+    expect((await refused!.json()).error).toMatchObject({ code: 'PERSON_RUT_CONFLICT', message: expect.stringContaining('ya está en la lista con ese RUT') });
+    const { id } = (await created!.json()).data as { id: string }, status = (active: boolean) => api(`/people/${id}/status`, 'POST', { active });
+    expect((await status(false)).status).toBe(200);
+    expect((await add('Persona RUT tres', '20.000.003-K')).status).toBe(201);
+    expect((await status(true)).status).toBe(409);
+  });
   it('limita a ocho los bienes de una entrega, las filas del acta oficial', async () => {
     const receiver = await newPerson('Persona límite');
     const response = await api('/deliveries', 'POST', {

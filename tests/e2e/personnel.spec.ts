@@ -183,12 +183,12 @@ test('comisión: solicita el PDF del servidor y prepara la impresión', async ({
   // El visor PDF es nativo y puede ejecutarse fuera del contexto de scripts de la página.
   await page.addInitScript(() => {
     new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) {
+      for (const record of records) for (const node of [record.target, ...record.addedNodes]) {
         if (node instanceof HTMLIFrameElement && node.title === 'Imprimir comisión de servicios' && node.src.startsWith('blob:')) {
           document.documentElement.dataset.commissionPrintPrepared = 'yes';
         }
       }
-    }).observe(document, { childList: true, subtree: true });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   });
   await fillCommission(page);
   const response = page.waitForResponse(resp => resp.url().endsWith('/service-commissions/pdf'));
@@ -396,6 +396,11 @@ test('formato al escribir: viático con miles y fecha que se borra de corrido', 
   await section(page, 'Comisión').click();
   await page.getByLabel('Importe del viático (opcional)', { exact: true }).fill('186000');
   await expect(page.getByLabel('Importe del viático (opcional)', { exact: true })).toHaveValue('186.000');
+  // Corregir en el medio no lleva el cursor al final.
+  const allowance = page.getByLabel('Importe del viático (opcional)', { exact: true });
+  await allowance.evaluate((field: HTMLInputElement) => field.setSelectionRange(1, 1));
+  await allowance.pressSequentially('55');
+  await expect(allowance).toHaveValue('15.586.000');
   const from = page.getByLabel('Desde', { exact: true });
   await from.pressSequentially('10112026');
   await expect(from).toHaveValue('10/11/2026');

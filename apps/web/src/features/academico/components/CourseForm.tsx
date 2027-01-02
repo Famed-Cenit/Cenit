@@ -23,6 +23,8 @@ const creditsOf = (text: string) => { const value = Number(text.replace(',', '.'
 /** Ficha de un ramo. Cada cambio se ve enseguida en el tablero y se guarda junto con el resto de la malla. */
 export function CourseForm({ course, draft, used, onChange, close }: { course: AcademicCourse; draft: Draft; used: boolean; onChange: (draft: Draft) => void; close: () => void }) {
   const [credits, setCredits] = useState(course.credits === null ? '' : String(course.credits).replace('.', ',')), [search, setSearch] = useState('');
+  // El nombre importado viene abreviado y en mayúsculas: se edita como se lee y sólo cambia si alguien lo escribe.
+  const [name, setName] = useState(courseTitle(course.name));
   const rule = readRule(course, draft.relations);
   // El modo elegido se recuerda aunque todavía no haya ramos que exigir.
   const [mode, setMode] = useState<RuleMode>(rule.mode);
@@ -35,7 +37,7 @@ export function CourseForm({ course, draft, used, onChange, close }: { course: A
     <header><FolderIcon><BookOpenIcon weight="fill" /></FolderIcon><div><h2 id="course-title">{courseTitle(course.name) || 'Ramo sin nombre'}</h2><p>{semesterLabel(course.semester, course.semesterEnd)}</p></div>
       <button type="button" className="data-action" data-close aria-label="Cerrar ficha" onClick={close}><XIcon size={15} aria-hidden="true" /></button></header>
     <fieldset>
-      <label className="ficha-field">Nombre del ramo<input {...noAutofill('course-name')} className="cenit-input" autoFocus required maxLength={200} value={course.name} onChange={event => change({ name: event.target.value })} /></label>
+      <label className="ficha-field">Nombre del ramo<input {...noAutofill('course-name')} className="cenit-input" autoFocus required maxLength={200} value={name} onChange={event => { setName(event.target.value); change({ name: event.target.value }); }} /></label>
       <div className="ficha-pair">
         <label className="ficha-field">Código<input {...noAutofill('course-code')} className="cenit-input" maxLength={50} placeholder="Sin código" value={course.officialCode ?? ''} onChange={event => change({ officialCode: event.target.value.trim() || null })} /></label>
         <label className="ficha-field">Créditos SCT<input {...noAutofill('course-credits')} className="cenit-input" inputMode="decimal" maxLength={7} placeholder="Sin informar" pattern="[0-9]{1,4}([.,][0-9]{1,2})?" title="Un número mayor que cero, con hasta dos decimales" value={credits} onChange={event => { setCredits(event.target.value); change({ credits: creditsOf(event.target.value) }); }} /></label>

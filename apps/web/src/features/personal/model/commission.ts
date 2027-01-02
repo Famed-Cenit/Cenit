@@ -53,7 +53,7 @@ export function validateStep(draft: CommissionDraft, step: Step): Errors {
     if (!draft.totalDays.trim()) errors.totalDays = 'Ingresa el total de días.';
     else if (!/^(\d+([.,]\d)?|\d*\s?(½|1\/2))$/.test(draft.totalDays.trim())) errors.totalDays = 'Usa un número; para medio día escribe ½ o 0,5.';
     if (draft.allowance.trim()) {
-      if (!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(draft.allowance.trim())) errors.allowance = 'Usa sólo números; separa miles con punto.';
+      if (!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(draft.allowance.trim())) errors.allowance = 'Usa punto para los miles y coma para los decimales; por ejemplo: 1.500,50.';
       if (!draft.currency) errors.currency = 'Elige la moneda.';
     }
   }

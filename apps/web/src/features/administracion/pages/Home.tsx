@@ -92,15 +92,15 @@ export function Home({ title = 'Inicio' }: { title?: string }) {
         <div className="admin-home-year"><Select className="cenit-button admin-home-select" label="Año" value={year} onValueChange={value => navigate({ year: value })}
           options={years.map(value => ({ value: String(value).padStart(4, '0'), label: String(value) }))} /></div>
         <ProjectPicker value={project} year={year} projects={projects.data?.data.projects} loading={projects.isPending} error={projects.isError} onChange={code => navigate({ project: code })} />
-        {project ? !empty && <Link className="cenit-button cenit-button--primary" to={projectPurchasesPath(project, year)}>Ver compras<ArrowRightIcon size={17} aria-hidden="true" /></Link>
+        {project ? !empty && !detail.isError && <Link className="cenit-button cenit-button--primary" to={projectPurchasesPath(project, year)}>Ver compras<ArrowRightIcon size={17} aria-hidden="true" /></Link>
           : <Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura"><UploadSimpleIcon size={18} aria-hidden="true" />Registrar capturas</Link>}
       </div>
     </header>
     {loading ? project ? <ProjectSkeleton key={project} enter={enter} /> : <DashboardSkeleton enter={enter} /> : <div key={project} className={`dashboard-purchases${arrived}`} aria-busy={active.isFetching}>
-      {active.isError ? <div className="purchase-state" role="alert"><p>{active.error.message}</p><button className="cenit-button" onClick={() => { void active.refetch(); }}>Reintentar</button>
-        {project && <button className="cenit-button" onClick={() => navigate({ project: '' })}>Ver todos los proyectos</button>}</div>
+      {active.isError ? <div className="purchase-state" role="alert"><p>{active.error.message}</p><div className="purchase-state__actions"><button className="cenit-button" onClick={() => { void active.refetch(); }}>Reintentar</button>
+        {project && <button className="cenit-button" onClick={() => navigate({ project: '' })}>Ver todos los proyectos</button>}</div></div>
         : project ? projectData && <ProjectOverview key={project} data={projectData} currentMonth={currentMonth} suggestions={suggestions} projectHref={projectHref} onYear={value => navigate({ year: value })} />
-        : summary.data && <GeneralOverview data={summary.data.data} />}
+        : summary.data && <GeneralOverview data={summary.data.data} onYear={value => navigate({ year: value })} />}
     </div>}
   </section>
     <HomePurchaseSheet neighbours={listed} side={project ? 'right' : 'left'} headingId={project ? 'ppurchases-title' : 'recent-title'} />

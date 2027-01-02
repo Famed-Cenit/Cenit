@@ -42,7 +42,7 @@ export function StudentLookup({ accountId, selected, onSelect, ref }: { accountI
   const [search, setSearch] = useState<StudentSearch>({ page: 1, pageSize });
   const input: StudentSearch = { page: 1, pageSize, ...(name.trim() ? { name: name.trim() } : {}), ...(rut.trim() ? { rut: rut.trim() } : {}) };
   const rutFormat = Boolean(rut && !isValidRutSearch(rut));
-  const validation = rutFormat ? 'Revisa el formato del RUT y su dígito verificador (módulo 11).' : !Value.Check(StudentSearchSchema, input) ? 'Revisa el nombre y el formato del RUT.' : '';
+  const validation = rutFormat ? 'Revisa el RUT: los números o el dígito verificador no son correctos.' : !Value.Check(StudentSearchSchema, input) ? 'Revisa el nombre y el formato del RUT.' : '';
   const rutInvalid = Boolean(rut && validation), nameInvalid = Boolean(name.trim() && validation && !rutFormat);
   const waiting = search.name !== input.name || search.rut !== input.rut;
   useEffect(() => {

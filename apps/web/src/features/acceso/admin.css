@@ -157,3 +157,18 @@
   .person:has(.person__mark):hover .data-avatar { opacity: 0; }
   .ficha-choice:not(:has(:disabled), :has(:checked)):hover { background: var(--color-board-8); }
 }
+
+/* Ventanas bajas (1280×720): las carpetas se compactan para que las cuatro quepan sin desplazarse. */
+@media (max-height: 780px) {
+  .admin-content:has(.admin-page) { padding-bottom: 18px; }
+  .admin-page { gap: 14px; }
+  .folder-grid { gap: 12px 16px; }
+  .folder-grid > * { min-height: 0; }
+  .folder-grid .folder { --folder-pad: 14px 16px; --folder-notch: 14px; }
+  .folder-grid .folder__icon { width: 44px; height: 44px; border-radius: 12px; }
+  .folder-grid .folder__icon > svg { width: 25px; height: 25px; }
+  .folder-grid .folder-title :is(strong, h2) { font-size: 19px; line-height: 26px; }
+  .folder-grid .chip { min-height: 46px; padding-block: 4px; }
+  .folder-grid .chip--step { flex-direction: row; align-items: center; padding: 4px 10px; }
+  .mail-chips { max-height: 72px; }
+}

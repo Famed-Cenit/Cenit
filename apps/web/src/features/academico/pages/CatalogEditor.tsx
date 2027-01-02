@@ -60,7 +60,7 @@ function Editor({ catalog, onSaved, onReload }: { catalog: EditableCatalog; onSa
   async function run(action: () => Promise<EditableCatalog>, done: string) {
     setBusy(true); setError(''); setConflict(false);
     try { const next = await action(); onSaved(next); setDraft(draftOf(next)); toast.success(done); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'No pudimos guardar la malla.'); setConflict(cause instanceof HttpError && cause.status === 409); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'No pudimos guardar la malla.'); setConflict(cause instanceof HttpError && (cause.body as { error?: { code?: string } } | null)?.error?.code === 'CATALOG_CONFLICT'); }
     finally { setBusy(false); setQuestion(null); }
   }
   const ask = (event: MouseEvent<HTMLElement>, next: Question) => { asked.current = event.currentTarget; setQuestion(next); };

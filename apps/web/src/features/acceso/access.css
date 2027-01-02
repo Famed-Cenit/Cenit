@@ -36,7 +36,7 @@
 .cenit-access__institution { display: flex; align-items: center; gap: 24px; margin-top: 44px; }
 .cenit-access__institution img { flex: none; object-fit: contain; }
 /* Keep the form and logos anchored while Google resolves and replaces its control. */
-.cenit-access__google-slot { min-height: 108px; margin-top: 20px; padding-bottom: 8px; }
+.cenit-access__google-slot { min-height: 122px; margin-top: 20px; padding-bottom: 8px; }
 .cenit-access__google-slot + .cenit-access__institution { margin-top: 0; }
 .cenit-access__completion .cenit-access__primary { margin-top: 28px; }
 .cenit-access__completion h1:focus { outline: none; }
@@ -59,6 +59,11 @@
   .cenit-access__shell { --access-inset: clamp(40px, 7vw, 80px); }
   .cenit-access__access { padding-block: 56px; }
 }
+/* Portátiles bajos: todo el acceso cabe sin desplazarse. */
+@media (max-height: 820px) {
+  .cenit-access__access { padding-block: 24px; }
+  .cenit-access__brand { margin-bottom: 30px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cenit-access__spinner { animation: none; }
 }
@@ -68,3 +73,11 @@
 
 .cenit-access__account { display: grid; gap: 4px; margin: 24px 0; color: var(--color-ink-subtle); font-size: 14px; line-height: 1.6; }
 
+/* Aviso de vencimiento en una línea: aparece mientras se trabaja y no debe empujar la página. */
+aside.cenit-session-warning { margin-bottom: 12px; }
+.cenit-session-warning .cenit-notice { align-items: center; margin: 0; padding: 8px 8px 8px 14px; }
+.cenit-session-warning .cenit-notice > svg { margin: 0; }
+.cenit-session-warning .cenit-notice > div { flex: 1; display: flex; align-items: center; gap: 12px; }
+.cenit-session-warning .cenit-notice strong { flex: none; margin: 0; }
+.cenit-session-warning .cenit-notice p { flex: 1; min-width: 0; }
+.cenit-session-warning .cenit-notice .cenit-button { flex: none; margin: 0; }

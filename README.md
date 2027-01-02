@@ -2,14 +2,17 @@
 
 Cenit es una plataforma web para organizar información administrativa y facilitar la consulta académica de Nutrición y Dietética en la Facultad de Medicina de la Universidad Católica del Norte, sede Coquimbo.
 
-El Project Charter contempla Compras, Personal, Bienes y consulta académica. La primera entrega se concentra en Compras y académico; Personal y Bienes se ofrecen como propuestas que requieren validación de sus requisitos con la Facultad.
+El Project Charter contempla Compras, Personal, Bienes y consulta académica. Los cuatro están disponibles en la aplicación; los campos y reglas de Personal y Bienes son una propuesta que falta validar con la Facultad.
 
 ## Qué se puede consultar
 
 - **Compras:** recuperar candidatos desde una captura PNG/JPEG con OCR local, revisarlos y conservar explícitamente una copia; buscar, filtrar, consultar, validar localmente y eliminar desde el detalle con confirmación.
 - **Inicio administrativo:** contadores y monto pendiente de las compras guardadas, actualizados desde PostgreSQL.
+- **Personal:** Comisión de servicios y Solicitud de permiso, con sugerencias de funcionarios, vista previa y PDF de una hoja carta para firmar. El contenido de cada solicitud no se guarda.
+- **Bienes:** inventario con ficha e historial, entregas y préstamos con su documento para firmar, devoluciones y responsables.
 - **Académico:** malla de Nutrición por semestre, detalle de asignaturas e historiales ficticios; el estudiante consulta su propio avance y el docente busca estudiantes por nombre/RUT.
-- **Acceso:** cuentas locales con permisos según rol y sesión fija de dos horas. No hay registro público.
+- **Administrar:** el administrador del sistema gestiona las cuentas, define quién ingresa con Google y crea o edita las mallas; también consulta qué módulos abre cada rol.
+- **Acceso:** cuentas con contraseña local o con Google, un rol por cuenta (administrativo, docente, estudiante o administrador del sistema) y sesión fija de dos horas. No hay registro público; el administrador puede habilitar que un estudiante obtenga su cuenta al entrar con su correo UCN.
 
 Cenit complementa los sistemas institucionales: no usa la API de Oracle, no cambia sus registros ni realiza pagos o aprobaciones oficiales. La extracción requiere revisión humana y no guarda automáticamente. Los prerrequisitos cuya interpretación no está validada se muestran como pendientes; la malla no evalúa habilitación ni ofrece simulación. Los datos de demostración y de pruebas son ficticios.
 
@@ -77,4 +80,4 @@ Integración y navegador necesitan PostgreSQL exclusivo de pruebas; consultar su
 
 El [estado de implementación del SDD](Docs/ARQUITECTURA.md#estado-de-la-implementación) separa funciones implementadas, herramientas preparadas y pendientes. Que el despliegue esté listo no acredita cuentas ni malla cargadas: su preparación es explícita por entorno. `/health/ready` comprueba PostgreSQL y esquema, no datos de demo ni la disponibilidad de OCR. El catálogo vigente interpreta el diagrama mediante revisión del equipo; eso no equivale a aceptación institucional.
 
-La exactitud OCR con muestras y criterios acordados con el cliente y la interpretación oficial de prerrequisitos siguen requiriendo validación. Las funcionalidades de Personal y Bienes son incrementos posteriores; nombrarlas en el Charter no define automáticamente sus campos o permisos. La matriz mantiene los casos sin cobertura y las dependencias de esas validaciones.
+La exactitud OCR con muestras y criterios acordados con el cliente y la interpretación oficial de prerrequisitos siguen requiriendo validación. Personal y Bienes están implementados como propuesta: sus campos, reglas y formatos falta validarlos con la Facultad. La matriz mantiene los casos sin cobertura y las dependencias de esas validaciones.

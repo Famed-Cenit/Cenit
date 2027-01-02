@@ -137,7 +137,10 @@ test('capturas: una lectura fallida se reintenta o se completa a mano; cancelar,
   ]);
   await chooser.setFiles(file('primera.png'));
   await expect(page.getByRole('heading', { name: 'No pudimos leer esta captura', exact: true })).toBeVisible();
-  await expect(page.getByText('El procesador no está disponible.', { exact: true })).toBeVisible();
+  // El aviso se escribe en lenguaje simple y completar a mano es la acción principal.
+  await expect(page.getByText(/^La lectura automática no está disponible en este momento\./)).toBeVisible();
+  await expect(page.getByText(/procesador/)).toHaveCount(0);
+  await expect(page.locator('.capture-panel__actions .cenit-button--primary')).toHaveText('Completarla a mano con la imagen al lado');
   await page.getByRole('button', { name: 'Reintentar la lectura', exact: true }).click();
   await expect(field(page, 'requestNumber')).toHaveValue('CAP-010');
 
@@ -146,7 +149,12 @@ test('capturas: una lectura fallida se reintenta o se completa a mano; cancelar,
   await expect(page.getByRole('heading', { name: 'No pudimos leer esta captura', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Completarla a mano con la imagen al lado', exact: true }).click();
   await expect(field(page, 'requestNumber')).toHaveValue('');
-  await expect(page.getByRole('region', { name: 'Imagen y datos extraídos', exact: true })).toBeVisible();
+  // La imagen queda al lado de la fila, a la vista, y sin control de recuadros porque no hay ninguno.
+  const image = page.getByRole('region', { name: 'Imagen de la captura', exact: true });
+  await expect(image).toBeInViewport({ ratio: .5 });
+  expect((await image.boundingBox())!.x).toBeLessThan((await field(page, 'requestNumber').boundingBox())!.x);
+  await expect(page.getByRole('button', { name: /recuadros$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Captura 2/ })).toContainText('Faltan datos');
 
   await page.getByRole('button', { name: /^CAP-010/ }).click();
   await page.getByRole('button', { name: 'Quitar primera.png', exact: true }).click();
@@ -187,6 +195,7 @@ test('capturas: un guardado fallido conserva la fila y la operación; la sesión
   await field(page, 'description').fill('Corrección conservada tras fallo temporal');
   await page.getByRole('button', { name: /^Guardar y seguir/ }).click();
   await expect(page.getByRole('alert')).toContainText('La fila sigue aquí');
+  await expect(page.getByRole('alert')).toBeFocused();
   const suggestion = page.waitForResponse(/\/purchases\/providers\?/);
   answerProviders();
   await (await suggestion).finished();

@@ -23,6 +23,7 @@ export function ReturnLoanButton({ loanId, number, loanedOn, icon = false, prima
   async function confirm() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setError('Indica la fecha de devolución.'); return; }
     if (date < loanedOn) { setError('La devolución no puede ser anterior al préstamo.'); return; }
+    if (date > today()) { setError('La devolución no puede tener una fecha futura.'); return; }
     setBusy(true); setError('');
     try {
       await returnLoan(loanId, { returnedOn: date, note: nullable(note) });

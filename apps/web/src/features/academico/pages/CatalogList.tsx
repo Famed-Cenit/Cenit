@@ -72,7 +72,7 @@ export function CatalogList() {
         <div className="folder-row folder-row--top"><FolderIcon><GraduationCapIcon weight="fill" /></FolderIcon><span className="folder-title"><strong>{item.name}</strong><span>{catalogLabel(item.version, item.label)}</span></span>
           <span className="catalog-state" data-status={item.status}>{catalogStatus[item.status]}</span></div>
         <div className="catalog-map" aria-hidden="true" style={{ '--rows': Math.max(1, ...item.load) } as CSSProperties}>{item.load.map((count, column) => <span key={column}>{Array.from({ length: count }, (_, row) => <i key={row} />)}</span>)}</div>
-        <div className="folder-row folder-row--end"><span className="catalog-facts"><span><strong>{item.courses}</strong>{item.courses === 1 ? 'ramo' : 'ramos'}</span><span><strong>{item.semesters}</strong>{item.semesters === 1 ? 'semestre' : 'semestres'}</span>{item.students > 0 && <span><strong>{item.students}</strong>{item.students === 1 ? 'estudiante' : 'estudiantes'}</span>}</span>
+        <div className="folder-row folder-row--end"><span className="catalog-facts"><span><strong>{item.courses}</strong>{item.courses === 1 ? 'ramo' : 'ramos'}</span><span><strong>{item.semesters}</strong>{item.semesters === 1 ? 'semestre' : 'semestres'}</span><span><strong>{item.students}</strong>{item.students === 1 ? 'estudiante' : 'estudiantes'}</span></span>
           <PencilSimpleIcon size={22} aria-hidden="true" /></div>
       </FolderBody></Link>)}
       <button type="button" className="catalog-new" onClick={() => setCreating(true)}><span><PlusIcon size={26} weight="bold" aria-hidden="true" /></span><strong>Nueva malla</strong></button>

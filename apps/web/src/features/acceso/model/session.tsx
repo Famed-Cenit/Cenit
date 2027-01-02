@@ -11,6 +11,9 @@ type Status = 'checking' | 'authenticated' | 'guest' | 'error' | 'closing' | 'lo
 type State = { status: Status; session: Session | null; message: string; notice?: 'signed-out' | 'expired' };
 type Auth = State & { login: (input: LoginRequest) => Promise<void>; loginGoogle: (credential: string, signal: AbortSignal) => Promise<void>; logout: () => Promise<void>; refresh: () => Promise<void> };
 const Context = createContext<Auth | null>(null);
+// Un corte breve al volver a la ventana no debe borrar un formulario a medio llenar: se insiste antes de ocultarlo.
+const retryDelays = [500, 1500];
+const temporary = (error: unknown) => !(error instanceof HttpError) || [0, 502, 503, 504].includes(error.status);
 const expiredMessage = 'Tu sesión ya no es válida. Vuelve a iniciar sesión.';
 export const destination = (session: Session) => session.account.role === 'administrador' ? '/administracion/inicio' : session.account.role === 'administrativo' ? '/administracion' : '/academico';
 
@@ -34,7 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // not destroy an unsaved form. Initial checks still hide all protected content.
     setState(previous => previous.status === 'authenticated' ? previous : ({ status: 'checking', session: previous.session, message: '' }));
     try {
-      const session = await client.fetchQuery({ queryKey: ['auth', 'session'], queryFn: ({ signal }) => getSession(signal), staleTime: 0 });
+      const session = await client.fetchQuery({ queryKey: ['auth', 'session'], queryFn: ({ signal }) => getSession(signal), staleTime: 0,
+        retry: (failures, error) => hadSession.current && failures < retryDelays.length && temporary(error), retryDelay: failures => retryDelays[failures] ?? 0 });
       if (epoch.current !== generation) return;
       if (Date.parse(session.expiresAt) <= Date.now()) { invalidate(); return; }
       hadSession.current = true;

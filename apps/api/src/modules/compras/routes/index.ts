@@ -3,6 +3,7 @@ import { ErrorResponseSchema } from '@cenit/contracts';
 import { CreatePurchaseSchema, PurchaseListQuerySchema, PurchaseListResponseSchema, PurchaseParamsSchema, PurchaseResponseSchema, PurchasePaymentSchema, PurchaseDeletionSchema, PurchaseCatalogResponseSchema, PurchaseProvidersQuerySchema, PurchaseProvidersResponseSchema, PurchaseDeletionResponseSchema, PurchaseSummaryResponseSchema, PurchaseCapabilitiesResponseSchema, PurchaseSheetsQuerySchema, PurchaseSheetsResponseSchema, UpdatePurchaseSchema, type PurchaseCapabilities, type CreatePurchase, type PurchaseListQuery, type PurchasePayment, type UpdatePurchase } from '@cenit/contracts/purchases';
 import type { Authenticate } from '../../acceso/services/principal.js';
 import { ApiError } from '../../../infrastructure/errors.js';
+import { logFailure } from '../../../infrastructure/log.js';
 import type { PurchaseService } from '../services/purchases.js';
 import multipart from '@fastify/multipart';
 import { EXTRACTION_LIMITS, ExtractionResponseSchema, PurchaseProjectParamsSchema, PurchaseProjectSummaryResponseSchema, PurchaseProjectsResponseSchema, PurchaseYearQuerySchema, type PurchaseYearQuery } from '@cenit/contracts/purchases';
@@ -108,7 +109,7 @@ export async function purchaseRoutes(app: FastifyInstance, options: { service: P
     catch (error) { detach(); throw error; }
     file.stream.once('close', () => {
       detach();
-      void file.cleanup().catch(error => request.log.error({ err: error }, 'No se pudo retirar el archivo temporal de exportación.'));
+      void file.cleanup().catch(error => logFailure('export_cleanup_failed', error, { requestId: request.id }));
     });
     return reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('Content-Disposition', 'attachment; filename="compras.xlsx"')
