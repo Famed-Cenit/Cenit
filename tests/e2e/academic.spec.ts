@@ -38,6 +38,54 @@ for (const [currentVersion, otherVersion, catalog, origin] of [
   await expect(page.getByRole('dialog')).toContainText('SCT');
 });
 
+for (const version of ['argos-201810','argos-202610-r2']) for (const level of [1,2]) test(`Inglés ${level} elegido no se repite como ramo híbrido: ${version}`, async ({page}) => {
+  const current={...relationPlan,version,isExample:false,courses:relationPlan.courses.map((c,i)=>({...c,officialCode:`BASE-${i}`}))};
+  const source='FICT-ENGLISH';
+  let ambiguous=false;
+  const other={...current,version:version==='argos-201810'?'argos-202610-r2':'argos-201810',courses:[{...current.courses[0]!,code:'EXTRA',officialCode:source,name:`INGLÉS ${level}`}],prerequisiteEdges:[]};
+  const history={code:source,status:'passed',attemptCount:2,passingGrade:'6',attempts:[{attemptNumber:1,status:'failed',grade:'3'},{attemptNumber:2,status:'passed',grade:'6'}]};
+  const data={...relationProgress,origin:'imported',plan:{planId:current.planId,version},courses:current.courses.map((c,i)=>({code:c.code,status:i===0?'passed':'notTaken',attemptCount:i===0?1:0,passingGrade:i===0?'6':null,attempts:i===0?[{...history.attempts[1],attemptNumber:1}]:[],...(i===0?{selectedCourse:{code:source,name:`INGLÉS ${level}`}}:{})})),otherCourses:[history]};
+  await page.route('**/api/v1/academic/plans',r=>r.fulfill({json:{data:[{planId:current.planId,name:current.name,versions:[{version,isExample:false},{version:other.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/*',r=>r.fulfill({json:{data:r.request().url().endsWith(other.version)?other:current}}));
+  await page.route('**/api/v1/academic/me/progress',r=>r.fulfill({json:{data:ambiguous?{...data,otherCourses:[],courses:data.courses.map((c,i)=>i===0?{...c,sourceHistoryPending:true}:c)}:data}}));
+  await login(page,'estudiante');
+  await expect(courses(page)).toHaveCount(current.courses.length);
+  await expect(page.locator('[data-course-code="EXTRA"]')).toHaveCount(0);
+  const card=page.locator(`[data-course-code="${current.courses[0]!.code}"]`);
+  await expect(card.locator('.academic-course__name')).toHaveText(`Inglés ${level}`);
+  await expect(page.locator('.academic-student-summary__counts [data-status="passed"] strong')).toHaveText('1');
+  await card.click();
+  await expect(page.getByRole('dialog').locator('.academic-history-table tbody tr')).toHaveCount(2);
+  await expect(page.getByRole('dialog')).toContainText('Reprobada');
+  await expect(page.getByRole('dialog')).toContainText('Aprobada');
+  ambiguous=true; await page.reload();
+  await card.click();
+  await expect(page.getByRole('dialog').getByRole('note')).toContainText('registros discrepantes o ambiguos');
+  await expect(page.getByRole('dialog').locator('.academic-history-table tbody tr')).toHaveCount(1);
+  await expect(page.locator('[data-course-code="EXTRA"]')).toHaveCount(0);
+});
+
+test('electivo repetido en dos bloques conserva cada asignación y avisa del origen', async ({page}) => {
+  const current={...relationPlan,version:'argos-202610-r2',isExample:false};
+  const data={...relationProgress,origin:'imported',plan:{planId:current.planId,version:current.version},courses:current.courses.map((c,i)=>({code:c.code,status:i<2?'passed':'notTaken',attemptCount:i<2?1:0,passingGrade:i<2?String(5+i):null,attempts:i<2?[{attemptNumber:1,status:'passed',grade:String(5+i)}]:[],...(i<2?{selectedCourse:{code:'FICT-HEALTH',name:'SALUD EMOCIONAL FICTICIA'}}:{})})),otherCourses:[{code:'FICT-HEALTH',status:'passed',attemptCount:2,passingGrade:'6',attempts:[{attemptNumber:1,status:'passed',grade:'5'},{attemptNumber:2,status:'passed',grade:'6'}]}]};
+  await page.route('**/api/v1/academic/plans',r=>r.fulfill({json:{data:[{planId:current.planId,name:current.name,versions:[{version:current.version,isExample:false}]}]}}));
+  await page.route('**/api/v1/academic/plans/*/versions/*',r=>r.fulfill({json:{data:current}}));
+  await page.route('**/api/v1/academic/me/progress',r=>r.fulfill({json:{data}}));
+  await login(page,'estudiante');
+  for(const [i,c] of current.courses.slice(0,2).entries()) {
+    const card=page.locator(`[data-course-code="${c.code}"]`);
+    await expect(card.locator('.academic-course__name')).toHaveText('Salud emocional ficticia');
+    await card.click();
+    const dialog=page.getByRole('dialog');
+    await expect(dialog.getByRole('note')).toContainText('datos extraídos de Argos');
+    await expect(dialog.getByRole('note')).toContainText('pendientes de revisión de la extracción');
+    await expect(dialog.locator('.academic-history-table tbody tr')).toHaveCount(1);
+    await expect(dialog.locator('.academic-history-table tbody tr')).toContainText(String(5+i));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
 test('conexiones muestra lo anterior, este ramo y lo siguiente sin duplicar ni marcar indirectas', async ({page}) => {
   await login(page,'estudiante');
   await page.getByRole('button',{name:'Ver asignatura: Inocuidad alimentaria',exact:true}).click();

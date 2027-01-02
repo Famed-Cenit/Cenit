@@ -79,17 +79,21 @@ export class AcademicRepository {
       const choices=new Map(selectedCourses.map(c=>[c.code,{code:c.source_code,name:c.source_name}]));
       const pending = imported ? (await db.query<{source_course:string;period:string;source_status:string;grade:string|null;disposition:string}>(`SELECT r.source_course,r.period,r.source_status,r.grade,r.disposition
         FROM cenit.academic_import_records r JOIN cenit.academic_import_students i ON i.student_id=r.student_id AND i.batch_id=r.batch_id
-        WHERE i.student_id=$1 AND i.enrollment_id=$2 AND NOT r.excluded AND r.disposition IN ('unmapped','conflict')`,[student.id,student.enrollment_id])).rows : [];
+        WHERE i.student_id=$1 AND i.enrollment_id=$2 AND NOT r.excluded
+          AND (r.disposition IN ('unmapped','conflict') OR (r.disposition='included' AND r.option_course IS NOT NULL))`,[student.id,student.enrollment_id])).rows : [];
       const conflictCodes = new Set(pending.filter(r=>r.disposition==='conflict').map(r=>r.source_course));
       const { rows: courseCodes } = imported ? await db.query<{code:string;official_code:string|null}>('SELECT code,official_code FROM cenit.academic_courses WHERE version_id=$1',[student.version_id]) : {rows: []};
       const conflictCourses = new Set(courseCodes.filter(c=>c.official_code && conflictCodes.has(c.official_code)).map(c=>c.code));
-      const otherCourses = otherCourseProgress(pending.filter(r=>r.disposition==='unmapped' && !conflictCodes.has(r.source_course)));
+      const chosenCodes = new Set(selectedCourses.map(c=>c.source_code));
+      const otherCourses = otherCourseProgress(pending.filter(r=>(r.disposition==='unmapped' || (r.disposition==='included' && chosenCodes.has(r.source_course))) && !conflictCodes.has(r.source_course)));
+      const histories = new Set(otherCourses.map(c=>c.code));
       return { data: { student: { id: student.id, name: student.name, rut: student.rut }, plan: { planId: student.plan_id, version: student.version },
         origin: imported ? 'imported' : 'demo',
         ...(imported ? {importSummary:{catalog:imported.source_catalog,status:'partial' as const,totalRows:Number(imported.total),projectedAttempts:Number(imported.included),excludedRows:Number(imported.excluded),unmappedRows:Number(imported.unmapped),conflictRows:Number(imported.conflicts)}} : {}),
         ...(imported ? {otherCourses} : {}),
         courses: imported ? progress.map(course=>({...course,...(conflictCourses.has(course.code)?{status:'unknown' as const}:{}),
-          ...(course.attemptCount>0 && choices.has(course.code)?{selectedCourse:choices.get(course.code)!}:{})})) : progress } };
+          ...(course.attemptCount>0 && choices.has(course.code)?{selectedCourse:choices.get(course.code)!,
+            ...(!histories.has(choices.get(course.code)!.code)?{sourceHistoryPending:true}:{})}:{})})) : progress } };
     });
   }
 }

@@ -103,9 +103,15 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
   useEffect(() => { if (restoredStudent) { setSelectedStudent(restoredStudent); setPendingStudent(null); } }, [restoredStudent]);
   const restoringStudent = Boolean(pendingStudent) && !selectedStudent && !progress.error;
   const matchingProgress = progress.data?.plan.planId === plan?.planId && progress.data?.plan.version === plan?.version ? progress.data : undefined;
+  const repeatedElectives = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const record of matchingProgress?.courses ?? []) if (record.selectedCourse) counts.set(record.selectedCourse.code, (counts.get(record.selectedCourse.code) ?? 0) + 1);
+    return new Set([...counts].filter(([, count])=>count>1).map(([code])=>code));
+  }, [matchingProgress]);
   const hybrid = useMemo(() => {
     if (!plan || !matchingProgress || !otherCatalog.data) return [];
     const present = new Set(plan.courses.map(c=>c.officialCode));
+    for (const record of matchingProgress.courses) if (record.selectedCourse) present.add(record.selectedCourse.code);
     const internalCodes = new Set(plan.courses.map(c=>c.code));
     return (matchingProgress.otherCourses ?? []).flatMap(record => {
       const matches = otherCatalog.data.courses.filter(c=>c.officialCode === record.code);
@@ -115,7 +121,10 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
   }, [plan, matchingProgress, otherCatalog.data]);
   const hybridCodes = useMemo(() => new Set(hybrid.map(item=>item.course.code)), [hybrid]);
   const boardPlan = useMemo(() => plan && hybrid.length ? {...plan, courses:[...plan.courses,...hybrid.map(item=>item.course)]} : plan, [plan, hybrid]);
-  const courseProgress = useMemo(() => new Map([...(matchingProgress?.courses ?? []).map(course => [course.code, course] as const), ...hybrid.map(item=>[item.course.code,item.progress] as const)]), [matchingProgress, hybrid]);
+  const courseProgress = useMemo(() => new Map([...(matchingProgress?.courses ?? []).map(course => {
+    const history = course.selectedCourse && !repeatedElectives.has(course.selectedCourse.code) && matchingProgress?.otherCourses?.find(other=>other.code===course.selectedCourse!.code);
+    return [course.code, history ? {...course, attempts:history.attempts, attemptCount:history.attemptCount} : course] as const;
+  }), ...hybrid.map(item=>[item.course.code,item.progress] as const)]), [matchingProgress, hybrid, repeatedElectives]);
   const error = plans.error ?? catalog.error;
   const loading = plans.isPending || (Boolean(version) && catalog.isPending);
   const role = accountRoleLabels[account.role];
@@ -166,6 +175,6 @@ export function Academic({ administration }: { administration?: { brand: ReactNo
           {!error && boardPlan && <CurriculumBoard plan={boardPlan} board={board} otherCourseCodes={hybridCodes} otherMalla={otherVersion === 'argos-201810' ? 'antigua' : 'nueva'} progressByCourse={progress.error ? undefined : courseProgress}
             hasHistory onSelect={setDetail} />}
         </main>
-    {detail !== null && plan && !error && <CatalogDetails course={detail} plan={detailFromOther && otherCatalog.data ? otherCatalog.data : plan} sourceLabel={detailFromOther ? (otherVersion === 'argos-201810' ? 'Malla antigua' : 'Malla nueva') : undefined} hasPendingRecords={Boolean(matchingProgress?.importSummary && (matchingProgress.importSummary.unmappedRows || matchingProgress.importSummary.conflictRows))} progress={!progress.error ? courseProgress.get(detail.code) : undefined} studentName={matchingProgress?.student.name} statuses={!progress.error ? courseProgress : undefined} onSelect={setDetail} onClose={() => setDetail(null)} />}
+    {detail !== null && plan && !error && <CatalogDetails course={detail} plan={detailFromOther && otherCatalog.data ? otherCatalog.data : plan} sourceLabel={detailFromOther ? (otherVersion === 'argos-201810' ? 'Malla antigua' : 'Malla nueva') : undefined} hasRepeatedElective={Boolean(courseProgress.get(detail.code)?.selectedCourse && repeatedElectives.has(courseProgress.get(detail.code)!.selectedCourse!.code))} hasPendingRecords={Boolean(matchingProgress?.importSummary && (matchingProgress.importSummary.unmappedRows || matchingProgress.importSummary.conflictRows))} progress={!progress.error ? courseProgress.get(detail.code) : undefined} studentName={matchingProgress?.student.name} statuses={!progress.error ? courseProgress : undefined} onSelect={setDetail} onClose={() => setDetail(null)} />}
   </WorkspaceShell>;
 }
