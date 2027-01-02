@@ -16,7 +16,7 @@ import { accountTileId, accountTone, periodAccounts } from '../model/accounts.js
 import { monthRange, useHomeAccount, useHomeMonth, useHomePurchase, useMonthPurchases } from '../model/selection.js';
 import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
 import { Skeleton } from '../../../shared/components/Skeleton.js';
-import { capitalizeFirst, companyName } from '../../../shared/lib/text-case.js';
+import { capitalizeFirst, companyName, sentenceCase } from '../../../shared/lib/text-case.js';
 
 type Summary = PurchaseSummaryResponse['data'];
 type Overview = NonNullable<Summary['overview']>;
@@ -64,7 +64,7 @@ function RecentPurchases({ title, link, to, rows, loading, error, empty }: { tit
       : error ? <p className="home-muted" role="alert">{error}</p>
       : <div ref={box} className="home-fit" hidden={!rows.length}><div ref={list} className="home-fit__scroll"><ul className="home-recent">{rows.map(row => <li key={row.id} data-row>
         <Link id={homePurchaseLinkId(row.id)} to={path(row.id)} state={{ homeSheet: true }} aria-current={row.id === selected || undefined}>
-          <strong>{row.description}</strong><b>{amountLabel(row.amount)}</b><small>{row.meta}</small>
+          <strong>{sentenceCase(row.description)}</strong><b>{amountLabel(row.amount)}</b><small>{row.meta}</small>
         </Link>
       </li>)}</ul></div></div>}
     {!loading && !error && !rows.length && <p className="home-muted">{empty}</p>}
@@ -84,7 +84,7 @@ function EmptyYear({ overview, year, last, current, onYear }: { overview: Overvi
     footer={!!overview.recentRecords.length && <section className="home-project-empty__others" aria-labelledby="recent-title">
       <div className="home-project-empty__heading"><h3 id="recent-title" tabIndex={-1}>Últimas compras registradas</h3></div>
       <ul className="cenit-panel__cards">{overview.recentRecords.slice(0, 4).map(row => <li key={row.id}><Link className="home-card" id={homePurchaseLinkId(row.id)} to={path(row.id)} state={{ homeSheet: true }}>
-        <span title={row.description}>{row.description}</span><b>{amountLabel(row.totalAmount)}</b><small>{dateLabel(row.sentDate)} · {row.requestNumber}</small></Link></li>)}</ul>
+        <span title={sentenceCase(row.description)}>{sentenceCase(row.description)}</span><b>{amountLabel(row.totalAmount)}</b><small>{dateLabel(row.sentDate)} · {row.requestNumber}</small></Link></li>)}</ul>
     </section>} />;
 }
 
