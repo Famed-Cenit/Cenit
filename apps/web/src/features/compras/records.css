@@ -22,6 +22,7 @@
 /* Sin compras que mostrar, el recuadro llena el alto que queda de la ventana. */
 .admin-content:has(.purchase-list > .cenit-panel), .admin-content:has(.purchase-list > .cenit-panel) > .cenit-page-enter, .purchase-register:has(.purchase-list > .cenit-panel), .purchase-list:has(> .cenit-panel) { display: flex; flex-direction: column; }
 .admin-content:has(.purchase-list > .cenit-panel) > .cenit-page-enter, .purchase-register:has(.purchase-list > .cenit-panel), .purchase-list:has(> .cenit-panel) { flex: 1 0 auto; }
+.admin-content:has(.purchase-list > .cenit-panel) { padding-bottom: 28px; }
 /* En una columna flexible los márgenes no se juntan: se ajustan para que los filtros no salten al vaciarse la lista. */
 .purchase-register:has(.purchase-list > .cenit-panel) > .purchase-filters { margin-top: 0; }
 .purchase-list:has(> .cenit-panel) { margin-top: 6px; }
@@ -137,7 +138,7 @@
 .purchase-records .purchase-page-heading p { font-size: 14px; }
 .purchase-register > .purchase-page-heading { flex-wrap: wrap; row-gap: 12px; }
 .purchase-register > .purchase-page-heading > div:first-child { flex: 1 0 270px; }
-.purchase-register .purchase-heading-actions { gap: 8px; }
+:is(.purchase-register, .purchase-import) .purchase-heading-actions { gap: 8px; }
 .purchase-list .purchase-table-scroll { overflow: visible; border: 0; background: transparent; }
 .purchase-list .purchase-table-scroll.cenit-table-skeleton { border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface); }
 .purchase-register .purchase-request-number > a { color: var(--color-ink-muted); font-size: 14px; }
@@ -356,3 +357,11 @@ button.purchase-pill { cursor: pointer; }
 .capture-queue__main .purchase-b__main .purchase-cell[data-field="description"] textarea.cenit-input { flex: none; resize: vertical; }
 .capture-queue__main .purchase-b__main > .purchase-row-grid, .capture-queue__main .purchase-b__rail > .purchase-row-grid { align-content: space-between; }
 .purchase-b .purchase-cell__label { font-weight: 500; white-space: nowrap; }
+
+/* Importar planilla: la revisión usa la misma lista del registro, sin riel de fechas. */
+.purchase-import .purchase-page-heading { align-items: center; }
+.purchase-import__notice { margin: 0 0 16px; }
+.purchase-import__notice p { margin: 0; }
+.purchase-import__help { margin: 0 0 12px; color: var(--admin-muted); font-size: 14px; }
+.purchase-import__check { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); cursor: pointer; }
+.purchase-import__notes { white-space: normal; line-height: 1.4; }

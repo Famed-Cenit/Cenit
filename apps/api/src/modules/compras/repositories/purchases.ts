@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { CreatePurchase, PurchaseCatalog, PurchasePayload, PurchaseProviderSuggestion, PurchaseRecord, PurchaseListQuery, PurchaseListResponse, PurchaseSummaryResponse } from '@cenit/contracts/purchases';
-import { FAMED_ACCOUNTS, FAMED_UNIT_PREFIX, PAYMENT_SITUATIONS, lineFields, oracleFields, recordFields } from '@cenit/contracts/purchases';
+import type { CreatePurchase, ImportRequest, ImportResult, PurchaseCatalog, PurchasePayload, PurchaseProviderSuggestion, PurchaseRecord, PurchaseListQuery, PurchaseListResponse, PurchaseSummaryResponse } from '@cenit/contracts/purchases';
+import { FAMED_ACCOUNTS, FAMED_UNIT_PREFIX, IMPORT_LIMITS, PAYMENT_SITUATIONS, lineFields, oracleFields, recordFields } from '@cenit/contracts/purchases';
 import { ApiError } from '../../../infrastructure/errors.js';
 import { enqueuePurchaseSheets } from './sheets.js';
-import type { PurchaseExportBatch, PurchaseExportRow } from '../services/export.js';
+import type { PurchaseExportRow } from '../services/export.js';
+import { classify, documentKey, type ParsedSheet, type StoredRecord } from '../services/import.js';
 import { projectOptions, projectSummary, selectedYear, yearBreakdowns } from './insights.js';
 
 // Los nombres de columna salen sólo del contrato versionado, nunca de claves de la solicitud.
@@ -22,6 +23,9 @@ const headerValues = (input: PurchasePayload) => [...recordKeys.map(key => input
 const operationHash = (accountId: string, operationId: string) => createHash('sha256')
   .update(`${accountId.toLowerCase()}:${operationId.toLowerCase()}`).digest('hex');
 const deletedOperation = () => new ApiError(409, 'OPERATION_DELETED', 'Esta operación ya se usó en una compra que fue eliminada.');
+/** Cada fila de una importación tiene su propia operación, derivada de la que envió el navegador. */
+const rowOperation = (operationId: string, row: number) => createHash('sha256').update(`${operationId}:${row}`).digest('hex').slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+const sheetNumbers = (sheet: ParsedSheet) => [...new Set(sheet.rows.flatMap(row => row.payload ? [documentKey(row.payload.record.requestNumber)] : []))];
 type Db = Pick<PoolClient, 'query'>;
 const [PENDING, PAID] = PAYMENT_SITUATIONS;
 
@@ -101,7 +105,8 @@ export class PurchaseRepository {
       (count(*) FILTER (WHERE record_date >= period.month_start AND record_date < (period.month_start + interval '1 month')::date))::int AS month,
       (count(*) FILTER (WHERE source='manual'))::int AS manual,
       (count(*) FILTER (WHERE source='image_capture'))::int AS image_capture,
-      (count(*) FILTER (WHERE source='contract_example'))::int AS contract_example
+      (count(*) FILTER (WHERE source='contract_example'))::int AS contract_example,
+      (count(*) FILTER (WHERE source='spreadsheet'))::int AS spreadsheet
       FROM period LEFT JOIN cenit.purchase_requests ON TRUE
       GROUP BY period.month_start,period.year_start,period.year,period.registration_month`, [year])).rows[0];
     const activity = await db.query<{ date: string; count: number }>(`WITH dates AS (
@@ -131,7 +136,7 @@ export class PurchaseRepository {
         registeredThisYear: metrics.year, registeredThisMonth: metrics.month,
         documentTotalThisYear: metrics.year_amount, monthlyTotals: months.rows, documentTypes: types.rows,
         year: String(metrics.selected_year).padStart(4, '0'), availableYears: years.rows.map(row => row.year), ...spending,
-        sourceCounts: { manual: metrics.manual, image_capture: metrics.image_capture, contract_example: metrics.contract_example },
+        sourceCounts: { manual: metrics.manual, image_capture: metrics.image_capture, contract_example: metrics.contract_example, spreadsheet: metrics.spreadsheet },
         registrationDays: activity.rows, recentRecords: recent.rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() })),
       },
     } };
@@ -269,6 +274,46 @@ export class PurchaseRepository {
       return { record: (await this.detail(db, id))!, created: true };
     });
   }
+  private async withNumbers(db: Db, numbers: string[]): Promise<StoredRecord[]> {
+    const { rows } = await db.query<StoredRecord>(`SELECT ${recordKeys.map(key => select(key)).join(',')} FROM cenit.purchase_requests p
+      WHERE btrim(regexp_replace(p.request_number_search,'\\s+',' ','g'))=ANY(ARRAY(SELECT cenit.normalize_purchase_search(n) FROM unnest($1::text[]) n))`, [numbers]);
+    return rows;
+  }
+  async previewImport(sheet: ParsedSheet) { return this.transaction(async db => classify(sheet, await this.withNumbers(db, sheetNumbers(sheet))), true); }
+  /** Guarda todas las filas elegidas o ninguna. Repetir la misma operación devuelve su resultado sin duplicar compras. */
+  async importSheet(sheet: ParsedSheet, request: ImportRequest, accountId: string): Promise<ImportResult> {
+    return this.transaction(async db => {
+      // Las importaciones van de a una: la segunda compara con lo que dejó la primera.
+      await db.query("SELECT pg_advisory_xact_lock(hashtextextended('cenit:purchase_import', 0))");
+      const valid = sheet.rows.flatMap(row => row.payload ? [{ id: row.id, payload: row.payload, operationId: rowOperation(request.operationId, row.id),
+        hash: createHash('sha256').update(JSON.stringify({ content: canonical(row.payload), source: 'spreadsheet' })).digest('hex') }] : []);
+      const byOperation = new Map(valid.map(row => [row.operationId, row]));
+      const done = await db.query<{ operation_id: string; payload_hash: string; date: string }>(
+        'SELECT operation_id,payload_hash,record_date::text AS date FROM cenit.purchase_requests WHERE created_by=$1 AND operation_id=ANY($2::uuid[])', [accountId, [...byOperation.keys()]]);
+      const result = (dates: string[]) => { const sorted = [...dates].sort(); return { created: dates.length, dateFrom: sorted[0]!, dateTo: sorted.at(-1)! }; };
+      if (done.rows.length) {
+        if (done.rows.some(row => byOperation.get(row.operation_id)!.hash !== row.payload_hash)) throw new ApiError(409, 'OPERATION_CONFLICT', 'Esta operación ya se utilizó con otros datos.');
+        return result(done.rows.map(row => row.date));
+      }
+      const deleted = await db.query('SELECT 1 FROM cenit.deleted_purchase_operations WHERE operation_hash=ANY($1) LIMIT 1', [valid.map(row => operationHash(accountId, row.operationId))]);
+      if (deleted.rowCount) throw deletedOperation();
+      const preview = classify(sheet, await this.withNumbers(db, sheetNumbers(sheet)));
+      const status = new Map(preview.rows.map(row => [row.id, row.status])), accepted = new Set(request.accepted);
+      if (preview.counts.new !== request.expectedNew || request.accepted.some(id => status.get(id) !== 'repeated')) {
+        throw new ApiError(409, 'IMPORT_CHANGED', 'El registro cambió desde que revisaste la planilla. Revísala otra vez antes de importar.');
+      }
+      const chosen = valid.filter(row => status.get(row.id) === 'new' || accepted.has(row.id));
+      if (!chosen.length) throw new ApiError(400, 'IMPORT_INVALID', 'No hay compras nuevas para importar.');
+      // Identificadores en orden: las compras de un mismo día conservan el orden de la planilla.
+      const ids = chosen.map(() => randomUUID()).sort();
+      const columns = [ids, chosen.map(row => row.operationId), chosen.map(row => row.hash), ...recordKeys.map(key => chosen.map(row => row.payload.record[key as keyof PurchasePayload['record']]))];
+      const types = ['uuid', 'uuid', 'text', ...recordKeys.map(key => key === 'recordDate' ? 'date' : key === 'totalAmount' ? 'numeric' : 'text')];
+      await db.query(`INSERT INTO cenit.purchase_requests(created_by,source,id,operation_id,payload_hash,${recordKeys.map(column).join(',')})
+        SELECT $1,'spreadsheet',* FROM unnest(${types.map((type, index) => `$${index + 2}::${type}[]`).join(',')})`, [accountId, ...columns]);
+      await db.query('INSERT INTO cenit.purchase_sheets_outbox(purchase_id) SELECT unnest($1::uuid[])', [ids]);
+      return result(chosen.map(row => row.payload.record.recordDate));
+    });
+  }
   async list(query: PurchaseListQuery): Promise<PurchaseListResponse> {
     return this.transaction(async db => {
       const { where, values } = purchaseFilters(query);
@@ -290,32 +335,19 @@ export class PurchaseRepository {
         paymentCounts: counts.rows[0]!, totals: { currency: 'CLP', documentTotal: count.rows[0].amount, months: months.rows } };
     }, true);
   }
-  async export(query: PurchaseListQuery, consume: (batch: PurchaseExportBatch) => Promise<void>, signal: AbortSignal) {
+  async export(query: PurchaseListQuery, consume: (rows: PurchaseExportRow[]) => Promise<void>, signal: AbortSignal) {
     return this.transaction(async db => {
       const { where, values } = purchaseFilters(query);
       signal.throwIfAborted();
-      const count = await db.query<{ total: number; amount: string }>(`SELECT count(*)::int AS total,coalesce(sum(p.total_amount),0)::text AS amount FROM cenit.purchase_requests p WHERE ${where}`, values);
-      if (count.rows[0]!.total > 10_000) throw new ApiError(413, 'EXPORT_LIMIT', 'La exportación supera el límite de 10.000 compras.');
-      const items = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM cenit.purchase_request_lines l JOIN cenit.purchase_requests p ON p.id=l.request_id WHERE ${where}`, values);
-      await consume({ kind: 'summary', purchaseCount: count.rows[0]!.total, itemCount: items.rows[0]!.total, documentTotal: count.rows[0]!.amount });
-      for (let offset = 0; offset < count.rows[0]!.total; offset += 100) {
+      const count = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM cenit.purchase_requests p WHERE ${where}`, values);
+      const total = count.rows[0]!.total;
+      if (total > IMPORT_LIMITS.maxRows) throw new ApiError(413, 'EXPORT_LIMIT', 'La exportación supera el límite de 10.000 compras.');
+      for (let offset = 0; offset < total; offset += 100) {
         signal.throwIfAborted();
-        const batch = await db.query<Omit<PurchaseExportRow, 'line'>>(`SELECT p.id,${headerKeys.map(key => select(key)).join(',')}
+        const batch = await db.query<PurchaseExportRow>(`SELECT ${recordKeys.map(key => select(key)).join(',')}
           FROM cenit.purchase_requests p WHERE ${where} ORDER BY ${order(query)} LIMIT 100 OFFSET $${values.length + 1}`, [...values, offset]);
-        await consume({ kind: 'purchases', rows: batch.rows });
+        await consume(batch.rows);
       }
-      await consume({ kind: 'purchasesComplete' });
-      // Un cursor limita los lotes de líneas sin importar cuántas tenga cada compra.
-      await db.query(`DECLARE purchase_export_items NO SCROLL CURSOR FOR SELECT l.request_id AS "requestId",l.position,${lineKeys.map(key => `l.${column(key)} AS "${key}"`).join(',')}
-        FROM cenit.purchase_request_lines l JOIN cenit.purchase_requests p ON p.id=l.request_id WHERE ${where}
-        ORDER BY ${order(query)},l.position`, values);
-      while (true) {
-        signal.throwIfAborted();
-        const batch = await db.query<NonNullable<PurchaseExportRow['line']> & { requestId: string }>('FETCH FORWARD 100 FROM purchase_export_items');
-        if (!batch.rows.length) break;
-        await consume({ kind: 'items', rows: batch.rows });
-      }
-      await db.query('CLOSE purchase_export_items');
       signal.throwIfAborted();
     }, true);
   }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type {
-  AssetDetail, AssetEvent, AssetFormOptions, AssetListItem, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan,
+  AnnulDocument, AssetDetail, AssetEvent, AssetFormOptions, AssetListItem, AssetListQuery, AssetListResponse, AssetLocation, AssetSummary, CreateAsset, CreateDelivery, CreateLoan,
   Delivery, DeliveryListResponse, DocumentItem, DocumentListQuery, Loan, LoanListResponse, PeopleQuery, Person, PersonInput, ReturnLoan, UpdateAsset,
 } from '@cenit/contracts/assets';
 import { assetKinds } from '@cenit/contracts/assets';
@@ -24,6 +24,11 @@ type Uf = AssetDetail['uf'];
 const dataValues = (input: CreateAsset | UpdateAsset, uf: Uf) => [input.kind, input.quantity, input.description, input.inventoryNumber, input.brand, input.model, input.serialNumber,
   input.furnitureType, input.material, input.dimensions, input.area, input.systemPart, input.wallMounted, input.assembled, input.notes, input.purchaseId, input.unitValue, uf?.value ?? null, uf?.date ?? null];
 
+// Un préstamo sigue abierto hasta su devolución; uno anulado nunca cuenta.
+const openLoan = (alias: string) => `${alias}.returned_on IS NULL AND ${alias}.annulled_at IS NULL`;
+const loanStatus = `CASE WHEN l.annulled_at IS NOT NULL THEN 'anulado' WHEN l.returned_on IS NOT NULL THEN 'devuelto' WHEN l.due_on < ${today} THEN 'vencido' ELSE 'activo' END`;
+const annulment = (row: Row) => row.annulled_at ? { at: row.annulled_at.toISOString(), by: row.annuller_name, reason: row.annul_reason } : null;
+
 // Un bien con su responsable y préstamo vigente; el estado se calcula, nunca se guarda.
 const assetRows = `SELECT a.*, ${code('a')} AS code, a.registered_on::text AS registered_text, a.uf_date::text AS uf_text,
   p.id AS person_id, p.name AS person_name, p.unit AS person_unit, p.active AS person_active,
@@ -35,7 +40,7 @@ const assetRows = `SELECT a.*, ${code('a')} AS code, a.registered_on::text AS re
   LEFT JOIN LATERAL (
     SELECT loan.id, loan.year, loan.number, loan.borrower_id, loan.loaned_on, loan.due_on
     FROM cenit.asset_loan_items li JOIN cenit.asset_loans loan ON loan.id = li.loan_id
-    WHERE li.asset_id = a.id AND loan.returned_on IS NULL
+    WHERE li.asset_id = a.id AND ${openLoan('loan')}
     ORDER BY loan.loaned_on DESC, loan.created_at DESC, loan.id DESC LIMIT 1
   ) l ON true LEFT JOIN cenit.asset_people b ON b.id = l.borrower_id`;
 
@@ -97,8 +102,8 @@ export class RepositorioBienes {
       const { rows: kindRows } = await db.query(`SELECT kind, count(*)::int AS count FROM cenit.assets GROUP BY kind`);
       const byKind = new Map<string, number>(kindRows.map(row => [row.kind, row.count]));
       const { rows: [other] } = await db.query(`SELECT (SELECT count(*)::int FROM cenit.asset_deliveries) AS deliveries,
-        (SELECT count(*)::int FROM cenit.asset_loans WHERE returned_on IS NULL) AS loans,
-        (SELECT count(*)::int FROM cenit.asset_loans WHERE returned_on IS NULL AND due_on BETWEEN ${today} AND ${today} + 7) AS due_soon, (SELECT count(*)::int FROM cenit.asset_people) AS people,
+        (SELECT count(*)::int FROM cenit.asset_loans l WHERE ${openLoan('l')}) AS loans,
+        (SELECT count(*)::int FROM cenit.asset_loans l WHERE ${openLoan('l')} AND due_on BETWEEN ${today} AND ${today} + 7) AS due_soon, (SELECT count(*)::int FROM cenit.asset_people) AS people,
         (SELECT count(*)::int FROM cenit.asset_people p WHERE NOT p.active AND EXISTS (SELECT 1 FROM cenit.assets a WHERE a.custodian_id = p.id)) AS people_review`);
       const { rows: locations } = await db.query(`SELECT location FROM cenit.assets GROUP BY location ORDER BY count(*) DESC, location LIMIT 200`);
       return { total: counts.total, onLoan: counts.on_loan, overdue: counts.overdue, dueSoon: other.due_soon, review: counts.review, unassigned: counts.unassigned,
@@ -305,7 +310,7 @@ export class RepositorioBienes {
       WHERE a.id = ANY($1::uuid[]) ORDER BY a.id FOR UPDATE OF a`, [ids]);
     if (rows.length !== ids.length) throw new ApiError(422, 'VALIDATION_ERROR', 'Uno de los bienes ya no existe en el inventario.');
     const { rows: loaned } = await db.query(`SELECT DISTINCT i.asset_id FROM cenit.asset_loan_items i JOIN cenit.asset_loans l ON l.id = i.loan_id
-      WHERE i.asset_id = ANY($1::uuid[]) AND l.returned_on IS NULL`, [ids]);
+      WHERE i.asset_id = ANY($1::uuid[]) AND ${openLoan('l')}`, [ids]);
     const onLoan = new Set(loaned.map(row => row.asset_id as string));
     return new Map(rows.map(row => [row.id as string, { ...row, on_loan: onLoan.has(row.id) }]));
   }
@@ -364,12 +369,44 @@ export class RepositorioBienes {
     });
   }
   private async delivery(db: Db, id: string): Promise<Delivery | null> {
-    const { rows: [row] } = await db.query(`SELECT d.*, ${folio('d')} AS folio, d.delivered_on::text AS delivered_text, u.name AS creator_name, ${personColumns('p', 'r_')}
-      FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id JOIN cenit.accounts u ON u.id = d.created_by WHERE d.id = $1`, [id]);
+    const { rows: [row] } = await db.query(`SELECT d.*, ${folio('d')} AS folio, d.delivered_on::text AS delivered_text, u.name AS creator_name, x.name AS annuller_name, ${personColumns('p', 'r_')}
+      FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id JOIN cenit.accounts u ON u.id = d.created_by LEFT JOIN cenit.accounts x ON x.id = d.annulled_by WHERE d.id = $1`, [id]);
     if (!row) return null;
     return { id: row.id, number: row.folio, deliveredOn: row.delivered_text, receiver: person(row, 'r_'), reason: row.reason, destination: row.destination,
-      giverName: row.giver_name, giverPosition: row.giver_position, giverUnit: row.giver_unit, notes: row.notes,
+      giverName: row.giver_name, giverPosition: row.giver_position, giverUnit: row.giver_unit, notes: row.notes, annulment: annulment(row),
       items: await this.documentItems(db, 'delivery', id), createdAt: row.created_at.toISOString(), createdBy: row.creator_name };
+  }
+  /**
+   * Anula una entrega registrada por error: los bienes vuelven al responsable y la ubicación que tenían antes.
+   * Sólo si nada ha ocurrido después con ellos; de lo contrario se pisaría un movimiento posterior.
+   */
+  async annulDelivery(id: string, input: AnnulDocument, actor: string): Promise<Delivery> {
+    return this.transaction(async db => {
+      const { rows: [delivery] } = await db.query(`SELECT receiver_id, annulled_at, ${today}::text AS today_text FROM cenit.asset_deliveries WHERE id = $1 FOR UPDATE`, [id]);
+      if (!delivery) throw new ApiError(404, 'NOT_FOUND', 'La entrega no existe.');
+      if (delivery.annulled_at) throw new ApiError(409, 'ALREADY_ANNULLED', 'Esta entrega ya está anulada.');
+      const { rows: items } = await db.query<{ asset_id: string }>('SELECT asset_id FROM cenit.asset_delivery_items WHERE delivery_id = $1 ORDER BY position', [id]);
+      const ids = items.map(item => item.asset_id), locked = await this.lockAssets(db, ids);
+      const { rows: later } = await db.query<{ asset_id: string }>(`SELECT DISTINCT e.asset_id FROM cenit.asset_events e
+        JOIN cenit.asset_deliveries own ON own.id = $2 LEFT JOIN cenit.asset_deliveries d ON d.id = e.delivery_id
+        WHERE e.asset_id = ANY($1::uuid[]) AND e.created_at > own.created_at AND (e.kind = 'ubicacion' OR (e.kind = 'entrega' AND d.annulled_at IS NULL))`, [ids, id]);
+      const moved = new Set(later.map(row => row.asset_id));
+      const blocked = [...locked.values()].filter(row => row.on_loan || row.custodian_id !== delivery.receiver_id || moved.has(row.id)).map(row => row.code);
+      if (blocked.length) throw new ApiError(409, 'ASSET_MOVED', `No se puede anular: ${blocked.join(', ')} tuvo movimientos después de esta entrega. Anula o devuelve primero lo más reciente, o registra una entrega nueva.`);
+      await db.query('UPDATE cenit.asset_deliveries SET annulled_at = now(), annulled_by = $2, annul_reason = $3 WHERE id = $1', [id, actor, input.reason.trim()]);
+      for (const assetId of ids) {
+        // El responsable anterior es quien recibió la última entrega vigente o, si no hubo, el indicado en el alta.
+        const { rows: [before] } = await db.query<{ custodian_id: string | null; location_from: string | null }>(`SELECT
+          (SELECT e.person_id FROM cenit.asset_events e LEFT JOIN cenit.asset_deliveries d ON d.id = e.delivery_id
+            WHERE e.asset_id = $1 AND (e.kind = 'alta' OR (e.kind = 'entrega' AND d.annulled_at IS NULL))
+            ORDER BY (e.kind = 'entrega') DESC, e.created_at DESC LIMIT 1) AS custodian_id,
+          (SELECT e.location_from FROM cenit.asset_events e WHERE e.asset_id = $1 AND e.delivery_id = $2 AND e.kind = 'entrega') AS location_from`, [assetId, id]);
+        await db.query('UPDATE cenit.assets SET custodian_id = $2, location = coalesce($3, location), version = version + 1 WHERE id = $1', [assetId, before!.custodian_id, before!.location_from]);
+        await this.event(db, actor, { assetId, kind: 'anulacion', occurredOn: delivery.today_text, personId: delivery.receiver_id, deliveryId: id,
+          locationFrom: before!.location_from ? locked.get(assetId)!.location : null, locationTo: before!.location_from, note: input.reason.trim() });
+      }
+      return (await this.delivery(db, id))!;
+    });
   }
   async getDelivery(id: string) { return this.transaction(db => this.delivery(db, id), true); }
   async deliveries(query: DocumentListQuery): Promise<DeliveryListResponse> {
@@ -380,7 +417,7 @@ export class RepositorioBienes {
     const where = predicates.length ? `WHERE ${predicates.join(' AND ')}` : '';
     return this.transaction(async db => {
       const { rows: [{ total }] } = await db.query(`SELECT count(*)::int AS total FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where}`, values);
-      const { rows } = await db.query(`SELECT d.id, ${folio('d')} AS folio, d.delivered_on::text AS delivered_text, d.reason, p.name, p.unit,
+      const { rows } = await db.query(`SELECT d.id, ${folio('d')} AS folio, d.delivered_on::text AS delivered_text, d.reason, d.annulled_at, p.name, p.unit,
         (SELECT count(*)::int FROM cenit.asset_delivery_items i WHERE i.delivery_id = d.id) AS item_count,
         ARRAY(SELECT ${issuedDescription} FROM cenit.asset_delivery_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.delivery_id = d.id ORDER BY i.position LIMIT 3) AS items
         FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where}
@@ -388,7 +425,7 @@ export class RepositorioBienes {
       // Con los mismos filtros, sin los dos parámetros de la página.
       const { rows: months } = await db.query<{ month: string; count: number }>(`SELECT to_char(d.delivered_on, 'YYYY-MM') AS month, count(*)::int AS count
         FROM cenit.asset_deliveries d JOIN cenit.asset_people p ON p.id = d.receiver_id ${where} GROUP BY 1 ORDER BY 1 DESC LIMIT 1200`, values.slice(0, -2));
-      return { months, data: rows.map(row => ({ id: row.id, number: row.folio, deliveredOn: row.delivered_text, receiverName: row.name, receiverUnit: row.unit, reason: row.reason, itemCount: row.item_count, items: row.items })),
+      return { months, data: rows.map(row => ({ id: row.id, number: row.folio, deliveredOn: row.delivered_text, receiverName: row.name, receiverUnit: row.unit, reason: row.reason, annulled: !!row.annulled_at, itemCount: row.item_count, items: row.items })),
         pagination: { page: query.page, pageSize: query.pageSize, total } };
     }, true);
   }
@@ -400,6 +437,8 @@ export class RepositorioBienes {
       const borrower = await this.person(db, input.borrowerId);
       if (!borrower) throw new ApiError(422, 'VALIDATION_ERROR', 'Quien recibe el préstamo no existe.');
       if (!borrower.active) throw new ApiError(422, 'VALIDATION_ERROR', 'Quien recibe ya no pertenece a la institución. Elige a otra persona.');
+      const { rows: [clock] } = await db.query<{ today: string }>(`SELECT ${today}::text AS today`);
+      if (input.loanedOn > clock!.today) throw new ApiError(422, 'VALIDATION_ERROR', 'El préstamo no puede tener una fecha futura.');
       if (input.dueOn && input.dueOn < input.loanedOn) throw new ApiError(422, 'VALIDATION_ERROR', 'La devolución esperada no puede ser anterior al préstamo.');
       const locked = await this.lockAssets(db, input.assetIds);
       const onLoan = [...locked.values()].filter(row => row.on_loan);
@@ -420,8 +459,9 @@ export class RepositorioBienes {
   }
   async returnLoan(id: string, input: ReturnLoan, actor: string): Promise<Loan> {
     return this.transaction(async db => {
-      const { rows: [loan] } = await db.query(`SELECT loaned_on::text AS loaned_text, returned_on, borrower_id, ${today}::text AS today_text FROM cenit.asset_loans WHERE id = $1 FOR UPDATE`, [id]);
+      const { rows: [loan] } = await db.query(`SELECT loaned_on::text AS loaned_text, returned_on, annulled_at, borrower_id, ${today}::text AS today_text FROM cenit.asset_loans WHERE id = $1 FOR UPDATE`, [id]);
       if (!loan) throw new ApiError(404, 'NOT_FOUND', 'El préstamo no existe.');
+      if (loan.annulled_at) throw new ApiError(409, 'ALREADY_ANNULLED', 'Este préstamo está anulado.');
       if (loan.returned_on) throw new ApiError(409, 'ALREADY_RETURNED', 'Este préstamo ya tiene su devolución registrada.');
       if (input.returnedOn < loan.loaned_text) throw new ApiError(422, 'VALIDATION_ERROR', 'La devolución no puede ser anterior al préstamo.');
       if (input.returnedOn > loan.today_text) throw new ApiError(422, 'VALIDATION_ERROR', 'La devolución no puede tener una fecha futura.');
@@ -434,36 +474,52 @@ export class RepositorioBienes {
       return (await this.loan(db, id))!;
     });
   }
+  /** Anula un préstamo registrado por error: el bien queda disponible, con el responsable y la ubicación que nunca perdió. */
+  async annulLoan(id: string, input: AnnulDocument, actor: string): Promise<Loan> {
+    return this.transaction(async db => {
+      const { rows: [loan] } = await db.query(`SELECT returned_on, annulled_at, borrower_id, ${today}::text AS today_text FROM cenit.asset_loans WHERE id = $1 FOR UPDATE`, [id]);
+      if (!loan) throw new ApiError(404, 'NOT_FOUND', 'El préstamo no existe.');
+      if (loan.annulled_at) throw new ApiError(409, 'ALREADY_ANNULLED', 'Este préstamo ya está anulado.');
+      if (loan.returned_on) throw new ApiError(409, 'ALREADY_RETURNED', 'Este préstamo ya fue devuelto: no se puede anular.');
+      await db.query('UPDATE cenit.asset_loans SET annulled_at = now(), annulled_by = $2, annul_reason = $3 WHERE id = $1', [id, actor, input.reason.trim()]);
+      const { rows: items } = await db.query<{ asset_id: string }>('SELECT asset_id FROM cenit.asset_loan_items WHERE loan_id = $1 ORDER BY asset_id', [id]);
+      for (const { asset_id: assetId } of items) {
+        await db.query('UPDATE cenit.assets SET version = version + 1 WHERE id = $1', [assetId]);
+        await this.event(db, actor, { assetId, kind: 'anulacion', occurredOn: loan.today_text, personId: loan.borrower_id, loanId: id, note: input.reason.trim() });
+      }
+      return (await this.loan(db, id))!;
+    });
+  }
   private async loan(db: Db, id: string): Promise<Loan | null> {
     const { rows: [row] } = await db.query(`SELECT l.*, ${folio('l')} AS folio, l.loaned_on::text AS loaned_text, l.due_on::text AS due_text, l.returned_on::text AS returned_text,
-      CASE WHEN l.returned_on IS NOT NULL THEN 'devuelto' WHEN l.due_on < ${today} THEN 'vencido' ELSE 'activo' END AS status, u.name AS creator_name, ${personColumns('p', 'b_')}
-      FROM cenit.asset_loans l JOIN cenit.asset_people p ON p.id = l.borrower_id JOIN cenit.accounts u ON u.id = l.created_by WHERE l.id = $1`, [id]);
+      ${loanStatus} AS status, u.name AS creator_name, x.name AS annuller_name, ${personColumns('p', 'b_')}
+      FROM cenit.asset_loans l JOIN cenit.asset_people p ON p.id = l.borrower_id JOIN cenit.accounts u ON u.id = l.created_by LEFT JOIN cenit.accounts x ON x.id = l.annulled_by WHERE l.id = $1`, [id]);
     if (!row) return null;
     return { id: row.id, number: row.folio, loanedOn: row.loaned_text, dueOn: row.due_text, borrower: person(row, 'b_'), location: row.location,
-      authorizerName: row.authorizer_name, authorizerUnit: row.authorizer_unit, notes: row.notes, returnedOn: row.returned_text, returnNote: row.return_note, status: row.status,
+      authorizerName: row.authorizer_name, authorizerUnit: row.authorizer_unit, notes: row.notes, returnedOn: row.returned_text, returnNote: row.return_note, annulment: annulment(row), status: row.status,
       items: await this.documentItems(db, 'loan', id), createdAt: row.created_at.toISOString(), createdBy: row.creator_name };
   }
   async getLoan(id: string) { return this.transaction(db => this.loan(db, id), true); }
   async loans(query: DocumentListQuery): Promise<LoanListResponse> {
     const values: unknown[] = [];
     const parameter = (value: unknown) => { values.push(value); return `$${values.length}`; };
-    const status = `CASE WHEN l.returned_on IS NOT NULL THEN 'devuelto' WHEN l.due_on < ${today} THEN 'vencido' ELSE 'activo' END`;
+    const status = loanStatus;
     const predicates = words(query.q).map(word => `cenit.normalize_purchase_search(${folio('l')} || ' ' || p.name || ' ' || coalesce(p.unit, '') || ' ' ||
       coalesce((SELECT string_agg(${issuedDescription} || ' ' || ${issuedCode} || ' ' || coalesce((${issuedItem})->>'serialNumber', ''), ' ') FROM cenit.asset_loan_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.loan_id = l.id), '')) LIKE ${parameter(word)} ESCAPE chr(92)`);
     const counted = [...predicates];
-    if (query.status === 'abierto') predicates.push('l.returned_on IS NULL');
+    if (query.status === 'abierto') predicates.push(openLoan('l'));
     else if (query.status && query.status !== 'all') predicates.push(`${status} = ${parameter(query.status)}`);
     const where = (list: string[]) => list.length ? `WHERE ${list.join(' AND ')}` : '';
     return this.transaction(async db => {
       const base = `FROM cenit.asset_loans l JOIN cenit.asset_people p ON p.id = l.borrower_id`;
       const countValues = values.slice(0, counted.length);
       const { rows: [counts] } = await db.query(`SELECT (count(*) FILTER (WHERE ${status} = 'activo'))::int AS activo, (count(*) FILTER (WHERE ${status} = 'vencido'))::int AS vencido,
-        (count(*) FILTER (WHERE ${status} = 'devuelto'))::int AS devuelto ${base} ${where(counted)}`, countValues);
+        (count(*) FILTER (WHERE ${status} = 'devuelto'))::int AS devuelto, (count(*) FILTER (WHERE ${status} = 'anulado'))::int AS anulado ${base} ${where(counted)}`, countValues);
       const { rows: [{ total }] } = await db.query(`SELECT count(*)::int AS total ${base} ${where(predicates)}`, values);
       const { rows } = await db.query(`SELECT l.id, ${folio('l')} AS folio, l.loaned_on::text AS loaned_text, l.due_on::text AS due_text, l.returned_on::text AS returned_text, ${status} AS status,
         p.name, p.unit, ARRAY(SELECT (${issuedItem}) - ARRAY['quantity', 'kind', 'serialNumber', 'material', 'dimensions']
           FROM cenit.asset_loan_items i JOIN cenit.assets a ON a.id = i.asset_id WHERE i.loan_id = l.id ORDER BY i.position) AS items
-        ${base} ${where(predicates)} ORDER BY (l.returned_on IS NOT NULL), l.due_on NULLS LAST, l.loaned_on DESC
+        ${base} ${where(predicates)} ORDER BY (l.annulled_at IS NOT NULL), (l.returned_on IS NOT NULL), l.due_on NULLS LAST, l.loaned_on DESC
         LIMIT ${parameter(query.pageSize)} OFFSET ${parameter((query.page - 1) * query.pageSize)}`, values);
       return { data: rows.map(row => ({ id: row.id, number: row.folio, loanedOn: row.loaned_text, dueOn: row.due_text, returnedOn: row.returned_text, status: row.status,
         borrowerName: row.name, borrowerUnit: row.unit, items: row.items })), pagination: { page: query.page, pageSize: query.pageSize, total }, counts };

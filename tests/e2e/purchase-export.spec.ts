@@ -5,6 +5,9 @@ import { manualPurchaseExample } from '../../packages/contracts/src/purchases/re
 
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+// Compras abre en el año en curso.
+const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric' }).format(new Date());
+
 test('descarga por teclado, conserva filtros pendientes y informa fallos sin éxito', async ({ page }) => {
   await page.route('**/api/v1/purchases/capabilities', route => route.fulfill({ json: { data: { sheetsSyncEnabled: false } } }));
   await page.route('**/api/v1/purchases/export.xlsx*', async route => {
@@ -43,10 +46,10 @@ test('descarga por teclado, conserva filtros pendientes y informa fallos sin éx
   // press() focuses the button first, so the route change cannot steal focus before Enter.
   await button.press('Enter');
   // The dialog explains the file and its scope before anything is requested.
-  await expect(page.getByRole('alertdialog', { name: 'Descargar Excel' })).toContainText('Registro de gastos, Líneas de Oracle y Resumen');
+  await expect(page.getByRole('alertdialog', { name: 'Descargar Excel' })).toContainText('mismo formato de la planilla de la Facultad');
   await expect(page.getByRole('radio', { name: /^Todos los resultados filtrados/ })).toBeChecked();
   await page.getByRole('alertdialog', { name: 'Descargar Excel' }).getByRole('button', { name: 'Descargar archivo', exact: true }).click(); await expect(page.getByRole('alertdialog', { name: 'Descargar Excel' })).toHaveCount(0);
-  expect((await download).suggestedFilename()).toBe('compras.xlsx');
+  expect((await download).suggestedFilename()).toBe(`Registro de gastos - ${year}.xlsx`);
   await expect(page.getByText('Archivo descargado', { exact: true })).toBeVisible();
 
   await page.getByLabel('Buscar compras', { exact: true }).fill('borrador-no-aplicado');
@@ -83,6 +86,7 @@ test('descarga de varias páginas exporta todas las compras', async ({ page }) =
     const input = structuredClone(manualPurchaseExample);
     input.operationId = crypto.randomUUID();
     input.record.requestNumber = `${prefix}-${i}`;
+    input.record.recordDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date()); // Compras abre en el año actual
     const saved = await page.request.post('/api/v1/purchases', { headers: { origin }, data: input });
     expect(saved.status()).toBe(201);
     ids.add(((await saved.json()) as { data: { id: string } }).data.id);
@@ -93,16 +97,18 @@ test('descarga de varias páginas exporta todas las compras', async ({ page }) =
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar Excel', exact: true }).click(); await page.getByRole('alertdialog', { name: 'Descargar Excel' }).getByRole('button', { name: 'Descargar archivo', exact: true }).click(); await expect(page.getByRole('alertdialog', { name: 'Descargar Excel' })).toHaveCount(0);
   const file = await download;
-  expect(file.suggestedFilename()).toBe('compras.xlsx');
+  expect(file.suggestedFilename()).toBe(`Registro de gastos - ${year} - Búsqueda ${prefix}.xlsx`);
   await file.saveAs('tmp/purchase-export/compras-ficticias.xlsx');
   const path = await file.path();
   expect(path).toBeTruthy();
   const workbook = await new ExcelJS.Workbook().xlsx.readFile(path!);
-  const sheet = workbook.getWorksheet('Registro de gastos');
+  const sheet = workbook.getWorksheet('Hoja 1');
   expect(sheet).toBeTruthy();
   // Columna 3: Nº Documento, en el orden de la planilla del cliente.
   const exported = sheet!.getColumn(3).values.slice(1).filter((value): value is string => typeof value === 'string');
   for (let i = 0; i < 21; i++) expect(exported).toContain(`${prefix}-${i}`);
+  expect(sheet!.getCell('A2').value).toBeInstanceOf(Date);
+  expect(typeof sheet!.getCell('F2').value).toBe('number');
 });
 
 for (const exit of ['logout', 'expiry-and-account-change'] as const) {
@@ -170,4 +176,30 @@ test('fechas incompletas o invertidas conservan los últimos filtros válidos al
   await expect.poll(() => queries.length).toBe(2);
   expect(queries[1]!.get('dateFrom')).toBe('2026-10-01');
   expect(queries[1]!.get('dateTo')).toBe('2026-10-31');
+});
+
+test('importa la planilla descargada y avisa lo que ya está o no se puede leer', async ({ page }) => {
+  await login(page, 'administrativo');
+  const book = new ExcelJS.Workbook(), sheet = book.addWorksheet('Hoja 1'), number = Number(String(Date.now()).slice(-9));
+  sheet.addRow(['Fecha', 'Documento', 'Nº Documento', 'PROVEEDOR', 'DETALLE', ' Monto ', 'Tipo documento', 'bi', 'Unidad', 'Código del Proyecto', 'Código Contable', 'RUT', 'UNIDAD', 'ITEM', 'Situación de pago']);
+  const row = (offset: number, amount: unknown) => sheet.addRow([new Date('2024-05-06T00:00:00Z'), 'SISTEMA DE COMPRAS', number + offset, 'PROVEEDOR FICTICIO', 'COMPRA IMPORTADA', amount, 'COTIZACIÓN', 'S/N', 270101, '0000000', 420405, null, 'FAMED', null, null]);
+  row(0, 1000); row(1, 2500); row(2, 'sin monto');
+  const file = { name: 'Registro de gastos.xlsx', mimeType: xlsxType, buffer: Buffer.from(await book.xlsx.writeBuffer()) };
+  await page.goto('/administracion/compras');
+  await page.getByRole('link', { name: 'Importar Excel', exact: true }).click();
+  await page.getByLabel('Planilla del Registro de gastos').setInputFiles({ ...file, name: 'notas.txt' });
+  await expect(page.getByRole('alert')).toContainText('Elige una planilla de Excel');
+  await page.getByLabel('Planilla del Registro de gastos').setInputFiles(file);
+  await expect(page.getByText('2 filas no traen situación de pago: quedarán como «Pendiente».')).toBeVisible();
+  await page.getByRole('button', { name: /^Con errores/ }).click();
+  await expect(page.getByRole('table')).toContainText('debe ser un número entero');
+  await page.getByRole('button', { name: 'Importar 2 compras', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Se importaron 2 compras' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver las compras' }).click();
+  await expect(page.getByRole('link', { name: `Abrir la ficha de la compra ${number}` })).toBeVisible();
+  await page.goto('/administracion/compras/importar');
+  await page.getByLabel('Planilla del Registro de gastos').setInputFiles(file);
+  await expect(page.getByRole('button', { name: 'Nada por importar', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: /^Ya registradas/ }).click();
+  await expect(page.getByRole('table')).toContainText(String(number + 1));
 });

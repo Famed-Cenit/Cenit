@@ -10,8 +10,8 @@ import { percent, share } from './charts.js';
 import { accountTileId, accountTone, type PeriodAccount } from '../model/accounts.js';
 import { boardLayout, boardZoom } from './board-layout.js';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
+import { purchasesLabel } from './labels.js';
 
-const purchases = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
 /** Para buscar sin distinguir tildes ni mayúsculas. */
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
 const behavior = (): ScrollBehavior => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -109,7 +109,7 @@ export function AccountsBoard({ accounts, total, scope, month, onClearMonth, sel
     {hasTiles ? <div ref={drag.ref} {...drag.handlers} className={`home-map__plot${drag.scrollable ? ' is-scrollable' : ''}${drag.dragging ? ' is-dragging' : ''}`}>
       {layout && <ul className="home-map__tiles" aria-label="Gasto por cuenta contable" style={{ width: layout.width + behind, height: size!.height, '--map-text': (1 + boardZoom(size!.width)) / 2 } as CSSProperties}>{accounts.map((account, index) => {
         const box = layout.rects[index]!, part = percent(share(account.amount, total));
-        const description = `${account.name}${account.code ? ` (${account.code})` : ''}: ${amountLabel(account.amount)}, ${part} ${scope}, ${purchases(account.count)}`;
+        const description = `${account.name}${account.code ? ` (${account.code})` : ''}: ${amountLabel(account.amount)}, ${part} ${scope}, ${purchasesLabel(account.count)}`;
         const shade = account.code ? accountTone(accounts, index) : null;
         const tone = !shade ? 'home-shade-muted' : shade.dark ? 'home-shade-dark' : 'home-shade-light';
         const match = !needle ? '' : index === target ? ' is-match is-target' : found.includes(index) ? ' is-match' : ' is-dim';
@@ -120,7 +120,7 @@ export function AccountsBoard({ accounts, total, scope, month, onClearMonth, sel
             <span className="home-map__name">{account.name}</span>
             {account.code && <small className="home-map__code">{account.code}</small>}
             <span className="home-map__figures"><b className="home-map__amount">{amountLabel(account.amount)}</b>
-              <small className="home-map__part">{part}<span className="home-map__count"> · {purchases(account.count)}</span></small></span>
+              <small className="home-map__part">{part}<span className="home-map__count"> · {purchasesLabel(account.count)}</span></small></span>
           </button>
         </li>;
       })}</ul>}

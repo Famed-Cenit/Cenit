@@ -7,7 +7,7 @@ import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown'
 import type { DeliveryListItem, DeliveryListResponse } from '@cenit/contracts/assets';
 import { listDeliveries } from '../api/assets.js';
 import { today } from '../model/labels.js';
-import { DataList, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
+import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
 import { dayLabel, groupName, groupRows, monthTitle } from '../../../shared/lib/list-groups.js';
 import { LoadState } from '../components/AssetsUi.js';
 import { DeliverySheet } from '../components/DeliverySheet.js';
@@ -58,7 +58,7 @@ export function Deliveries() {
     { key: 'items', header: 'Bienes y quién recibe', track: 'minmax(0, 1.5fr)', cell: row => <TwoLines
       main={`${row.items.join(', ')}${row.itemCount > row.items.length ? ` y ${row.itemCount - row.items.length} más` : ''}`}
       sub={[row.receiverName, row.receiverUnit ?? 'Sin unidad'].join(' · ')} /> },
-    { key: 'reason', header: 'Motivo', cell: row => <TwoLines main={<span className="data-reason">{row.reason}</span>} /> },
+    { key: 'reason', header: 'Motivo', cell: row => row.annulled ? <StatePill tone="muted" label="Anulada" /> : <TwoLines main={<span className="data-reason">{row.reason}</span>} /> },
     { key: 'number', header: 'N°', track: '104px', rowHeader: true, cell: row => <Link id={deliveryRowId(row.id)} className="data-muted" to={sheet.detail(row.id)}>{row.number}</Link> },
     { key: 'open', header: 'Abrir', headerHidden: true, track: 'var(--data-action)', align: 'center', cell: () => <CaretRightIcon size={16} className="data-muted" aria-hidden="true" /> },
   ];

@@ -10,7 +10,10 @@ describe('nombres de las asignaturas', () => {
   it('corrige la errata del catálogo antiguo en la tarjeta y en la ficha', () => {
     expect(courseTitle('INTERNADO PROFESONAL III')).toBe('Internado profesional III');
     expect(courseLabel('INTERNADO PROFESONAL III')).toBe('Internado profesional III');
-    expect(courseLabel('GEST. DEL RUBRO ALIMENTARIO II')).toBe('Gestión del rubro alimentario II');
+    expect(courseLabel('GEST. DEL RUBRO ALIMENTARIO II')).toBe('Gestión del rubro alim. II');
+    expect(courseTitle('GEST. DEL RUBRO ALIMENTARIO II')).toBe('Gestión del rubro alimentario II');
+    expect(courseLabel('FORMACIÓN GRAL GLOBALIZACIÓN 1')).toBe('Form. gral. globalización 1');
+    expect(courseTitle('AN. QUÍMICO Y SENS DE ALIM I')).toBe('Análisis químico y sensorial de alimentos I');
     expect(courseTitle('CIENCIAS SOCIALES DE LA SALUD')).toBe('Ciencias sociales de la salud');
     expect(courseLabel('INTERNADO PROFESIONAL IV')).toBe('Internado profesional IV');
   });

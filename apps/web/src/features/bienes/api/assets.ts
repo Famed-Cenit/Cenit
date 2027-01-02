@@ -32,10 +32,14 @@ export const listDeliveries = async (filters: Partial<DocumentListQuery>, signal
 export const getDelivery = async (id: string, signal?: AbortSignal) => json<Delivery>(await api(`${base}/deliveries/${id}`, { signal }));
 export const createDelivery = async (input: CreateDelivery) => json<Delivery>(await api(`${base}/deliveries`, send('POST', input)));
 
+export const annulDelivery = async (id: string, reason: string) => json<Delivery>(await api(`${base}/deliveries/${id}/annul`, send('POST', { reason })));
+
 export const listLoans = async (filters: Partial<DocumentListQuery>, signal?: AbortSignal) => await (await api(`${base}/loans${query(filters)}`, { signal })).json() as LoanListResponse;
 export const getLoan = async (id: string, signal?: AbortSignal) => json<Loan>(await api(`${base}/loans/${id}`, { signal }));
 export const createLoan = async (input: CreateLoan) => json<Loan>(await api(`${base}/loans`, send('POST', input)));
 export const returnLoan = async (id: string, input: ReturnLoan) => json<Loan>(await api(`${base}/loans/${id}/return`, send('POST', input)));
+
+export const annulLoan = async (id: string, reason: string) => json<Loan>(await api(`${base}/loans/${id}/annul`, send('POST', { reason })));
 
 export const documentPath = {
   alta: (id: string) => `${base}/${id}/alta.pdf`, delivery: (id: string) => `${base}/deliveries/${id}/pdf`, loan: (id: string) => `${base}/loans/${id}/pdf`,

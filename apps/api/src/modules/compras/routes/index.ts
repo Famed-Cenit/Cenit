@@ -6,9 +6,18 @@ import { ApiError } from '../../../infrastructure/errors.js';
 import { logFailure } from '../../../infrastructure/log.js';
 import type { PurchaseService } from '../services/purchases.js';
 import multipart from '@fastify/multipart';
-import { EXTRACTION_LIMITS, ExtractionResponseSchema, PurchaseProjectParamsSchema, PurchaseProjectSummaryResponseSchema, PurchaseProjectsResponseSchema, PurchaseYearQuerySchema, type PurchaseYearQuery } from '@cenit/contracts/purchases';
+import { Value } from '@sinclair/typebox/value';
+import { IMPORT_LIMITS, ImportPreviewResponseSchema, ImportRequestSchema, ImportResponseSchema, EXTRACTION_LIMITS, ExtractionResponseSchema, PurchaseProjectParamsSchema, PurchaseProjectSummaryResponseSchema, PurchaseProjectsResponseSchema, PurchaseYearQuerySchema, type PurchaseYearQuery } from '@cenit/contracts/purchases';
 import type { PurchaseSheetsRepository } from '../repositories/sheets.js';
 import { ExtractionService } from '../services/extractions.js';
+
+/** Traduce los fallos al recibir un archivo; los errores propios pasan tal cual. */
+function uploadError(error: unknown, tooLarge: string) {
+  if (error instanceof ApiError) return error;
+  const code = (error as { code?: string }).code;
+  if (code === 'FST_REQ_FILE_TOO_LARGE') return new ApiError(413, 'PAYLOAD_TOO_LARGE', tooLarge);
+  return new ApiError(400, 'VALIDATION_ERROR', code && ['FST_FILES_LIMIT', 'FST_FIELDS_LIMIT', 'FST_PARTS_LIMIT'].includes(code) ? 'Sólo se admite un archivo, sin campos adicionales.' : 'Entrada multipart inválida.');
+}
 
 export async function purchaseRoutes(app: FastifyInstance, options: { service: PurchaseService; authenticate: Authenticate; allowedOrigins: string[]; capabilities: PurchaseCapabilities; sheets?: { repository: PurchaseSheetsRepository; spreadsheetId: string }; extraction?: ExtractionService }) {
   await app.register(multipart, { limits: { fileSize: EXTRACTION_LIMITS.maxBytes, files: 1, fields: 0, parts: 1, headerPairs: 30 } });
@@ -70,14 +79,33 @@ export async function purchaseRoutes(app: FastifyInstance, options: { service: P
       if (!image?.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Selecciona un archivo PNG/JPEG.');
       return await (options.extraction ?? new ExtractionService()).extract(image, name, mime, actors.get(request)!, controller.signal);
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === 'FST_REQ_FILE_TOO_LARGE') throw new ApiError(413, 'PAYLOAD_TOO_LARGE', 'El archivo supera 5 MiB.');
-      if (code && ['FST_FILES_LIMIT', 'FST_FIELDS_LIMIT', 'FST_PARTS_LIMIT'].includes(code)) throw new ApiError(400, 'VALIDATION_ERROR', 'Sólo se admite un archivo, sin campos adicionales.');
-      if (!(error instanceof ApiError)) throw new ApiError(400, 'VALIDATION_ERROR', 'Entrada multipart inválida.');
-      throw error;
+      throw uploadError(error, 'El archivo supera 5 MiB.');
     } finally {
       image?.fill(0); request.raw.off('aborted', abort); reply.raw.off('close', closed);
     }
+  });
+  /** Lee la planilla y, al importar, el campo `request` que la acompaña. */
+  async function spreadsheet(request: FastifyRequest) {
+    if (!request.isMultipart()) throw new ApiError(400, 'VALIDATION_ERROR', 'Envía una planilla de Excel en el campo file.');
+    let file: Buffer | undefined, details: unknown;
+    try {
+      for await (const part of request.parts({ limits: { fileSize: IMPORT_LIMITS.maxBytes, files: 1, fields: 1, parts: 2, fieldSize: 128 * 1024 } })) {
+        if (part.type === 'file' && part.fieldname === 'file' && !file) file = await part.toBuffer();
+        else if (part.type === 'field' && part.fieldname === 'request' && !part.valueTruncated) details = JSON.parse(String(part.value));
+        else throw new ApiError(400, 'VALIDATION_ERROR', 'Envía sólo la planilla y su solicitud.');
+      }
+    } catch (error) {
+      throw uploadError(error, 'La planilla supera 5 MB.');
+    }
+    if (!file?.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Selecciona una planilla de Excel.');
+    return { file, details };
+  }
+  app.post('/imports/preview', { onRequest: write, schema: { response: { 200: ImportPreviewResponseSchema, ...errors } } },
+    async request => options.service.previewImport((await spreadsheet(request)).file));
+  app.post('/imports', { onRequest: write, schema: { response: { 200: ImportResponseSchema, ...errors } } }, async request => {
+    const { file, details } = await spreadsheet(request);
+    if (!Value.Check(ImportRequestSchema, details)) throw new ApiError(400, 'VALIDATION_ERROR', 'Revisa la planilla antes de importarla.');
+    return options.service.importSheet(file, details, actors.get(request)!);
   });
   app.post<{ Body: CreatePurchase }>('/', { bodyLimit: 512 * 1024, schema: { body: CreatePurchaseSchema, response: { 200: PurchaseResponseSchema, 201: PurchaseResponseSchema, ...errors } }, onRequest: write }, async (request, reply) => {
     const result = await options.service.create(request.body, actors.get(request)!);
@@ -94,7 +122,7 @@ export async function purchaseRoutes(app: FastifyInstance, options: { service: P
   app.get<{ Querystring: PurchaseListQuery }>('/export.xlsx', { schema: { querystring: PurchaseListQuerySchema, response: errors }, onRequest: access,
     preValidation: async request => {
       const query = request.query as unknown as Record<string, unknown>;
-      query.page ??= 1; query.pageSize ??= 100;
+      query.page ??= 1; query.pageSize ??= 100; query.sort ??= 'dateAsc'; // La planilla va de la compra más antigua a la más reciente.
       if (typeof query.q === 'string') query.q = query.q.trim();
       for (const key of ['page', 'pageSize']) if (typeof query[key] === 'string' && /^[1-9][0-9]*$/.test(query[key])) query[key] = Number(query[key]);
     },
@@ -112,7 +140,7 @@ export async function purchaseRoutes(app: FastifyInstance, options: { service: P
       void file.cleanup().catch(error => logFailure('export_cleanup_failed', error, { requestId: request.id }));
     });
     return reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .header('Content-Disposition', 'attachment; filename="compras.xlsx"')
+      .header('Content-Disposition', 'attachment; filename="Registro de gastos.xlsx"')
       .header('Cache-Control', 'no-store')
       .send(file.stream);
   });

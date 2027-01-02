@@ -127,7 +127,7 @@ it('disponibilidad, Origin exacto, esquema estricto y límite de intentos', asyn
   expect((await request('/google')).json()).toEqual({ data: { enabled: true, clientId } });
   expect((await request('/google/challenge', { purpose: 'login' }, undefined, 'https://foreign.invalid')).statusCode).toBe(403);
   expect((await request('/google/challenge', { purpose: 'login', role: 'administrativo' })).statusCode).toBe(400);
-  for (let i = 0; i < 10; i++) expect((await request('/google/challenge', { purpose: 'login' }, undefined, origin, '198.51.100.44')).statusCode).toBe(200);
+  for (let i = 0; i < 240; i++) expect((await request('/google/challenge', { purpose: 'login' }, undefined, origin, '198.51.100.44')).statusCode).toBe(200);
   expect((await request('/google/challenge', { purpose: 'login' }, undefined, origin, '198.51.100.44')).statusCode).toBe(429);
 });
 it('proveedor apagado no impide el acceso local y no ejecuta Google', async () => {

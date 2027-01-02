@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
@@ -10,7 +10,7 @@ import { SaveNotice } from '../components/SaveNotice.js';
 import { PurchaseReadError } from '../components/PurchaseReadError.js';
 import { PurchaseEditSkeleton } from '../components/PurchaseSkeletons.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
-import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
+import { useGuardedLink, useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { purchaseDetailPath, usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload } from '../model/submit.js';
 import { normalizeDraft } from '../model/normalize.js';
@@ -70,11 +70,7 @@ export function PurchaseEdit() {
   function remember(next: PurchaseDraft, wasSubmitted: boolean, both = conflicts) {
     if (initial.current) snapshot.current = { kind: 'edit', accountId, purchaseId: id, draft: next, initial: initial.current, submitted: wasSubmitted, conflicts: both };
   }
-  function back(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    guard.request(() => navigate(detailPath, { state: { purchasesReturnTo: returnToList } }), event.currentTarget);
-  }
+  const back = useGuardedLink({ purchasesReturnTo: returnToList });
   return <form className="purchase-records purchase-entry admin-fill" noValidate aria-busy={busy} onSubmit={event => {
     event.preventDefault();
     if (!record || !draft || !initial.current || busy || !dirty) return;

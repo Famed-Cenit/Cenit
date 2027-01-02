@@ -46,10 +46,12 @@ export const assetDeliveries = cenit.table('asset_deliveries', {
   id: uuid('id').primaryKey(), operationId: uuid('operation_id').notNull(), year: integer('year').notNull(), number: integer('number').notNull(),
   operationHash: text('operation_hash'),
   deliveredOn: date('delivered_on').notNull(), receiverId: uuid('receiver_id').notNull().references(() => assetPeople.id),
+  annulledAt: timestamp('annulled_at', { withTimezone: true }), annulledBy: uuid('annulled_by').references(() => accounts.id), annulReason: text('annul_reason'),
   reason: text('reason').notNull(), destination: text('destination'), giverName: text('giver_name').notNull(), giverPosition: text('giver_position'), giverUnit: text('giver_unit'), notes: text('notes'),
   createdBy: uuid('created_by').notNull().references(() => accounts.id), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [unique('asset_delivery_operation').on(t.createdBy, t.operationId), unique('asset_delivery_number').on(t.year, t.number),
   check('asset_delivery_folio', sql`${t.number} > 0 AND ${t.year} = extract(year FROM ${t.deliveredOn})`),
+  check('asset_delivery_annulment', sql`(${t.annulledAt} IS NULL AND ${t.annulledBy} IS NULL AND ${t.annulReason} IS NULL) OR (${t.annulledAt} IS NOT NULL AND ${t.annulledBy} IS NOT NULL AND ${t.annulReason} IS NOT NULL)`), optionalText(t.annulReason, 'asset_delivery_annul_reason', 500),
   requiredText(t.reason, 'asset_delivery_reason', 500), requiredText(t.giverName, 'asset_delivery_giver', 200), optionalText(t.notes, 'asset_delivery_notes', 1000),
   ...[t.destination, t.giverPosition, t.giverUnit].map((column, i) => optionalText(column, `asset_delivery_text_${i}`)),
 ]);
@@ -65,12 +67,14 @@ export const assetLoans = cenit.table('asset_loans', {
   operationHash: text('operation_hash'),
   loanedOn: date('loaned_on').notNull(), dueOn: date('due_on'), borrowerId: uuid('borrower_id').notNull().references(() => assetPeople.id),
   location: text('location'), authorizerName: text('authorizer_name').notNull(), authorizerUnit: text('authorizer_unit'), notes: text('notes'),
+  annulledAt: timestamp('annulled_at', { withTimezone: true }), annulledBy: uuid('annulled_by').references(() => accounts.id), annulReason: text('annul_reason'),
   returnedOn: date('returned_on'), returnNote: text('return_note'), returnedBy: uuid('returned_by').references(() => accounts.id),
   createdBy: uuid('created_by').notNull().references(() => accounts.id), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [unique('asset_loan_operation').on(t.createdBy, t.operationId), unique('asset_loan_number').on(t.year, t.number),
   check('asset_loan_folio', sql`${t.number} > 0 AND ${t.year} = extract(year FROM ${t.loanedOn})`),
   check('asset_loan_dates', sql`(${t.dueOn} IS NULL OR ${t.dueOn} >= ${t.loanedOn}) AND (${t.returnedOn} IS NULL OR ${t.returnedOn} >= ${t.loanedOn})`),
   check('asset_loan_return', sql`(${t.returnedOn} IS NULL AND ${t.returnedBy} IS NULL AND ${t.returnNote} IS NULL) OR (${t.returnedOn} IS NOT NULL AND ${t.returnedBy} IS NOT NULL)`),
+  check('asset_loan_annulment', sql`(${t.annulledAt} IS NULL AND ${t.annulledBy} IS NULL AND ${t.annulReason} IS NULL) OR (${t.annulledAt} IS NOT NULL AND ${t.annulledBy} IS NOT NULL AND ${t.annulReason} IS NOT NULL AND ${t.returnedOn} IS NULL)`), optionalText(t.annulReason, 'asset_loan_annul_reason', 500),
   requiredText(t.authorizerName, 'asset_loan_authorizer', 200), optionalText(t.notes, 'asset_loan_notes', 1000), optionalText(t.returnNote, 'asset_loan_return_note', 500),
   ...[t.location, t.authorizerUnit].map((column, i) => optionalText(column, `asset_loan_text_${i}`)),
 ]);
@@ -87,7 +91,8 @@ export const assetEvents = cenit.table('asset_events', {
   deliveryId: uuid('delivery_id').references(() => assetDeliveries.id), loanId: uuid('loan_id').references(() => assetLoans.id),
   createdBy: uuid('created_by').notNull().references(() => accounts.id), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [index('asset_event_asset').on(t.assetId, t.occurredOn),
-  check('asset_event_kind', sql`${t.kind} IN ('alta','entrega','prestamo','devolucion','ubicacion','edicion')`),
-  check('asset_event_links', sql`(${t.kind} = 'entrega') = (${t.deliveryId} IS NOT NULL) AND (${t.kind} IN ('prestamo','devolucion')) = (${t.loanId} IS NOT NULL)`),
+  check('asset_event_kind', sql`${t.kind} IN ('alta','entrega','prestamo','devolucion','ubicacion','edicion','anulacion')`),
+  check('asset_event_links', sql`CASE WHEN ${t.kind} = 'anulacion' THEN (${t.deliveryId} IS NULL) <> (${t.loanId} IS NULL)
+    ELSE (${t.kind} = 'entrega') = (${t.deliveryId} IS NOT NULL) AND (${t.kind} IN ('prestamo','devolucion')) = (${t.loanId} IS NOT NULL) END`),
   optionalText(t.note, 'asset_event_note', 1000), optionalText(t.locationFrom, 'asset_event_location_from'), optionalText(t.locationTo, 'asset_event_location_to'),
 ]);

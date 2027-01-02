@@ -4,6 +4,7 @@ import { Login } from '../features/acceso/pages/Login.js';
 import { Users } from '../features/acceso/pages/Users.js';
 import { Profile, AcademicProfile } from '../features/acceso/pages/Profile.js';
 import { PurchaseCapture } from '../features/compras/pages/PurchaseCapture.js';
+import { PurchaseImport } from '../features/compras/pages/PurchaseImport.js';
 import { Purchases } from '../features/compras/pages/Purchases.js';
 import { PurchaseCreate } from '../features/compras/pages/PurchaseCreate.js';
 import { PurchaseEdit } from '../features/compras/pages/PurchaseEdit.js';
@@ -58,6 +59,7 @@ function AdministrativeArea() {
       <Route path="/administracion/compras" element={<Purchases key={session.account.id} />} />
       <Route path="/administracion/compras/nueva" element={<PurchaseCreate key={session.account.id} />} />
       <Route path="/administracion/compras/captura" element={<PurchaseCapture key={session.account.id} />} />
+      <Route path="/administracion/compras/importar" element={<PurchaseImport key={session.account.id} />} />
       <Route path="/administracion/compras/:id/editar" element={<PurchaseEdit key={session.account.id} />} />
       <Route path="/administracion/compras/:id" element={<Purchases key={session.account.id} />} />
       <Route path="/administracion/personal" element={<Personnel />} />

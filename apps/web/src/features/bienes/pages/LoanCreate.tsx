@@ -45,6 +45,7 @@ export function LoanCreate() {
     if (!borrower) next.borrower = 'Elige a la persona que recibe el préstamo.';
     if (!assets.length) next.assets = 'Agrega el bien que se presta.';
     if (!valid(date)) next.date = 'Indica la fecha del préstamo.';
+    else if (date > today()) next.date = 'El préstamo no puede tener una fecha futura.';
     if (due && !valid(due)) next.due = 'Completa la fecha o déjala en blanco.';
     else if (due && due < date) next.due = 'La devolución no puede ser antes del préstamo.';
     if (!authorizer.trim()) next.authorizer = 'Escribe quién autoriza el préstamo.';

@@ -33,12 +33,12 @@ export function SheetStatusRow({ state, children }: { state: 'loading' | 'ready'
 }
 
 /** Lo de un préstamo en la tarjeta: la fecha que importa a la izquierda; cuánto falta o lleva de atraso, y la acción, a la derecha. */
-export function LoanDue({ dueOn, returnedOn, action }: { dueOn: string | null; returnedOn?: string | null; action?: ReactNode }) {
-  const left = dueOn && !returnedOn ? diasDesdeHoyEnSantiago(dueOn) : null, late = left !== null && left < 0;
+export function LoanDue({ dueOn, returnedOn, annulled = false, action }: { annulled?: boolean; dueOn: string | null; returnedOn?: string | null; action?: ReactNode }) {
+  const left = dueOn && !returnedOn && !annulled ? diasDesdeHoyEnSantiago(dueOn) : null, late = left !== null && left < 0;
   const days = (count: number) => `${count} ${count === 1 ? 'día' : 'días'}`;
-  const status = returnedOn ? 'Devuelto' : left === null ? 'En préstamo' : late ? `${days(-left)} de atraso` : left === 0 ? 'Vence hoy' : `${left === 1 ? 'Queda' : 'Quedan'} ${days(left)}`;
+  const status = annulled ? 'Anulado' : returnedOn ? 'Devuelto' : left === null ? 'En préstamo' : late ? `${days(-left)} de atraso` : left === 0 ? 'Vence hoy' : `${left === 1 ? 'Queda' : 'Quedan'} ${days(left)}`;
   return <>
-    <SheetHighlight label={returnedOn ? 'Devuelto el' : late ? 'Debía volver el' : 'Vuelve el'} value={returnedOn ? displayDate(returnedOn) : dueOn ? displayDate(dueOn) : 'Sin fecha'} />
+    <SheetHighlight label={returnedOn ? 'Devuelto el' : annulled ? 'Debía volver el' : late ? 'Debía volver el' : 'Vuelve el'} value={returnedOn ? displayDate(returnedOn) : dueOn ? displayDate(dueOn) : 'Sin fecha'} />
     <div className="purchase-sheet__pay">
       <p className="purchase-sheet__state">{returnedOn ? <CheckIcon size={14} weight="bold" aria-hidden="true" /> : <span className="purchase-sheet__dot" aria-hidden="true" />}{status}</p>
       {action}

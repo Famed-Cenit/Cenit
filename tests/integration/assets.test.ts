@@ -267,6 +267,13 @@ describe('Bienes: validaciones con mensaje claro', () => {
     expect((await back('2020-01-01')).status).toBe(422);
     expect((await back(today())).status).toBe(200);
   });
+  it('no acepta un préstamo con fecha futura', async () => {
+    const borrower = await newPerson('Persona préstamo futuro'), asset = await newAsset('Bien préstamo futuro');
+    const response = await api('/loans', 'POST', { ...loanBody(borrower.id, [asset.id]), loanedOn: '2999-01-01' });
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.message).toMatch(/fecha futura/);
+    expect((await (await api(`/${asset.id}`)).json()).data.loan).toBeNull();
+  });
   it('rechaza un RUT con dígito verificador inválido al crear a una persona', async () => {
     const response = await api('/people', 'POST', { name: 'Persona RUT inválido', rut: '12.345.678-9', unit: null, position: null });
     expect(response.status).toBe(422);
@@ -307,6 +314,72 @@ describe('Bienes: validaciones con mensaje claro', () => {
   it('presta un solo bien por documento, como el formulario oficial', async () => {
     const borrower = await newPerson('Persona préstamo único');
     expect((await api('/loans', 'POST', loanBody(borrower.id, [randomUUID(), randomUUID()]))).status).toBe(400);
+  });
+});
+
+describe('Bienes: anular entregas y préstamos', () => {
+  const annul = (type: 'deliveries' | 'loans', id: string, reason = 'Se registró por error') => api(`/${type}/${id}/annul`, 'POST', { reason });
+  const deliver = async (receiverId: string, items: unknown[], destination: string | null = null) => {
+    const response = await api('/deliveries', 'POST', { operationId: randomUUID(), receiverId, deliveredOn: today(), reason: 'Prueba', destination, giverName: 'Entrega Ficticio', giverPosition: null, giverUnit: null, notes: null, items });
+    expect(response.status).toBe(201);
+    return (await response.json()).data as { id: string; number: string; items: { assetId: string }[] };
+  };
+  const detail = async (id: string) => (await (await api(`/${id}`)).json()).data;
+
+  it('un préstamo anulado libera el bien, conserva su folio y ya no se descarga ni se devuelve', async () => {
+    const borrower = await newPerson('Persona anulación préstamo'), asset = await newAsset('Bien préstamo anulado', borrower.id);
+    const open = (await (await api('/summary')).json()).data.loans;
+    const loan = (await (await api('/loans', 'POST', loanBody(borrower.id, [asset.id]))).json()).data as { id: string; number: string };
+    expect((await annul('loans', loan.id, '   ')).status).toBe(400);
+    const statuses = (await Promise.all([annul('loans', loan.id), annul('loans', loan.id)])).map(response => response.status).sort();
+    expect(statuses).toEqual([200, 409]);
+    expect((await (await api(`/loans/${loan.id}`)).json()).data).toMatchObject({ status: 'anulado', returnedOn: null, annulment: { reason: 'Se registró por error' } });
+    expect((await (await api('/summary')).json()).data.loans).toBe(open);
+    const current = await detail(asset.id);
+    expect(current).toMatchObject({ loan: null, status: 'asignado', custodian: { id: borrower.id } });
+    expect(current.events.filter((event: { kind: string }) => event.kind === 'anulacion')).toMatchObject([{ note: 'Se registró por error', document: { type: 'loan', number: loan.number } }]);
+    expect((await api(`/loans/${loan.id}/pdf`)).status).toBe(409);
+    expect((await api(`/loans/${loan.id}/return`, 'POST', { returnedOn: today(), note: null })).status).toBe(409);
+    const listed = async (status: string) => (await (await api(`/loans?status=${status}&q=${encodeURIComponent('anulación préstamo')}`)).json());
+    expect((await listed('abierto')).data).toHaveLength(0);
+    expect(await listed('anulado')).toMatchObject({ data: [{ id: loan.id, status: 'anulado' }], counts: { activo: 0, anulado: 1 } });
+    const again = (await (await api('/loans', 'POST', loanBody(borrower.id, [asset.id]))).json()).data as { id: string; number: string };
+    expect(again.number).not.toBe(loan.number);
+    expect((await api(`/loans/${again.id}/return`, 'POST', { returnedOn: today(), note: null })).status).toBe(200);
+    expect((await annul('loans', again.id)).status).toBe(409);
+  });
+
+  it('una entrega anulada devuelve el responsable y la ubicación anteriores, de la más reciente a la más antigua', async () => {
+    const initial = await newPerson('Persona inicial'), first = await newPerson('Persona primera'), second = await newPerson('Persona segunda');
+    const asset = await newAsset('Bien entregado dos veces', initial.id);
+    const one = await deliver(first.id, [{ assetId: asset.id }], 'Sala uno'), two = await deliver(second.id, [{ assetId: asset.id }], 'Sala dos');
+    const blocked = await annul('deliveries', one.id);
+    expect(blocked.status).toBe(409);
+    expect((await blocked.json()).error.code).toBe('ASSET_MOVED');
+    expect((await annul('deliveries', two.id)).status).toBe(200);
+    expect(await detail(asset.id)).toMatchObject({ custodian: { id: first.id }, location: 'Sala uno' });
+    expect((await annul('deliveries', one.id)).status).toBe(200);
+    expect(await detail(asset.id)).toMatchObject({ custodian: { id: initial.id }, location: 'Docencia' });
+    expect((await annul('deliveries', one.id)).status).toBe(409);
+    expect((await api(`/deliveries/${one.id}/pdf`)).status).toBe(409);
+    const list = await (await api(`/deliveries?q=${encodeURIComponent('entregado dos veces')}`)).json();
+    expect(list.data.map((row: { annulled: boolean }) => row.annulled)).toEqual([true, true]);
+  });
+
+  it('no anula una entrega con un préstamo o un cambio de ubicación posterior, y deja sin responsable el bien que nació con ella', async () => {
+    const receiver = await newPerson('Persona entrega con movimientos');
+    const delivery = await deliver(receiver.id, [{ newAsset: { kind: 'equipo', quantity: 1, description: 'Bien nacido en la entrega', brand: null, serialNumber: null, unitValue: null } }]);
+    const id = delivery.items[0]!.assetId;
+    const loan = (await (await api('/loans', 'POST', loanBody(receiver.id, [id]))).json()).data as { id: string };
+    expect((await annul('deliveries', delivery.id)).status).toBe(409);
+    expect((await annul('loans', loan.id)).status).toBe(200);
+    expect((await annul('deliveries', delivery.id)).status).toBe(200);
+    expect(await detail(id)).toMatchObject({ custodian: null, status: 'sin_responsable' });
+    const moved = await newAsset('Bien trasladado'), other = await deliver(receiver.id, [{ assetId: moved.id }]);
+    const { version } = await detail(moved.id);
+    expect((await api(`/${moved.id}/location`, 'POST', { expectedVersion: version, location: 'Otra sala', occurredOn: today(), note: null })).status).toBe(200);
+    expect((await annul('deliveries', other.id)).status).toBe(409);
+    expect((await annul('deliveries', randomUUID())).status).toBe(404);
   });
 });
 

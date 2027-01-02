@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { FunnelSimpleIcon } from '@phosphor-icons/react/dist/csr/FunnelSimple';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import { ImagesIcon } from '@phosphor-icons/react/dist/csr/Images';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
@@ -21,7 +22,7 @@ import { usePageRanges } from '../model/use-page-ranges.js';
 import { Select } from '../../../shared/components/Select.js';
 import { dateLabel, amountLabel, isPaid, unpaidLabel } from '../model/fields.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
-import { periodRange, selectedPeriod } from '../model/list.js';
+import { payments, periodRange, selectedPeriod } from '../model/list.js';
 import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
@@ -45,7 +46,6 @@ function scrollToTop(event: ReactMouseEvent<HTMLButtonElement>) {
 
 
 const labels = { q: 'Buscar compras', unitCode: 'Unidad', projectCode: 'Proyecto', accountingCode: 'Código Contable' };
-const payments = [{ value: '', label: 'Todas', count: 'all' }, { value: PAYMENT_SITUATIONS[0], label: 'Pendientes', count: 'pending' }, { value: PAYMENT_SITUATIONS[1], label: 'Pagadas', count: 'paid' }] as const;
 const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const currentSantiagoYear = () => new Intl.DateTimeFormat('en', { timeZone: 'America/Santiago', year: 'numeric' }).format(new Date());
 type ListView = Pick<PurchaseListQuery, 'sort' | 'pageSize'>;
@@ -76,7 +76,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
   // Un enlace guardado o una eliminación pueden dejar una página que ya no existe: se muestra la última que sí tiene compras.
   useEffect(() => { if (valid && !updating && !query.isError && page > lastPage) setPage(lastPage, true); }, [valid, updating, query.isError, page, lastPage]);
   const leave = (run: () => void) => () => { heading.current?.focus({ preventScroll: true }); run(); };
-  const empty = emptyRegister ? { title: 'Aún no hay compras registradas', text: 'Registra tus capturas de Oracle o la primera compra a mano.' }
+  const empty = emptyRegister ? { title: 'Aún no hay compras registradas', text: 'Registra tus capturas de Oracle, importa tu planilla o anota la primera compra a mano.' }
     : emptyYear ? wholeYear >= currentSantiagoYear() ? { title: `Aún no hay compras en ${wholeYear}`, text: 'Aparecerán aquí cuando registres la primera con Fecha de este año.' } : { title: `No hay compras en ${wholeYear}`, text: 'Elige otro año para ver sus compras.' }
       : { title: 'No encontramos compras con estos filtros', text: searchAllYears ? `Sólo se buscó en ${searchAllYears.year}. Prueba en todos los años o con otro número o código.` : 'Prueba con otro período, número o código.' };
   useEffect(() => {
@@ -328,7 +328,8 @@ export function Purchases() {
   const wholeHistory = { id: 'all', label: 'Todo el historial', detail: 'Todas las compras registradas en Cenit, sin filtros.', filters: {} };
   const exportOptions = Object.keys(filters).length ? [{ id: 'current', label: 'Todos los resultados filtrados', detail: appliedDetail, filters }, wholeHistory] : [wholeHistory];
   return <section className="purchase-records purchase-register"><div className="purchase-page-heading"><div><h1>Registro de compras</h1><p>Una fila por compra, en el mismo orden de tu planilla.</p></div><div className="purchase-heading-actions">
-    <ExportExcel options={exportOptions} sort={sort} />
+    <ExportExcel options={exportOptions} />
+    <Link className="cenit-button" to="/administracion/compras/importar" aria-label="Importar Excel" state={{ purchasesReturnTo: returnTo }}><UploadSimpleIcon size={18} aria-hidden="true" />Importar</Link>
     <Link className="cenit-button" to="/administracion/compras/nueva" state={{ purchasesReturnTo: returnTo }}><PencilSimpleIcon size={16} aria-hidden="true" />Registrar a mano</Link><Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura" state={{ purchasesReturnTo: returnTo }}><ImagesIcon size={18} aria-hidden="true" />Registrar capturas</Link>
   </div></div>
     <form className="purchase-filters" noValidate aria-label="Filtros de solicitudes" onSubmit={event => event.preventDefault()}>

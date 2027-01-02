@@ -23,7 +23,7 @@ const chargeAccount = ({ record, lines }: PurchaseRecord) => lines.find(line => 
   const parts = splitChargeAccount(line.chargeAccount);
   return parts?.unitCode === record.unitCode && parts.projectCode === record.projectCode && parts.accountingCode === record.accountingCode;
 })?.chargeAccount ?? null;
-const source = (record: PurchaseRecord) => record.source === 'image_capture' ? 'Desde una captura revisada' : record.source === 'manual' ? 'Registrada a mano' : 'Registro precargado';
+const source = (record: PurchaseRecord) => record.source === 'image_capture' ? 'Desde una captura revisada' : record.source === 'manual' ? 'Registrada a mano' : record.source === 'spreadsheet' ? 'Importada desde la planilla' : 'Registro precargado';
 
 /**
  * Ficha de una compra: se abre sobre el registro, desde la derecha y con el fondo oscurecido, como el detalle de una asignatura.

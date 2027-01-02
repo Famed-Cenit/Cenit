@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import type { AssetDetail } from '@cenit/contracts/assets';
-import { relocateAsset, returnLoan } from '../api/assets.js';
+import { annulDelivery, annulLoan, relocateAsset, returnLoan } from '../api/assets.js';
 import { today } from '../model/labels.js';
 import { ContextualConfirm } from '../../../shared/components/ContextualConfirm.js';
 import { DateField } from '../../../shared/components/DateField.js';
@@ -40,6 +40,32 @@ export function ReturnLoanButton({ loanId, number, loanedOn, icon = false, prima
         <DateField id={`return-${loanId}`} label="Fecha de devolución" value={date} onValueChange={setDate} onValidationError={setError} /></div>
       <div className="assets-field" style={{ marginTop: 10 }}><label htmlFor={`return-note-${loanId}`}>Observación <small>(opcional)</small></label>
         <input {...noAutofill('return-note')} id={`return-note-${loanId}`} className="cenit-input" value={note} maxLength={500} placeholder="Estado del bien al volver" onChange={event => setNote(event.target.value)} /></div>
+      {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
+    </ContextualConfirm>
+  </>;
+}
+
+/** Anula una entrega o un préstamo registrado por error; pide el motivo, que queda en el historial de cada bien. */
+export function AnnulButton({ type, id, number }: { type: 'delivery' | 'loan'; id: string; number: string }) {
+  const button = useRef<HTMLButtonElement>(null), client = useQueryClient(), delivery = type === 'delivery';
+  const [open, setOpen] = useState(false), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  async function confirm() {
+    if (!reason.trim()) { setError('Escribe por qué se anula.'); return; }
+    setBusy(true); setError('');
+    try {
+      await (delivery ? annulDelivery : annulLoan)(id, reason.trim());
+      await client.invalidateQueries({ queryKey: ['assets'] });
+      setOpen(false); toast.success(delivery ? 'Entrega anulada' : 'Préstamo anulado', { description: delivery ? 'Los bienes volvieron a como estaban antes de esta entrega.' : 'El bien está disponible otra vez.' });
+    } catch (cause) { setError(cause instanceof HttpError ? cause.message : 'No pudimos anular el documento.'); } finally { setBusy(false); }
+  }
+  return <>
+    <button ref={button} type="button" className="cenit-button" onClick={() => { setReason(''); setError(''); setOpen(true); }}>{delivery ? 'Anular entrega' : 'Anular préstamo'}</button>
+    <ContextualConfirm open={open} origin={button.current} wide destructive title={delivery ? `Anular la entrega ${number}` : `Anular el préstamo ${number}`}
+      description={delivery ? 'Úsalo si se registró por error. Los bienes vuelven a su responsable y ubicación anteriores, y el número no se reutiliza. Los que se agregaron con esta entrega siguen en el inventario, sin responsable.'
+        : 'Úsalo si se registró por error. El bien queda disponible y el número no se reutiliza. Si el bien ya volvió, registra su devolución.'}
+      confirmLabel="Anular" cancelLabel="Cancelar" busy={busy} busyLabel="Anulando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
+      <div className="assets-field" style={{ marginTop: 14 }}><label htmlFor={`annul-${id}`}>Motivo</label>
+        <input {...noAutofill('annul-reason')} id={`annul-${id}`} className="cenit-input" value={reason} maxLength={500} placeholder="Por ejemplo: se eligió otra persona" onChange={event => setReason(event.target.value)} /></div>
       {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
     </ContextualConfirm>
   </>;

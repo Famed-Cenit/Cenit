@@ -109,3 +109,30 @@ test('Bienes: una entrega no se guarda con un bien a medio escribir', async ({ p
   await expect(page.locator('#fresh-description')).toBeFocused();
   await expect(page).toHaveURL(/\/entregas\/nueva$/);
 });
+
+test('Bienes: un préstamo registrado por error se anula con su motivo', async ({ page }) => {
+  await login(page, 'administrativo');
+  const suffix = crypto.randomUUID().slice(0, 8), headers = { origin: new URL(page.url()).origin };
+  const post = async (path: string, data: unknown) => (await (await page.request.post(`/api/v1/assets${path}`, { headers, data })).json()).data as { id: string };
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+  const person = await post('/people', { name: `Persona ${suffix}`, rut: null, unit: null, position: null });
+  const asset = await post('', { operationId: crypto.randomUUID(), kind: 'equipo', quantity: 1, description: `Bien ${suffix}`, inventoryNumber: null, brand: null, model: null, serialNumber: null, furnitureType: null, material: null,
+    dimensions: null, area: null, systemPart: false, wallMounted: false, assembled: false, notes: null, purchaseId: null, unitValue: null, location: 'Docencia', custodianId: null, registeredOn: today });
+  const loan = await post('/loans', { operationId: crypto.randomUUID(), borrowerId: person.id, loanedOn: today, dueOn: null, location: null, authorizerName: 'Autoriza Ficticio', authorizerUnit: null, notes: null, assetIds: [asset.id] });
+  await page.goto(`/administracion/bienes/prestamos/${loan.id}`);
+  const sheet = page.locator('dialog.purchase-sheet');
+  await sheet.getByRole('button', { name: 'Anular préstamo', exact: true }).click();
+  const confirm = page.getByRole('alertdialog');
+  await confirm.getByRole('button', { name: 'Anular', exact: true }).click();
+  await expect(confirm.getByRole('alert')).toHaveText('Escribe por qué se anula.');
+  await confirm.getByLabel('Motivo', { exact: true }).fill('Se eligió otra persona');
+  await confirm.getByRole('button', { name: 'Anular', exact: true }).click();
+  await expect(sheet.getByText('Anulado', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Se eligió otra persona', { exact: true })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Descargar|devolución|Anular/ })).toHaveCount(0);
+  await page.goto(`/administracion/bienes/prestamos?estado=anulado&q=${suffix}`);
+  await expect(page.getByRole('button', { name: /^Anulados/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(`Persona ${suffix}`)).toBeVisible();
+  await page.goto(`/administracion/bienes/${asset.id}`);
+  await expect(page.getByText(`Se anuló el préstamo a Persona ${suffix}`, { exact: true })).toBeVisible();
+});

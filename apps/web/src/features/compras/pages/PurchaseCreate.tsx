@@ -10,7 +10,7 @@ import { SaveNotice } from '../components/SaveNotice.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
 import { useAuth } from '../../acceso/model/session.js';
 import { usePurchaseDraft } from '../model/drafts.js';
-import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
+import { useGuardedLink, useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
 import { normalizeDraft } from '../model/normalize.js';
@@ -20,7 +20,7 @@ const fresh = (): PurchaseDraft => { const draft = normalizeDraft(emptyDraft());
 
 export function PurchaseCreate() {
   const snapshot = usePurchaseDraft(), guard = useUnsavedChanges(), client = useQueryClient();
-  const returnTo = usePurchaseReturnTo(), navigate = useNavigate(), accountId = useAuth().session!.account.id;
+  const returnTo = usePurchaseReturnTo(), back = useGuardedLink(), navigate = useNavigate(), accountId = useAuth().session!.account.id;
   const [restored] = useState(() => snapshot.current?.accountId === accountId && snapshot.current.kind === 'create' ? snapshot.current : null);
   const [initial, setInitial] = useState(fresh);
   const [draft, setDraft] = useState<PurchaseDraft>(() => restored?.draft ?? initial);
@@ -61,7 +61,7 @@ export function PurchaseCreate() {
   }
   return <form ref={form} className="purchase-records purchase-entry admin-fill" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); submit(false); }}>
     <div className="purchase-page-heading"><BackTitle to={returnTo} label="Volver al registro" title="Registrar a mano"
-      onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); }}>
+      onClick={back}>
       <p>Los mismos datos de tu planilla. Cenit completa lo que puede a partir de lo que escribes.</p></BackTitle></div>
     {mutation.isError && <SaveNotice><p>{mutation.error.message} Tus datos siguen aquí.</p></SaveNotice>}
     <RecordForm heading="La fila que se guardará" draft={draft} sources={sources} problems={problems} disabled={mutation.isPending} submitted={submitted}

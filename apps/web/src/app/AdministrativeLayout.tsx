@@ -1,6 +1,6 @@
 import { accountRoleLabels } from '@cenit/contracts/auth';
-import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
 import { HouseIcon } from '@phosphor-icons/react/dist/csr/House';
 import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar';
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix';
@@ -9,7 +9,7 @@ import type { Account } from '@cenit/contracts/auth';
 import { SessionWarning } from '../features/acceso/components/SessionWarning.js';
 import { AccountProfileLink } from '../features/acceso/components/AccountProfileLink.js';
 import { usePurchaseReturnTo } from '../features/compras/model/location.js';
-import { useUnsavedChanges } from '../shared/components/UnsavedChanges.js';
+import { useGuardedLink } from '../shared/components/UnsavedChanges.js';
 import { adminTabs, modulesFor } from '../features/acceso/model/modules.js';
 import { rutaBaseBienes, rutaListadoBienes, tituloDeBienes } from '../features/bienes/model/routes.js';
 import { useSidebar } from '../shared/lib/use-sidebar.js';
@@ -27,22 +27,11 @@ const linksFor = (role: Account['role']) => [
   ...modulesFor(role).map(module => ({ to: module.to, label: module.menu, end: false, icon: module.icon })),
   ...(role === 'administrador' ? [{ to: accountsPath, label: 'Administrar', end: false, icon: GearSixIcon }] : []),
 ];
-/** Sigue un enlace del marco avisando antes si hay cambios sin guardar. */
-function useFollow() {
-  const guard = useUnsavedChanges(), navigate = useNavigate();
-  return (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    const target = event.currentTarget;
-    target.focus({ preventScroll: true });
-    guard.request(() => { navigate(target.pathname + target.search); }, target);
-  };
-}
 export function AdministrativeBrand({ role }: { role: Account['role'] }) {
-  return <NavLink to={homeFor(role)} onClick={useFollow()} className="workspace-brand" aria-label="Cenit, inicio administrativo">Cenit<span>Espacio administrativo</span></NavLink>;
+  return <NavLink to={homeFor(role)} onClick={useGuardedLink()} className="workspace-brand" aria-label="Cenit, inicio administrativo">Cenit<span>Espacio administrativo</span></NavLink>;
 }
 export function AdministrativeNavigation({ role }: { role: Account['role'] }) {
-  const follow = useFollow();
+  const follow = useGuardedLink();
   return <nav className="workspace-nav" aria-label="Sistemas administrativos">
     <p className="workspace-eyebrow">Administración</p>
     {linksFor(role).map(({ icon: Icon, ...link }) => <NavLink key={link.to} to={link.to} end={link.end} onClick={follow} className={({ isActive }) => `workspace-nav-item${isActive ? ' workspace-nav-item--active' : ''}`}>
@@ -61,7 +50,7 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   const location = useLocation(), main = useRef<HTMLElement>(null);
   const focusedPath = useRef('');
   const returnTo = usePurchaseReturnTo();
-  const follow = useFollow();
+  const follow = useGuardedLink();
   function revealFocus(target: HTMLElement) {
     if (!target.matches('input, textarea, select, button, summary, a')) return;
     requestAnimationFrame(() => {
@@ -81,6 +70,7 @@ export function AdministrativeLayout({ account, expiresAt, logout, children }: {
   search.delete('project');
   const page = project ? `Proyecto ${project}` : location.pathname === '/administracion/perfil' ? 'Mi perfil' : location.pathname === '/administracion/compras/nueva' ? 'Registrar compra'
     : location.pathname === '/administracion/compras/captura' ? 'Registrar capturas'
+    : location.pathname === '/administracion/compras/importar' ? 'Importar planilla'
     : location.pathname === '/administracion/compras/laboratorio' ? 'Revisar datos'
     : /\/administracion\/compras\/[^/]+\/editar$/.test(location.pathname) ? 'Editar compra'
     : location.pathname.startsWith('/administracion/compras/') ? 'Detalle del registro'

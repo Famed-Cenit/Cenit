@@ -87,14 +87,36 @@ const sourceLabels: [string,string][] = [
   ['INTERN. APS INTERDISCIPLINARIO', 'Internado APS'],
   ['CIENCIAS SOCIALES DE LA SALUD', 'Cs. sociales de la salud'],
   ['GESTIÓN Y PROGRAMAS DE SALUD', 'Gestión y prog. de salud'],
-  ['NUT Y ALIM MATERNO INFANTO-JUV', 'Nut y alim mat. infanto-juv'],
-  ['EC. Y COMERCIALIZACIÓN DE ALIM', 'Ec. y comerc. de alim'],
+  ['INT. A NUTRICIÓN Y DIETÉTICA', 'Intro. a nutrición y dietética'],
+  ['SEG. SOCIAL Y SIST. DE SALUD', 'Seg. social y sist. de salud'],
+  ['FORMACIÓN GENERAL BÁSICA', 'Form. general básica'],
+  ['FORMACIÓN GENERAL VALÓRICA', 'Form. general valórica'],
+  ['FORMACIÓN GENERAL ELECTIVA', 'Form. general electiva'],
+  ['MICROBIOLOGÍA Y PARASITOLOGÍA', 'Microbiol. y parasitología'],
+  ['EV. NUT. ADULTO Y ADULTO MAYOR', 'Ev. nutr.: adulto y mayor'],
+  ['DIAGNO. DE SALUD PARTICIPATIVO', 'Diagnóstico participativo'],
+  ['AN. QUÍMICO Y SENS DE ALIM I', 'Análisis de alimentos I'],
+  ['AN. QUÍMICO Y SENS DE ALIM II', 'Análisis de alimentos II'],
+  ['NUT Y ALIM ADULTO Y ADULTO MAY', 'Nutrición: adulto y mayor'],
+  ['PROD. Y TEC. DE LOS ALIMENTOS', 'Prod. y tec. de alimentos'],
+  ['NUTRICIÓN Y ACTIVIDAD FÍSICA', 'Nutrición y act. física'],
+  ['EV. NUT. MATERNO INFANTO-JUVEN', 'Ev. nutr.: materno infanto-juv.'],
+  ['DIETOTERAPIA ADULTO Y ADULTO M', 'Dietoterapia: adulto y mayor'],
+  ['ADM. EN SALUD Y DEL RUBRO ALIM', 'Adm. en salud y rubro alim.'],
+  ['SEMINARIO DE INVESTIGACIÓN I', 'Seminario de invest. I'],
+  ['SEMINARIO DE INVESTIGACIÓN II', 'Seminario de invest. II'],
+  ['NUT Y ALIM MATERNO INFANTO-JUV', 'Nutrición: materno infanto-juv.'],
+  ['EC. Y COMERCIALIZACIÓN DE ALIM', 'Economía y comercialización'],
+  ['ED. ALIMENTARIA Y NUTRICIONAL', 'Ed. alimentaria y nutricional'],
+  ['GEST. DEL RUBRO ALIMENTARIO I', 'Gestión del rubro alim. I'],
+  ['GEST. DEL RUBRO ALIMENTARIO II', 'Gestión del rubro alim. II'],
+  ['DIETOTERAPIA MATERNO INFATO-JU', 'Dietoterapia: infanto-juvenil'],
 ];
 const academicLocale = 'es-CL';
 const compactLabels = new Map([...labels, ...sourceLabels].map(([name, label]) => [name.toLocaleLowerCase(academicLocale), label]));
 const academicAbbreviations = /\b(?:aps|sct|ucn|i{1,3}|iv|v|vi{1,3}|ix|x)\b/g;
 
-// Nombres del respaldo que llegan abreviados: en la ficha se escriben completos, con las mismas palabras.
+// Nombres del respaldo que llegan abreviados o cortados a 30 letras: la malla muestra el corto y la ficha, el completo.
 const sourceTitles = new Map([
   ['ESTRUCT. Y FUNC. NUTRICIÓN 1', 'Estructura y función de la nutrición 1'],
   ['ESTRUCT. Y FUNC. NUTRICIÓN 2', 'Estructura y función de la nutrición 2'],
@@ -123,7 +145,26 @@ const sourceTitles = new Map([
   ['MO. INTEGR. PRÁCT. PROFESIONAL', 'Módulo integrador práctico profesional'],
   ['PROY. INTERVENCIÓN COMUNITARIA', 'Proyecto de intervención comunitaria'],
   ['INTERN. APS INTERDISCIPLINARIO', 'Internado APS interdisciplinario'],
-  // Errata del catálogo 201810: los internados I, II, IV y V dicen «PROFESIONAL». Los demás nombres abreviados de esa malla no tienen fuente completa.
+  // Malla 201810: no hay una fuente con los nombres completos; se desarrolló cada abreviatura.
+  ['INT. A NUTRICIÓN Y DIETÉTICA', 'Introducción a la nutrición y dietética'],
+  ['FORMACIÓN GRAL GLOBALIZACIÓN 1', 'Formación general globalización 1'],
+  ['FORMACIÓN GRAL GLOBALIZACIÓN 2', 'Formación general globalización 2'],
+  ['FORMACIÓN GRAL GLOBALIZACIÓN 3', 'Formación general globalización 3'],
+  ['SEG. SOCIAL Y SIST. DE SALUD', 'Seguridad social y sistemas de salud'],
+  ['EV. NUT. ADULTO Y ADULTO MAYOR', 'Evaluación nutricional del adulto y adulto mayor'],
+  ['DIAGNO. DE SALUD PARTICIPATIVO', 'Diagnóstico de salud participativo'],
+  ['AN. QUÍMICO Y SENS DE ALIM I', 'Análisis químico y sensorial de alimentos I'],
+  ['AN. QUÍMICO Y SENS DE ALIM II', 'Análisis químico y sensorial de alimentos II'],
+  ['NUT Y ALIM ADULTO Y ADULTO MAY', 'Nutrición y alimentación del adulto y adulto mayor'],
+  ['PROD. Y TEC. DE LOS ALIMENTOS', 'Producción y tecnología de los alimentos'],
+  ['EV. NUT. MATERNO INFANTO-JUVEN', 'Evaluación nutricional materno infanto-juvenil'],
+  ['DIETOTERAPIA ADULTO Y ADULTO M', 'Dietoterapia del adulto y adulto mayor'],
+  ['ADM. EN SALUD Y DEL RUBRO ALIM', 'Administración en salud y del rubro alimentario'],
+  ['NUT Y ALIM MATERNO INFANTO-JUV', 'Nutrición y alimentación materno infanto-juvenil'],
+  ['EC. Y COMERCIALIZACIÓN DE ALIM', 'Economía y comercialización de alimentos'],
+  ['ED. ALIMENTARIA Y NUTRICIONAL', 'Educación alimentaria y nutricional'],
+  ['DIETOTERAPIA MATERNO INFATO-JU', 'Dietoterapia materno infanto-juvenil'],
+  // Errata de la misma malla: los internados I, II, IV y V dicen «PROFESIONAL».
   ['INTERNADO PROFESONAL III', 'Internado profesional III'],
   ['GEST. DEL RUBRO ALIMENTARIO I', 'Gestión del rubro alimentario I'],
   ['GEST. DEL RUBRO ALIMENTARIO II', 'Gestión del rubro alimentario II'],

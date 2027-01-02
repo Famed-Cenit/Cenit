@@ -53,3 +53,13 @@ test('una regla de malla anidada sin límite se rechaza antes de validarla', asy
   await app.close();
   expect(save).not.toHaveBeenCalled(); expect(log).not.toHaveBeenCalled();
 });
+
+test('toda respuesta lleva las protecciones del navegador; HSTS sólo con HTTPS', async () => {
+  for (const cookieSecure of [true, false]) {
+    const app = build({ authenticate: undefined, auth: { service: {}, config: { cookieSecure, allowedOrigins: [origin] } } as unknown as Options['auth'] });
+    const { headers } = await app.inject({ url: '/api/v1/inexistente' });
+    expect(headers).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' });
+    expect(headers['strict-transport-security']).toBe(cookieSecure ? 'max-age=31536000' : undefined);
+    await app.close();
+  }
+});

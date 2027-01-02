@@ -42,7 +42,15 @@ export function crearAplicacionApi(options: { repositorioAcademico: AcademicRead
   }));
   const trustProxy = trustedProxyAddresses.size ? (address: string, hop: number) => hop === 0 && trustedProxyAddresses.has(normalizeAddress(address)) : false;
   const app = Fastify({ bodyLimit: 128 * 1024, trustProxy, genReqId: () => randomUUID(), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
-  app.addHook('onSend', async (request, reply) => { reply.header('X-Request-Id', request.id); reply.header('Cache-Control', 'no-store'); });
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('X-Request-Id', request.id); reply.header('Cache-Control', 'no-store');
+    // Protecciones del navegador para páginas, datos y archivos, sea cual sea el proxy que los publique.
+    reply.header('X-Content-Type-Options', 'nosniff'); reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // Sólo con HTTPS: la cookie segura es la señal de que la instalación lo usa.
+    if (options.auth?.config.cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000');
+  });
   app.setErrorHandler((error: Error & { validation?: unknown; code?: string }, request, reply) => {
     let status = 500; let code = 'INTERNAL_ERROR'; let message = 'No fue posible completar la solicitud.';
     if (error instanceof ApiError) { status = error.status; code = error.code; message = error.message; }
