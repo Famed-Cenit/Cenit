@@ -5,6 +5,7 @@ import { PersonnelPdfErrorsSchema } from '@cenit/contracts';
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { HttpError } from '../../../shared/lib/http.js';
+import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { useAuth } from '../../acceso/model/session.js';
 import { printPdf } from '../model/pdf.js';
 
@@ -25,8 +26,9 @@ export function usePersonnelPdf({ request, fileName, printTitle, onFieldErrors }
   useLayoutEffect(() => () => { abortRef.current?.abort(); }, [status, session?.account.id]);
 
   const client = useQueryClient();
+  /** Devuelve `true` cuando el documento quedó listo. */
   async function run(next: PdfAction) {
-    if (busy.current) return;
+    if (busy.current) return false;
     setMessage('');
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -47,13 +49,15 @@ export function usePersonnelPdf({ request, fileName, printTitle, onFieldErrors }
         document.body.append(link); link.click(); link.remove();
         window.setTimeout(() => { controller.signal.removeEventListener('abort', revoke); revoke(); }, 60_000);
       }
+      return true;
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (error instanceof HttpError && error.status === 422 && Value.Check(PersonnelPdfErrorsSchema, error.body) && onFieldErrors(error.body.error.fields)) {
         setMessage('Revisa los campos indicados. El formulario conserva tus datos.');
-        return;
+        return false;
       }
       setMessage(error instanceof HttpError ? `${error.message} El formulario conserva tus datos.` : 'No pudimos preparar el documento. El formulario conserva tus datos.');
+      return false;
     } finally { busy.current = false; setAction(null); }
   }
 
@@ -62,7 +66,12 @@ export function usePersonnelPdf({ request, fileName, printTitle, onFieldErrors }
   return { action, busy, message, setMessage, run, abort, cancel };
 }
 
-export function PdfActions({ pdf }: { pdf: ReturnType<typeof usePersonnelPdf> }) {
+/** Aviso de la descarga o la impresión; va donde está la vista de la persona: junto a los botones o sobre el formulario. */
+export function PdfMessage({ message }: { message: string }) {
+  return message ? <div className="personnel-print-error"><StatusNotice kind="error" title="El documento no quedó listo" message={message} /></div> : null;
+}
+
+export function PdfActions({ pdf }: { pdf: { action: PdfAction | null; run: (action: PdfAction) => Promise<unknown>; cancel: () => void } }) {
   const downloading = pdf.action === 'download', printing = pdf.action === 'print';
   return <div className="personnel-download__actions">
     <button type="button" className={`cenit-button${printing ? ' cenit-button--quiet' : ''}`} onClick={printing ? pdf.cancel : () => { void pdf.run('download'); }} disabled={downloading} aria-busy={downloading}>

@@ -7,7 +7,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { assetDeliveryEntries, assetDeliveryForm, maxDeliveryItems, type AssetKind, type AssetListItem, type DeliveryItemInput, type Person } from '@cenit/contracts/assets';
 import { createDelivery, getAsset, listAssets, listPeople } from '../api/assets.js';
 import { kindOrder, kinds, today } from '../model/labels.js';
-import { BackLink, DateBlock, TextField, assetOptionValues, focusFirstError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
+import { BackLink, DateBlock, TextField, assetOptionValues, focusFirstError, lengthError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
 import { AssetPicker, PersonPicker } from '../components/Pickers.js';
 import { FormPreview, ItemsTable, overflowMessage, type DocItem } from '../components/Documents.js';
 import template from '../components/delivery-template.png';
@@ -35,6 +35,7 @@ export function DeliveryCreate() {
   const [reason, setReason] = useState(''), [date, setDate] = useState(today()), [destination, setDestination] = useState('');
   const [giver, setGiver] = useState(account?.name ?? ''), [giverPosition, setGiverPosition] = useState(''), [giverUnit, setGiverUnit] = useState('Facultad de Medicina'), [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}), [failure, setFailure] = useState(''), [busy, setBusy] = useState(false), [overflow, setOverflow] = useState<string[]>([]);
+  const [receiverPending, setReceiverPending] = useState(false), [preloaded, setPreloaded] = useState(''), [saved, setSaved] = useState(false);
   const operation = useRef(crypto.randomUUID()), loaded = useRef(false);
   const options = useAssetFormOptions();
   const locations = options?.locations ?? [];
@@ -46,31 +47,40 @@ export function DeliveryCreate() {
   const fromPerson = useQuery({ queryKey: ['assets', 'people', 'all'], queryFn: ({ signal }) => listPeople({}, signal), enabled: !!from });
   useEffect(() => {
     if (loaded.current) return;
-    if (presetAsset.data && !presetAsset.data.loan) { loaded.current = true; setLines([{ key: presetAsset.data.id, asset: presetAsset.data }]); }
-    if (fromAssets.data) { loaded.current = true; setLines(fromAssets.data.data.filter(asset => !asset.loan).slice(0, maxDeliveryItems).map(asset => ({ key: asset.id, asset }))); }
+    const load = (assets: AssetListItem[]) => { loaded.current = true; setLines(assets.map(asset => ({ key: asset.id, asset }))); setPreloaded(assets.map(asset => asset.id).join()); };
+    if (presetAsset.data && !presetAsset.data.loan) load([presetAsset.data]);
+    if (fromAssets.data) load(fromAssets.data.data.filter(asset => !asset.loan).slice(0, maxDeliveryItems));
   }, [presetAsset.data, fromAssets.data]);
   const previous = from ? fromPerson.data?.find(person => person.id === from) : undefined;
   const onLoanCount = fromAssets.data?.data.filter(asset => asset.loan).length ?? 0;
   const pending = Math.max(0, (fromAssets.data?.data.filter(asset => !asset.loan).length ?? 0) - maxDeliveryItems);
   const full = lines.length >= maxDeliveryItems;
-  const dirty = !!receiver || !!reason || (!preset && !from && lines.length > 0) || !!fresh;
+  // Los bienes cargados desde una ficha no cuentan como cambio; quitarlos o agregar otros, sí.
+  const fields = JSON.stringify([reason, date, destination, giver, giverPosition, giverUnit, notes]), [initial] = useState(fields);
+  const dirty = !saved && (fields !== initial || !!receiver || receiverPending || !!fresh || lines.map(line => line.key).join() !== preloaded);
   useProtectUnsavedChanges(dirty && !busy, busy, useCallback(() => {}, []));
   const items = lines.map(toItem);
 
   function addFresh() {
     if (!fresh?.description.trim()) { setErrors({ ...errors, fresh: 'Escribe la descripción del bien.' }); return; }
+    if (lengthError(fresh.description, 500) || lengthError(fresh.brand) || lengthError(fresh.serialNumber, 120)) { setErrors({ ...errors, fresh: 'Acorta el texto marcado.' }); return; }
     if (!/^[1-9]\d{0,3}$/.test(fresh.quantity.trim())) { setErrors({ ...errors, fresh: 'La cantidad debe ser un número entre 1 y 9999.' }); return; }
     setLines([...lines, { key: crypto.randomUUID(), fresh }]); setFresh(null); setErrors({ ...errors, fresh: '', items: '' });
   }
   async function submit() {
     const next: Record<string, string> = {};
     if (!receiver) next.receiver = 'Elige a la persona que recibe.';
-    if (!lines.length) next.items = 'Agrega al menos un bien.';
+    // Un bien a medio escribir quedaría fuera del acta sin que nadie lo note.
+    if (fresh) next.fresh = 'Este bien aún no está en la entrega. Elige «Agregar a la entrega» o «Cancelar».';
+    else if (!lines.length) next.items = 'Agrega al menos un bien.';
     if (!reason.trim()) next.reason = 'Escribe el motivo de la entrega.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) next.date = 'Indica la fecha de entrega.';
     if (!giver.trim()) next.giver = 'Escribe quién entrega.';
+    for (const [key, value, max] of [['reason', reason, 500], ['giver', giver, 200], ['destination', destination], ['giverPosition', giverPosition], ['giverUnit', giverUnit], ['notes', notes, 1000]] as [string, string, number?][]) {
+      const problem = lengthError(value, max); if (problem) next[key] = problem;
+    }
     setErrors(next); setFailure('');
-    if (Object.keys(next).length) { setFailure(missingMessage(Object.keys(next).length)); focusFirstError(); return; }
+    if (Object.keys(next).length) { setFailure(next.fresh && Object.keys(next).length === 1 ? next.fresh : missingMessage(Object.keys(next).length)); if (Object.keys(next)[0] === 'fresh') document.getElementById('fresh-description')?.focus(); else focusFirstError(); return; }
     // El acta firmada no se puede corregir después: sólo se guarda si todo cabe en el formato.
     if (overflow.length) { setFailure(overflowMessage(overflow)); return; }
     setBusy(true);
@@ -82,7 +92,7 @@ export function DeliveryCreate() {
           : { newAsset: { kind: line.fresh!.kind, quantity: Number(line.fresh!.quantity), description: line.fresh!.description.trim(), brand: nullable(line.fresh!.brand), serialNumber: nullable(line.fresh!.serialNumber), unitValue: line.fresh!.unitValue || null } }),
       });
       await client.invalidateQueries({ queryKey: ['assets'] });
-      setReceiver(null); setReason(''); setLines([]);
+      setSaved(true);
       toast.success(`Entrega N° ${delivery.number} guardada`, { description: 'Descarga el acta para imprimirla y firmarla.' });
       guard.leave(() => navigate(enlaceBienes('fichaEntrega', delivery.id), { replace: true }));
     } catch (cause) { setFailure(cause instanceof HttpError ? cause.message : 'No pudimos guardar la entrega. Tus datos siguen en el formulario.'); } finally { setBusy(false); }
@@ -98,7 +108,7 @@ export function DeliveryCreate() {
         {presetAsset.data?.loan && <div style={{ marginBottom: 18 }}><StatusNotice kind="warning" title="Este bien está en préstamo" message="Registra su devolución antes de entregarlo a otra persona." /></div>}
         <form className="assets-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
           <fieldset><legend>1. ¿Quién recibe?</legend>
-            <PersonPicker id="delivery-receiver" label="Persona que recibe" value={receiver} onChange={person => { setReceiver(person); setErrors({ ...errors, receiver: '' }); }} error={errors.receiver} />
+            <PersonPicker id="delivery-receiver" label="Persona que recibe" value={receiver} onChange={person => { setReceiver(person); setErrors({ ...errors, receiver: '' }); }} error={errors.receiver} onPending={setReceiverPending} />
           </fieldset>
           <fieldset><legend>2. ¿Qué bienes se entregan?</legend>
             <AssetPicker id="delivery-asset" label="Agregar un bien del inventario" disabled={full} exclude={lines.flatMap(line => line.asset ? [line.asset.id] : [])} error={errors.items}
@@ -111,27 +121,27 @@ export function DeliveryCreate() {
               <div className="assets-grid assets-grid--3">
                 <div className="assets-field"><span style={{ color: 'var(--color-ink-label)', fontSize: 13, fontWeight: 500 }}>Tipo</span>
                   <Select label="Tipo de bien" className="cenit-select-trigger" value={fresh.kind} onValueChange={kind => setFresh({ ...fresh, kind: kind as AssetKind })} options={kindOrder.map(value => ({ value, label: kinds[value].label }))} /></div>
-                <TextField id="fresh-description" label="Descripción" value={fresh.description} onChange={description => setFresh({ ...fresh, description })} suggestions={assetOptionValues(options, fresh.kind, 'description')} />
+                <TextField id="fresh-description" label="Descripción" max={500} value={fresh.description} onChange={description => { setFresh({ ...fresh, description }); setErrors({ ...errors, fresh: '' }); }} suggestions={assetOptionValues(options, fresh.kind, 'description')} />
                 <TextField id="fresh-quantity" label="Cantidad" value={fresh.quantity} inputMode="numeric" onChange={quantity => setFresh({ ...fresh, quantity })} />
                 <TextField id="fresh-brand" label="Marca" optional value={fresh.brand} onChange={brand => setFresh({ ...fresh, brand })} suggestions={assetOptionValues(options, fresh.kind, 'brand')} />
-                <TextField id="fresh-serial" label="Número de serie" optional value={fresh.serialNumber} onChange={serialNumber => setFresh({ ...fresh, serialNumber })} />
+                <TextField id="fresh-serial" max={120} label="Número de serie" optional value={fresh.serialNumber} onChange={serialNumber => setFresh({ ...fresh, serialNumber })} />
                 <ValueField id="fresh-value" value={fresh.unitValue} date={date} onChange={unitValue => setFresh({ ...fresh, unitValue })} />
               </div>
               {errors.fresh && <p className="assets-error" role="alert">{errors.fresh}</p>}
-              <div><button type="button" className="cenit-button" onClick={addFresh}>Agregar a la entrega</button><button type="button" className="cenit-button cenit-button--quiet" onClick={() => setFresh(null)}>Cancelar</button></div>
+              <div><button type="button" className="cenit-button" onClick={addFresh}>Agregar a la entrega</button><button type="button" className="cenit-button cenit-button--quiet" onClick={() => { setFresh(null); setErrors({ ...errors, fresh: '' }); }}>Cancelar</button></div>
             </div> : !full && <button type="button" className="cenit-button cenit-button--quiet assets-add-row" onClick={() => setFresh({ kind: 'accesorio', quantity: '1', description: '', brand: '', serialNumber: '', unitValue: '' })}>
               <PlusIcon size={15} aria-hidden="true" />Agregar un bien que no está en el inventario</button>}
           </fieldset>
           <fieldset><legend>3. Detalle de la entrega</legend>
             <div className="assets-grid">
-              <TextField id="delivery-reason" label="Motivo" wide value={reason} onChange={value => { setReason(value); setErrors({ ...errors, reason: '' }); }} error={errors.reason} placeholder="Por ejemplo: Para uso asistencial docente." />
+              <TextField id="delivery-reason" max={500} label="Motivo" wide value={reason} onChange={value => { setReason(value); setErrors({ ...errors, reason: '' }); }} error={errors.reason} placeholder="Por ejemplo: Para uso asistencial docente." />
               <DateBlock id="delivery-date" label="Fecha de entrega" value={date} onChange={value => { setDate(value); setErrors({ ...errors, date: '' }); }} error={errors.date} />
               <TextField id="delivery-destination" label="Nueva ubicación" optional value={destination} onChange={setDestination} suggestions={[...new Set([...(receiver?.unit ? [receiver.unit] : []), ...locations])]}
                 hint={receiver?.unit ? `Si la dejas en blanco, los bienes conservan su ubicación actual. Unidad de quien recibe: ${receiver.unit}.` : 'Si la dejas en blanco, los bienes conservan su ubicación actual.'} />
-              <TextField id="delivery-giver" label="Entrega (nombre)" value={giver} onChange={setGiver} error={errors.giver} suggestions={[...new Set(givers.map(person => person.name))]} />
+              <TextField id="delivery-giver" max={200} label="Entrega (nombre)" value={giver} onChange={setGiver} error={errors.giver} suggestions={[...new Set(givers.map(person => person.name))]} />
               <TextField id="delivery-giver-position" label="Cargo de quien entrega" optional value={giverPosition} onChange={setGiverPosition} suggestions={[...new Set(giverDetails.flatMap(person => person.position ? [person.position] : []))]} />
               <TextField id="delivery-giver-unit" label="Unidad de quien entrega" optional value={giverUnit} onChange={setGiverUnit} suggestions={[...new Set(giverDetails.flatMap(person => person.unit ? [person.unit] : []))]} />
-              <TextField id="delivery-notes" label="Observaciones" optional textarea wide value={notes} onChange={setNotes} />
+              <TextField id="delivery-notes" max={1000} label="Observaciones" optional textarea wide value={notes} onChange={setNotes} />
             </div>
           </fieldset>
           <div className="assets-footer">

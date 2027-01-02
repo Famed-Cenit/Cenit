@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, parsePath, useNavigate } from 'react-router';
+import { Link, parsePath } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ImagesIcon } from '@phosphor-icons/react/dist/csr/Images';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { draftFromExtraction, emptyDraft, recordDateFromFileName, type CaptureDateSource, type ContractProblem, type RecordSources } from '@cenit/contracts/purchases';
-import { createPurchase, extractPurchase } from '../api/purchases.js';
+import { createPurchase, errorCode, extractPurchase } from '../api/purchases.js';
 import { CaptureLens } from '../components/CaptureLens.js';
 import { CapturePreview } from '../components/CapturePreview.js';
 import { RecordForm } from '../components/RecordForm.js';
+import { SaveNotice } from '../components/SaveNotice.js';
 import { useAuth } from '../../acceso/model/session.js';
 import { usePurchaseDraft, type CaptureItem } from '../model/drafts.js';
-import { useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
+import { useGuardedLink, useProtectUnsavedChanges, useUnsavedChanges } from '../../../shared/components/UnsavedChanges.js';
 import { usePurchaseReturnTo } from '../model/location.js';
 import { inspectCapture } from '../model/capture-file.js';
 import { captureSourcePath, oracleSourcePath } from '../model/fields.js';
@@ -23,13 +25,18 @@ import { companyName } from '../../../shared/lib/text-case.js';
 import { payloadProblems, preparePayload, todayInSantiago } from '../model/submit.js';
 import { normalizeDraft } from '../model/normalize.js';
 import { BackTitle } from '../../../shared/components/BackTitle.js';
-import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
+import { DropPanel, useFileDrop } from '../components/FileDrop.js';
 import '../records.css';
 import '../capture.css';
 
 const pending = (item: CaptureItem) => item.status !== 'saved';
+/** La fila ya se puede ver, pero le falta algo para guardarse (por ejemplo, recién se empezó a completar a mano). */
+const incomplete = (item: CaptureItem) => (item.status === 'ready' || (item.status === 'failed' && item.manual)) && payloadProblems(preparePayload(item.draft)).length > 0;
+const readProblem = (problem: unknown) => errorCode(problem) === 'EXTRACTION_UNAVAILABLE'
+  ? 'La lectura automática no está disponible en este momento. Completa la compra a mano mirando la imagen, o vuelve a intentarlo más tarde.'
+  : problem instanceof Error ? problem.message : 'No se pudo leer la captura.';
 const statusText = (item: CaptureItem) => item.status === 'saved' ? 'Guardada' : item.status === 'waiting' ? 'En espera' : item.status === 'reading' ? 'Leyendo la captura…'
-  : item.status === 'failed' && !item.manual ? 'No se pudo leer' : 'Lista para guardar';
+  : item.status === 'failed' && !item.manual ? 'No se pudo leer' : incomplete(item) ? 'Faltan datos' : 'Lista para guardar';
 function manualDraft(file: File) {
   const draft = normalizeDraft(emptyDraft()), namedDate = recordDateFromFileName(file.name);
   draft.record.recordDate = namedDate ?? todayInSantiago();
@@ -40,19 +47,20 @@ function manualDraft(file: File) {
 
 export function PurchaseCapture() {
   const snapshot = usePurchaseDraft(), accountId = useAuth().session!.account.id, client = useQueryClient();
-  const guard = useUnsavedChanges(), returnTo = usePurchaseReturnTo(), navigate = useNavigate();
+  const guard = useUnsavedChanges(), returnTo = usePurchaseReturnTo();
   const returnSearch = parsePath(returnTo).search;
   const [restored] = useState(() => snapshot.current?.accountId === accountId && snapshot.current.kind === 'capture' ? snapshot.current : null);
   // Una lectura interrumpida (recarga de la vista o cambio de pestaña) vuelve a la cola de espera.
   const [items, setItems] = useState<CaptureItem[]>(() => (restored?.items ?? []).map(item => item.status === 'reading' ? { ...item, status: 'waiting' } : item));
   const [selected, setSelected] = useState<string | null>(restored?.selected ?? null);
   const [problems, setProblems] = useState<ContractProblem[]>([]);
-  const [notice, setNotice] = useState(''), [adding, setAdding] = useState(false), [dragging, setDragging] = useState(false), [activePath, setActivePath] = useState('');
-  const input = useRef<HTMLInputElement>(null), workspace = useRef<HTMLDivElement>(null);
+  const [notice, setNotice] = useState(''), [adding, setAdding] = useState(false), [activePath, setActivePath] = useState('');
+  const workspace = useRef<HTMLDivElement>(null);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef<'move' | 'reading' | null>(null);
   const controllers = useRef(new Map<string, AbortController>()), urls = useRef(new Map<string, string>()), active = useRef(true);
   const url = (item: CaptureItem) => { let value = urls.current.get(item.key); if (!value) { value = URL.createObjectURL(item.file); urls.current.set(item.key, value); } return value; };
+  const shown = (item: CaptureItem) => ({ file: item.file, url: url(item), width: item.width, height: item.height });
   const change = (key: string, patch: Partial<CaptureItem>) => setItems(list => list.map(item => item.key === key ? { ...item, ...patch } : item));
 
   useEffect(() => { active.current = true; return () => {
@@ -74,7 +82,7 @@ export function PurchaseCapture() {
       change(next.key, { ...read, draft: normalizeDraft(read.draft), status: 'ready', extraction: result, manual: false });
     }).catch((problem: unknown) => {
       if (!active.current || controller.signal.aborted) return;
-      change(next.key, { status: 'failed', error: problem instanceof Error ? problem.message : 'No se pudo leer la captura.' });
+      change(next.key, { status: 'failed', error: readProblem(problem) });
     }).finally(() => controllers.current.delete(next.key));
   }, [items]);
 
@@ -162,22 +170,16 @@ export function PurchaseCapture() {
     field?.focus();
   }
   const regions = useMemo(() => current?.extraction?.data.regions ?? [], [current?.extraction]);
-  const picker = <input hidden ref={input} type="file" multiple accept="image/png,image/jpeg" aria-label="Capturas de las solicitudes de compra"
-    onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; void add(files); }} />;
-  const dropProps = { onDragOver: (event: React.DragEvent) => { event.preventDefault(); setDragging(true); },
-    onDragLeave: (event: React.DragEvent) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); },
-    onDrop: (event: React.DragEvent) => { event.preventDefault(); setDragging(false); void add(Array.from(event.dataTransfer.files)); } };
-  const back = { to: returnTo, label: 'Volver al registro', onClick: (event: React.MouseEvent<HTMLAnchorElement>) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); guard.request(() => navigate(returnTo), event.currentTarget); } };
+  const drop = useFileDrop({ label: 'Capturas de las solicitudes de compra', accept: 'image/png,image/jpeg', multiple: true, onFiles: files => void add(files) });
+  const back = { to: returnTo, label: 'Volver al registro', onClick: useGuardedLink() };
   const alert = notice && <p className="capture-notice" role="alert"><WarningCircleIcon size={18} aria-hidden="true" /><span>{notice}</span>
     <button type="button" className="cenit-button cenit-button--icon cenit-button--quiet" aria-label="Cerrar el aviso" onClick={() => setNotice('')}><XIcon size={14} aria-hidden="true" /></button></p>;
 
   if (!items.length) return <section className="purchase-records capture-start admin-fill">
-    {picker}
+    {drop.picker}
     <BackTitle {...back} title="Registrar capturas"><p>Sube las capturas de Oracle de las compras que aprobaste. Cenit lee cada una y tú las revisas antes de guardar. Las imágenes no se guardan: de cada compra queda sólo su fila.</p></BackTitle>
     {alert}
-    {/* Toda la zona abre el selector; el teclado usa el botón, cuyo clic llega hasta aquí. */}
-    <EmptyPanel className={`capture-panel-drop${dragging ? ' is-over' : ''}`} {...dropProps}
-      onClick={event => { if (!adding && !(event.target as Element).closest('a, li')) input.current?.click(); }}
+    <DropPanel drop={drop} busy={adding}
       icon={<ImagesIcon size={26} aria-hidden="true" />}
       title={adding ? 'Revisando las imágenes…' : 'Arrastra aquí tus capturas'}
       text={<>Puedes soltar varias a la vez.<br />PNG o JPG, hasta 5 MB cada una.</>}
@@ -185,17 +187,16 @@ export function PurchaseCapture() {
         <button type="button" className="cenit-button cenit-button--primary" disabled={adding}><PlusIcon size={16} weight="bold" aria-hidden="true" />Elegir capturas</button>
         <Link className="cenit-button" to="/administracion/compras/nueva" state={{ purchasesReturnTo: returnTo }}>Registrar a mano</Link>
       </>}
-      footer={<ol className="cenit-panel__cards capture-tips">
-        <li><b>1</b><span><strong>Saca la captura completa</strong>Desde el título de la solicitud hasta la cuenta de cargo.</span></li>
-        <li><b>2</b><span><strong>Súbelas todas juntas</strong>Cenit llena la fila de cada compra mientras sigues trabajando.</span></li>
-        <li><b>3</b><span><strong>Revisa y guarda</strong>Una por una; con Enter pasas a la siguiente.</span></li>
-      </ol>} />
+      steps={[{ title: 'Saca la captura completa', text: 'Desde el título de la solicitud hasta la cuenta de cargo.' },
+        { title: 'Súbelas todas juntas', text: 'Cenit llena la fila de cada compra mientras sigues trabajando.' },
+        { title: 'Revisa y guarda', text: 'Una por una; con Enter pasas a la siguiente.' }]} />
   </section>;
 
   return <form className="purchase-records capture-queue-page cenit-page-enter admin-fill" noValidate aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); save(); }}>
-    {picker}
+    {drop.picker}
     <div className="purchase-page-heading"><div className="capture-title"><BackTitle {...back} title="Registrar capturas" />
-      {unsaved.length > 0 && current && <span className="capture-title__progress">{position} de {items.length}</span>}</div>
+      {unsaved.length > 0 && current && <span className="capture-title__progress">{position} de {items.length}</span>}
+      {current && pending(current) && (current.status === 'ready' || current.manual) && Object.values(current.sources).includes('suggested') && <span className="capture-title__legend">En azul: sugerido por Cenit</span>}</div>
       {current && pending(current) && <div className="purchase-heading-actions">
         <button className="cenit-button" type="button" disabled={mutation.isPending} onClick={event => remove(current, event.currentTarget)}>Cancelar</button>
         <button className="cenit-button cenit-button--primary" type="submit" disabled={mutation.isPending || (current.status !== 'ready' && !current.manual)}>
@@ -204,16 +205,16 @@ export function PurchaseCapture() {
     </div>
     {alert}
     <div className="capture-queue" ref={workspace}>
-      <nav className="capture-queue__list" aria-label="Capturas por revisar" {...dropProps} data-dragging={dragging || undefined}>
-        {items.map((item, index) => <div key={item.key} className="capture-queue__item" aria-current={item.key === selected ? 'true' : undefined} data-status={item.status === 'failed' && item.manual ? 'ready' : item.status}>
+      <nav className="capture-queue__list" aria-label="Capturas por revisar" {...drop.dropProps} data-dragging={drop.dragging || undefined}>
+        {items.map((item, index) => <div key={item.key} className="capture-queue__item" aria-current={item.key === selected ? 'true' : undefined} data-status={incomplete(item) ? 'incomplete' : item.status === 'failed' && item.manual ? 'ready' : item.status}>
           <button type="button" className="capture-queue__open" onClick={() => choose(item.key)} disabled={mutation.isPending}>
             <strong>{item.draft.record.requestNumber ?? `Captura ${index + 1}`}</strong>
             {item.draft.record.requestNumber && <span className="capture-queue__provider">{item.draft.record.provider ? companyName(item.draft.record.provider) : 'Sin proveedor'}</span>}
-              <span className="capture-queue__status">{item.status === 'reading' ? <CircleNotchIcon className="capture-spin" size={14} aria-hidden="true" /> : item.status === 'saved' || item.status === 'ready' ? <CheckIcon size={14} weight="bold" aria-hidden="true" /> : item.status === 'failed' && !item.manual ? <WarningCircleIcon size={14} aria-hidden="true" /> : null}<span className="capture-queue__status-text">{statusText(item)}</span></span>
+              <span className="capture-queue__status">{item.status === 'reading' ? <CircleNotchIcon className="capture-spin" size={14} aria-hidden="true" /> : incomplete(item) ? <PencilSimpleIcon size={14} aria-hidden="true" /> : item.status === 'saved' || item.status === 'ready' || item.manual ? <CheckIcon size={14} weight="bold" aria-hidden="true" /> : item.status === 'failed' ? <WarningCircleIcon size={14} aria-hidden="true" /> : null}<span className="capture-queue__status-text">{statusText(item)}</span></span>
           </button>
           {pending(item) && <button type="button" className="cenit-button cenit-button--icon cenit-button--quiet capture-queue__remove" aria-label={`Quitar ${item.file.name}`} disabled={mutation.isPending} onClick={event => remove(item, event.currentTarget)}><XIcon size={14} aria-hidden="true" /></button>}
         </div>)}
-        <button type="button" className="capture-queue__add" disabled={adding} onClick={() => input.current?.click()}><PlusIcon size={16} aria-hidden="true" /><span className="capture-queue__add-text">{adding ? 'Revisando…' : 'Agregar más capturas'}</span></button>
+        <button type="button" className="capture-queue__add" disabled={adding} onClick={drop.open}><PlusIcon size={16} aria-hidden="true" /><span className="capture-queue__add-text">{adding ? 'Revisando…' : 'Agregar más capturas'}</span></button>
       </nav>
 
       <div className="capture-queue__main">
@@ -234,21 +235,21 @@ export function PurchaseCapture() {
         </div> : current.status === 'failed' && !current.manual ? <div className="capture-panel capture-panel--problem">
           <span className="capture-panel__icon"><WarningCircleIcon size={26} aria-hidden="true" /></span>
           <h2 ref={stageHeading} tabIndex={-1}>No pudimos leer esta captura</h2><p>{current.error}</p>
-          <div className="capture-panel__actions"><button type="button" className="cenit-button" onClick={() => change(current.key, { status: 'waiting' })}>Reintentar la lectura</button>
-            <button type="button" className="cenit-button" onClick={() => {
+          <div className="capture-panel__actions"><button type="button" className="cenit-button cenit-button--primary" onClick={() => {
               focusNext.current = 'move';
               change(current.key, { ...manualDraft(current.file), manual: true });
-            }}>Completarla a mano con la imagen al lado</button></div>
+            }}>Completarla a mano con la imagen al lado</button>
+            <button type="button" className="cenit-button" onClick={() => change(current.key, { status: 'waiting' })}>Reintentar la lectura</button></div>
         </div> : <>
-          {mutation.isError && <p className="purchase-state" role="alert">{mutation.error.message} La fila sigue aquí.</p>}
-          {!current.manual && <CaptureLens capture={{ file: current.file, url: url(current), width: current.width, height: current.height }} regions={regions} activePath={activePath}
+          {mutation.isError && <SaveNotice><p>{mutation.error.message} La fila sigue aquí.</p></SaveNotice>}
+          <div className={current.manual ? 'capture-manual' : 'capture-read'}>
+          {current.manual ? <CapturePreview selected={shown(current)} regions={[]} activePath="" onSelect={locate} />
+            : <CaptureLens capture={shown(current)} regions={regions} activePath={activePath}
             title={current.draft.record.requestNumber ?? `Captura ${position}`} onSelect={locate} />}
           <RecordForm heading="La fila que se guardará" draft={current.draft} sources={current.sources} dateSource={current.dateSource} problems={problems} disabled={mutation.isPending} submitted={current.submitted}
             extraction={current.manual ? null : current.extraction} activePath={activePath} onLocate={setActivePath}
             onChange={(draft, sources) => { change(current.key, { draft, sources }); setProblems([]); mutation.reset(); }} />
-          {current.manual && <div className="capture-queue__preview">
-            <CapturePreview selected={{ file: current.file, url: url(current), width: current.width, height: current.height }} regions={[]} activePath="" onSelect={locate} />
-          </div>}
+          </div>
         </>}
       </div>
     </div>

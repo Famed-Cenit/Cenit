@@ -36,8 +36,8 @@ export function ReviewSection({ title, errors, rows, onEdit }: {
   </section>;
 }
 
-export function DocumentPreview({ onClose, actions, pending, onFix, children }: {
-  onClose: () => void; actions: ReactNode; pending: number; onFix: () => void; children: ReactNode;
+export function DocumentPreview({ onClose, actions, message, pending, onFix, children }: {
+  onClose: () => void; actions: ReactNode; message?: ReactNode; pending: number; onFix: () => void; children: ReactNode;
 }) {
   const [zoom, setZoom] = useState(100);
   return <div className="personnel-preview">
@@ -50,6 +50,7 @@ export function DocumentPreview({ onClose, actions, pending, onFix, children }: 
       </div>
       {actions}
     </div>
+    {message}
     <p className="personnel-preview__notice">Vista previa; el documento se genera al descargar o imprimir.</p>
     {pending > 0 && <div className="personnel-preview__pending" role="status">
       <p>{pending === 1 ? 'Falta 1 campo por completar o corregir.' : `Faltan ${pending} campos por completar o corregir.`} El documento no se descarga ni se imprime hasta resolverlos.</p>

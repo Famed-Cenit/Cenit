@@ -1,6 +1,6 @@
 # Trabajo de agentes en Cenit
 
-Cenit es un monolito modular para la Facultad de Medicina de la UCN. El proyecto contempla Compras, Personal, Bienes y consulta académica de Nutrición; el MVP actual se concentra en Compras y académico. El alcance completo y el funcionamiento vigente están en [Arquitectura](Docs/ARQUITECTURA.md).
+Cenit es un monolito modular para la Facultad de Medicina de la UCN. El proyecto contempla Compras, Personal, Bienes y consulta académica de Nutrición. Los cuatro están implementados; Personal y Bienes son una propuesta cuyas reglas falta validar con la Facultad. El alcance completo y el funcionamiento vigente están en [Arquitectura](Docs/ARQUITECTURA.md).
 
 ## Antes de trabajar
 
@@ -15,7 +15,7 @@ Cenit es un monolito modular para la Facultad de Medicina de la UCN. El proyecto
 
 - Cenit recupera y conserva copias revisadas; no usa la API de Oracle ni modifica sus registros, pagos o aprobaciones.
 - La extracción produce candidatos para revisión humana y nunca guarda automáticamente. Los desconocidos quedan en `null`; no se inventan referencias ni valores institucionales.
-- Personal y Bienes requieren definición y validación antes de implementar; no añadirlos al sprint por estar nombrados en el Charter.
+- Personal y Bienes ya funcionan como propuesta: corregir y mejorar lo que existe, sin dar por definitivos sus campos, operaciones o reglas. Las ampliaciones requieren definición y validación.
 - Mantener login local, un rol por cuenta y sesión fija de dos horas. No implementar políticas de jornada, permisos por objeto, retención o tratamiento de datos por iniciativa del agente.
 - Académico conserva `pending` mientras no haya reglas validadas. No deducir AND/OR ni `none` de flechas; no añadir simulación.
 - La demo y QA usan datos ficticios. La investigación o el acceso técnico no acreditan permiso para usar fuentes reales.

@@ -1,9 +1,10 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Value } from '@sinclair/typebox/value';
 import { AccountEmailSchema } from '@cenit/contracts/auth';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash';
 import { useAuth } from '../model/session.js';
+import { HttpError } from '../../../shared/lib/http.js';
 import { StatusNotice } from '../../../shared/components/StatusNotice.js';
 import { GoogleAccess, GoogleLoginLayout, useGoogleAvailability } from '../components/GoogleAccess.js';
 
@@ -19,8 +20,17 @@ export function Login({ checking }: { checking: boolean }) {
   const [errors, setErrors] = useState<Errors>({});
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const failed = useRef<'password' | 'submit' | null>(null);
   const locked = checking || busy;
   const googleUnavailable = google.isError || google.data?.enabled === false;
+
+  // Mientras entra, los controles se deshabilitan y pierden el foco: al fallar vuelve a donde la persona sigue.
+  useEffect(() => {
+    if (busy || !failed.current) return;
+    (failed.current === 'password' ? passwordRef : submitRef).current?.focus();
+    failed.current = null;
+  }, [busy]);
 
   function normalizeEmail(input: HTMLInputElement) {
     const normalized = input.value.replace(/\s/g, '').toLowerCase();
@@ -46,8 +56,14 @@ export function Login({ checking }: { checking: boolean }) {
     }
     setBusy(true);
     try { await auth.login({ email: normalizedEmail, password }); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo iniciar sesión.'); }
-    finally { setPassword(''); setBusy(false); }
+    catch (failure) {
+      // Sin conexión o con el servidor ocupado la contraseña puede estar bien: sólo se borra si fue rechazada.
+      const rejected = failure instanceof HttpError && failure.status === 401;
+      if (rejected) setPassword('');
+      failed.current = rejected ? 'password' : 'submit';
+      setError(failure instanceof Error ? failure.message : 'No se pudo iniciar sesión.');
+    }
+    finally { setBusy(false); }
   }
 
   return <>
@@ -75,7 +91,7 @@ export function Login({ checking }: { checking: boolean }) {
         </div>
         <div className="cenit-access__field-feedback">{errors.password && <p id="password-error" className="cenit-access__error" role="alert">{errors.password}</p>}</div>
       </div>
-      <button className="cenit-button cenit-button--primary cenit-access__primary" type="submit" disabled={locked}>
+      <button ref={submitRef} className="cenit-button cenit-button--primary cenit-access__primary" type="submit" disabled={locked}>
         {busy ? <><span className="cenit-access__spinner" aria-hidden="true" />Entrando…</> : 'Iniciar sesión'}
       </button>
     </form>

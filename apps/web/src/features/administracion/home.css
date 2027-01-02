@@ -317,7 +317,8 @@ button.home-chart__column:focus-visible .home-chart__bar { outline: 2px solid va
 .home-project-empty__others a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .home-project-empty__others span { overflow: hidden; font-size: 14px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .home-project-empty__others b { font-size: 20px; line-height: 26px; font-variant-numeric: tabular-nums; }
-.home-project-empty__others small { color: var(--admin-muted); font-size: 14px; }
+.home-project-empty__others small { overflow: hidden; color: var(--admin-muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.home-project-empty .cenit-empty__actions > a:not(.cenit-button--primary) { color: var(--color-ink); }
 .home-loading__bars { display: flex; align-items: flex-end; gap: 12px; height: clamp(200px, 27vh, 400px); margin-left: 56px; }
 .home-loading__bars > span { flex: 1; border-radius: 6px 6px 0 0; }
 .home-loading-lines { display: grid; gap: 16px; margin-top: 16px; }

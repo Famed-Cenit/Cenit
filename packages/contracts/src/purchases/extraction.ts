@@ -1,5 +1,6 @@
 import { Type, type Static, type TSchema, type TProperties } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
+import { nullable, object } from '../schema.js';
 
 export const EXTRACTION_LIMITS = { maxBytes: 5 * 1024 * 1024, maxPixels: 20_000_000, maxLines: 100, textLength: 255, descriptionLength: 1000 } as const;
 export const EXTRACTION_ROUTE = '/api/v1/purchases/extractions';
@@ -22,8 +23,6 @@ const description = Type.String({ minLength: 1, maxLength: EXTRACTION_LIMITS.des
 const amount = Type.String({ minLength: 1, maxLength: EXTRACTION_LIMITS.textLength, pattern: '^(0|[1-9][0-9]*)$' });
 const date = Type.String({ pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' });
 const time = Type.String({ pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$' });
-const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false });
-const nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 export const ExtractionInputMetadataSchema = object({
   name: text, mimeType: Type.Union([Type.Literal('image/png'), Type.Literal('image/jpeg')]),
   bytes: Type.Integer({ minimum: 1, maximum: EXTRACTION_LIMITS.maxBytes }),

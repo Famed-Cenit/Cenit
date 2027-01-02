@@ -37,11 +37,12 @@ export function StaffSearch({ id, label = 'Nombre completo', value, error, onCha
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={event => {
+          // Sin sugerencias, Escape borraría el nombre: es lo que hace el navegador en un campo de búsqueda.
+          if (event.key === 'Escape') { event.preventDefault(); setOpen(false); return; }
           if (!shown) { if (event.key === 'ArrowDown') setOpen(true); return; }
           if (event.key === 'ArrowDown') { event.preventDefault(); setActive((selected + 1) % results.length); }
           else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((selected - 1 + results.length) % results.length); }
           else if (event.key === 'Enter') { event.preventDefault(); pick(results[selected]!); }
-          else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
         }} />
       {shown && <ul id={listId} role="listbox" aria-label="Funcionarios" className="personnel-search__list">
         {results.map((person, index) => <li key={person.id} id={`${listId}-${index}`} role="option" aria-selected={index === selected}

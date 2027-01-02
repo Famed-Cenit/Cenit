@@ -7,6 +7,7 @@ import { PersonCard } from './Pickers.js';
 import { ItemsTable } from './Documents.js';
 import { AssetPeek, useAssetPeek } from './AssetPeek.js';
 import { enlaceBienes } from '../model/routes.js';
+import { AnnulButton } from './Movements.js';
 import { SheetBodyLoading, SheetError, SheetFooterLoading, SheetHighlight, SheetIdentity, SheetStatusRow } from './SheetParts.js';
 import { SheetCard, SheetFact, SideSheet } from '../../../shared/components/SideSheet.js';
 import { displayDate, displayInstantDate } from '../../../shared/lib/dates.js';
@@ -27,16 +28,18 @@ export function DeliverySheet({ id, neighbours, onNavigate, onClose }: { id: str
       title={delivery?.receiver.name} subtitle={[delivery?.receiver.position, delivery?.receiver.unit].filter(Boolean).join(' · ') || 'Sin cargo ni unidad'} />}
     summary={<SheetStatusRow state={state}>{delivery && <>
       <SheetHighlight label="Entregados" value={`${count} ${count === 1 ? 'bien' : 'bienes'}`} />
-      <SheetHighlight label="Fecha de entrega" value={displayDate(delivery.deliveredOn)} />
+      <SheetHighlight label={delivery.annulment ? 'Estado' : 'Fecha de entrega'} value={delivery.annulment ? 'Anulada' : displayDate(delivery.deliveredOn)} />
     </>}</SheetStatusRow>}
-    footer={delivery ? <>
-      <span className="purchase-sheet__hint">Imprime el acta y pide las firmas; Cenit no guarda el papel firmado.</span>
+    footer={delivery?.annulment ? <span className="purchase-sheet__hint">Esta entrega está anulada: su acta ya no se descarga.</span> : delivery ? <>
+      <AnnulButton type="delivery" id={delivery.id} number={delivery.number} />
       <PdfButton primary path={documentPath.delivery(delivery.id)} fileName={`entrega-${delivery.number.replace('/', '-')}`}>Descargar acta para firmar</PdfButton>
     </> : <SheetFooterLoading />}>
     {query.isError ? <SheetError error={query.error} onRetry={() => { void query.refetch(); }} /> : !delivery ? <SheetBodyLoading /> : <>
       <SheetCard title="Bienes entregados"><ItemsTable items={delivery.items.map(item => ({ key: item.assetId, ...item }))} peeked={peek.expanded} onPeek={peek.toggle} /></SheetCard>
       <SheetCard title="Detalle">
         <dl className="purchase-sheet__facts purchase-sheet__facts--wide">
+          {delivery.annulment && <SheetFact label="Anulada el" value={displayInstantDate(delivery.annulment.at)} detail={`por ${delivery.annulment.by}`} />}
+          {delivery.annulment && <SheetFact label="Motivo de la anulación" value={delivery.annulment.reason} />}
           <SheetFact label="Motivo" value={delivery.reason} />
           <SheetFact label="Nueva ubicación" value={delivery.destination} empty="Conservaron su ubicación" />
           <SheetFact label="Entrega" value={delivery.giverName} detail={[delivery.giverPosition, delivery.giverUnit].filter(Boolean).join(' · ')} />

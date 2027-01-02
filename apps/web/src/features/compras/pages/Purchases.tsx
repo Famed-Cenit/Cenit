@@ -1,8 +1,10 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { FunnelSimpleIcon } from '@phosphor-icons/react/dist/csr/FunnelSimple';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
 import { ImagesIcon } from '@phosphor-icons/react/dist/csr/Images';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
@@ -20,8 +22,8 @@ import { usePageRanges } from '../model/use-page-ranges.js';
 import { Select } from '../../../shared/components/Select.js';
 import { dateLabel, amountLabel, isPaid, unpaidLabel } from '../model/fields.js';
 import { companyName, sentenceCase } from '../../../shared/lib/text-case.js';
-import { periodRange, selectedPeriod } from '../model/list.js';
-import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/components/Skeleton.js';
+import { payments, periodRange, selectedPeriod } from '../model/list.js';
+import { LoadingLabel, Skeleton } from '../../../shared/components/Skeleton.js';
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
 import { PurchaseDateRangeField } from '../components/PurchaseDateRangeField.js';
@@ -29,6 +31,8 @@ import { ExportExcel } from '../components/ExportExcel.js';
 import { Combobox } from '../../../shared/components/Combobox.js';
 import { FilterChips } from '../../../shared/components/FilterChips.js';
 import { useCatalogOptions } from '../model/catalog.js';
+import { EmptyPanel } from '../../../shared/components/EmptyPanel.js';
+import { RegisterSkeleton } from '../components/PurchaseSkeletons.js';
 import { DataList, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
 import { dayLabel, groupName, groupRows, monthTitle } from '../../../shared/lib/list-groups.js';
 import '../records.css';
@@ -42,16 +46,15 @@ function scrollToTop(event: ReactMouseEvent<HTMLButtonElement>) {
 
 
 const labels = { q: 'Buscar compras', unitCode: 'Unidad', projectCode: 'Proyecto', accountingCode: 'Código Contable' };
-const payments = [{ value: '', label: 'Todas', count: 'all' }, { value: PAYMENT_SITUATIONS[0], label: 'Pendientes', count: 'pending' }, { value: PAYMENT_SITUATIONS[1], label: 'Pagadas', count: 'paid' }] as const;
 const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const currentSantiagoYear = () => new Intl.DateTimeFormat('en', { timeZone: 'America/Santiago', year: 'numeric' }).format(new Date());
 type ListView = Pick<PurchaseListQuery, 'sort' | 'pageSize'>;
 type FilterInput = { q: string; dateFrom: string; dateTo: string; unitCode: string; projectCode: string; accountingCode: string };
 type CodeField = 'unitCode' | 'projectCode' | 'accountingCode';
 type FilterChip = { key: keyof FilterInput | 'period'; label: string };
-function RequestTable({ title, filters, page, setPage, view, setPageSize, setSort, onYears, valid, searching, returnTo, onClearFilters, searchAllYears, payment, setPayment, selectedId, onRows }: {
-  title: string; filters: PurchaseFilters; page: number; setPage: (page: number) => void; valid: boolean; searching: boolean; returnTo: string;
-  onClearFilters?: () => void; searchAllYears?: { year: string; run: () => void };
+function RequestTable({ title, filters, page, setPage, view, setPageSize, setSort, onYears, valid, searching, returnTo, onClearFilters, searchAllYears, onYear, payment, setPayment, selectedId, onRows }: {
+  title: string; filters: PurchaseFilters; page: number; setPage: (page: number, replace?: boolean) => void; valid: boolean; searching: boolean; returnTo: string;
+  onClearFilters?: () => void; searchAllYears?: { year: string; run: () => void }; onYear: (year: string) => void;
   view: ListView; setPageSize: (size: number) => void; setSort: (sort: ListView['sort']) => void; onYears: (years: number[] | undefined) => void;
   payment: string; setPayment: (value: string) => void; selectedId?: string; onRows: (ids: string[]) => void;
 }) {
@@ -65,6 +68,17 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
   const heading = useRef<HTMLHeadingElement>(null);
   const paymentTrigger = useRef<HTMLButtonElement>(null);
   const emptyRegister = data?.availableYears?.length === 0 || Object.keys(filters).length === 0;
+  // Un año completo sin ninguna compra (como cada 1 de enero) no es una búsqueda fallida: se dice y se ofrece el último con datos.
+  const wholeYear = selectedPeriod(filters).month ? '' : selectedPeriod(filters).year.replace('custom', '');
+  const emptyYear = !!wholeYear && !filters.q && !filters.unitCode && !filters.projectCode && !filters.accountingCode && (!filters.paymentSituation || data?.paymentCounts?.all === 0);
+  const lastYear = Math.max(...(data?.availableYears ?? []).filter(year => String(year).padStart(4, '0') !== wholeYear));
+  const lastPage = data ? Math.max(1, Math.ceil(data.pagination.total / data.pagination.pageSize)) : page;
+  // Un enlace guardado o una eliminación pueden dejar una página que ya no existe: se muestra la última que sí tiene compras.
+  useEffect(() => { if (valid && !updating && !query.isError && page > lastPage) setPage(lastPage, true); }, [valid, updating, query.isError, page, lastPage]);
+  const leave = (run: () => void) => () => { heading.current?.focus({ preventScroll: true }); run(); };
+  const empty = emptyRegister ? { title: 'Aún no hay compras registradas', text: 'Registra tus capturas de Oracle, importa tu planilla o anota la primera compra a mano.' }
+    : emptyYear ? wholeYear >= currentSantiagoYear() ? { title: `Aún no hay compras en ${wholeYear}`, text: 'Aparecerán aquí cuando registres la primera con Fecha de este año.' } : { title: `No hay compras en ${wholeYear}`, text: 'Elige otro año para ver sus compras.' }
+      : { title: 'No encontramos compras con estos filtros', text: searchAllYears ? `Sólo se buscó en ${searchAllYears.year}. Prueba en todos los años o con otro número o código.` : 'Prueba con otro período, número o código.' };
   useEffect(() => {
     if (toggle.isPending || !paymentTrigger.current) return;
     if (!paymentTrigger.current.isConnected && document.activeElement === document.body) heading.current?.focus();
@@ -130,7 +144,7 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
     return { ...section, title: monthTitle(month, currentSantiagoYear()), aside: total && amountLabel(total.amount),
       groups: section.groups.map(group => ({ ...group, label: dayLabel(groupName(group.key)), tone: group.rows.some(record => !isPaid(record.paymentSituation)) ? 'due' as const : undefined })) };
   });
-  const pager = data && data.pagination.total > 0 ? { title, page, pageSize: data.pagination.pageSize, total: data.pagination.total, updating, setPage, setPageSize, ...pageRanges } : null;
+  const pager = data && data.pagination.total > 0 && page <= lastPage ? { title, page, pageSize: data.pagination.pageSize, total: data.pagination.total, updating, setPage, setPageSize, ...pageRanges } : null;
   return <section className="purchase-list" aria-label={title} aria-busy={updating}>
     <div className="purchase-list-heading">
       {/* El título y la cantidad ya se ven en la página y en el filtro: quedan para lectores de pantalla. */}
@@ -143,8 +157,15 @@ function RequestTable({ title, filters, page, setPage, view, setPageSize, setSor
         {!query.isError && pager && <PageControl {...pager} menuSide="bottom" />}
       </div>
     </div>
-    {!valid ? <p className="purchase-state">Corrige los filtros para consultar las compras.</p> : query.isPending ? <><LoadingLabel>Cargando compras…</LoadingLabel><TableSkeleton className="purchase-table-scroll" columns={[1, 1, 2, 3, 1, 1, 1, 1]} /></> : query.isError ? <div className="purchase-state" role="alert"><p>{query.error.message}</p><button className="cenit-button" onClick={() => { void query.refetch(); }}>Reintentar</button></div> : data && <>
-      {!data.data.length ? <div className="cenit-empty cenit-empty--bordered"><span className="cenit-empty__icon"><MagnifyingGlassIcon size={26} aria-hidden="true" /></span><h3>{page > 1 ? 'Esta página ya no tiene compras' : emptyRegister ? 'Aún no hay compras registradas' : 'No encontramos compras con estos filtros'}</h3><p>{page > 1 ? 'Vuelve al inicio del listado para ver los resultados disponibles.' : emptyRegister ? 'Registra tus capturas de Oracle o la primera compra a mano.' : searchAllYears ? `Sólo se buscó en ${searchAllYears.year}. Prueba en todos los años o con otro número o código.` : 'Prueba con otro período, número o código.'}</p>{page > 1 ? <button className="cenit-button" type="button" disabled={updating} onClick={() => setPage(1)}>Ir a la primera página</button> : !emptyRegister && <div className="cenit-empty__actions">{searchAllYears && <button className="cenit-button cenit-button--primary" type="button" disabled={updating} onClick={() => { heading.current?.focus({ preventScroll: true }); searchAllYears.run(); }}>Buscar en todos los años</button>}{onClearFilters && <button className="cenit-button" type="button" disabled={updating} onClick={onClearFilters}>Quitar filtros</button>}</div>}</div> : <>
+    {!valid ? <p className="purchase-state">Corrige los filtros para consultar las compras.</p> : query.isPending ? <><LoadingLabel>Cargando compras…</LoadingLabel><RegisterSkeleton /></> : query.isError ? <div className="purchase-state" role="alert"><p>{query.error.message}</p><button className="cenit-button" onClick={() => { void query.refetch(); }}>Reintentar</button></div> : data && <>
+      {!data.data.length ? page > lastPage ? <RegisterSkeleton /> : <EmptyPanel icon={emptyRegister || emptyYear ? <ReceiptIcon size={26} aria-hidden="true" /> : <MagnifyingGlassIcon size={26} aria-hidden="true" />} title={empty.title} text={empty.text}
+        actions={!emptyRegister && (emptyYear ? <>
+          {Number.isFinite(lastYear) && <button className="cenit-button cenit-button--primary" type="button" disabled={updating} onClick={leave(() => onYear(String(lastYear).padStart(4, '0')))}>Ver {lastYear}</button>}
+          <button className="cenit-button" type="button" disabled={updating} onClick={leave(() => onYear(''))}>Todos los años</button>
+        </> : <>
+          {searchAllYears && <button className="cenit-button cenit-button--primary" type="button" disabled={updating} onClick={leave(searchAllYears.run)}>Buscar en todos los años</button>}
+          {onClearFilters && <button className="cenit-button" type="button" disabled={updating} onClick={onClearFilters}>Quitar filtros</button>}
+        </>)} /> : <>
       <div className={`purchase-table-scroll${arrived}`} role="region" aria-label={`Tabla: ${title}`}>
         <DataList label={title} rail className="purchase-register" columns={columns} sections={sections(data)} rowKey={record => record.id} selectedKey={selectedId ?? null} onRowClick={(event, record) => openRow(event, record.id)} />
       </div>
@@ -239,6 +260,8 @@ export function Purchases() {
         for (const key of ['q', 'dateFrom', 'dateTo', 'unitCode', 'projectCode', 'accountingCode', 'allYears', 'page', 'paymentSituation']) next.delete(key);
         ownNavigation.current = next.toString(); return next;
       }, { replace: true });
+      // El botón que se pulsó se deshabilita o desaparece: el foco sigue en el buscador.
+      document.getElementById('purchase-filter-q')?.focus();
       return;
     }
     if (field === 'period') { setInputs(previous => ({ ...previous, dateFrom: '', dateTo: '' })); setDateMode(null); }
@@ -298,14 +321,15 @@ export function Purchases() {
     </div>;
   }
   const currentPage = (() => { const value = Number(params.get('page') ?? 1); return Number.isSafeInteger(value) && value > 0 ? value : 1; })();
-  function setPage(value: number) { setParams(previous => { const next = new URLSearchParams(previous); if (value === 1) next.delete('page'); else next.set('page', String(value)); return next; }); }
+  function setPage(value: number, replace = false) { setParams(previous => { const next = new URLSearchParams(previous); if (value === 1) next.delete('page'); else next.set('page', String(value)); return next; }, { replace }); }
   // The export always uses the applied filters, never an unsaved draft in the inputs.
   const appliedPeriod = filters.dateFrom && filters.dateTo ? (filters.dateFrom.endsWith('-01-01') && filters.dateTo === `${filters.dateFrom.slice(0, 4)}-12-31` ? `año ${filters.dateFrom.slice(0, 4)}` : filters.dateFrom === filters.dateTo ? dateLabel(filters.dateFrom) : `${dateLabel(filters.dateFrom)} – ${dateLabel(filters.dateTo)}`) : 'todos los años';
   const appliedDetail = [`Fecha: ${appliedPeriod}`, ...(payment ? [`Situación de pago: ${payment}`] : []), ...activeFilters.filter(filter => filter.key !== 'period').map(filter => filter.key === 'q' ? `Búsqueda: «${filter.label}»` : filter.label)].join(' · ');
   const wholeHistory = { id: 'all', label: 'Todo el historial', detail: 'Todas las compras registradas en Cenit, sin filtros.', filters: {} };
   const exportOptions = Object.keys(filters).length ? [{ id: 'current', label: 'Todos los resultados filtrados', detail: appliedDetail, filters }, wholeHistory] : [wholeHistory];
   return <section className="purchase-records purchase-register"><div className="purchase-page-heading"><div><h1>Registro de compras</h1><p>Una fila por compra, en el mismo orden de tu planilla.</p></div><div className="purchase-heading-actions">
-    <ExportExcel options={exportOptions} sort={sort} />
+    <ExportExcel options={exportOptions} />
+    <Link className="cenit-button" to="/administracion/compras/importar" aria-label="Importar Excel" state={{ purchasesReturnTo: returnTo }}><UploadSimpleIcon size={18} aria-hidden="true" />Importar</Link>
     <Link className="cenit-button" to="/administracion/compras/nueva" state={{ purchasesReturnTo: returnTo }}><PencilSimpleIcon size={16} aria-hidden="true" />Registrar a mano</Link><Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura" state={{ purchasesReturnTo: returnTo }}><ImagesIcon size={18} aria-hidden="true" />Registrar capturas</Link>
   </div></div>
     <form className="purchase-filters" noValidate aria-label="Filtros de solicitudes" onSubmit={event => event.preventDefault()}>
@@ -323,13 +347,13 @@ export function Purchases() {
     </form>
     <PurchaseCapabilitiesProvider fallback={<div className="purchase-list">
       <LoadingLabel>Preparando el registro de compras…</LoadingLabel><div className="purchase-list-heading"><Skeleton width="10rem" /></div>
-      <TableSkeleton className="purchase-table-scroll" columns={[1, 1, 2, 3, 1, 1, 1, 1]} />
+      <RegisterSkeleton />
     </div>}>
       {() => <>
         <SheetsSyncStatus />
         <RequestTable title="Compras registradas" filters={filters} page={currentPage} setPage={setPage} view={view} setPageSize={size => setView('pageSize', String(size))} setSort={value => setView('sort', value ?? 'dateDesc')} onYears={receiveYears} valid={valid} searching={changed && !errors.length} returnTo={returnTo}
           onClearFilters={hasNonDefaultQuickPeriod || activeFilters.length > 0 || payment ? () => remove() : undefined} payment={payment} setPayment={value => setView('paymentSituation', value)}
-          selectedId={selectedId} onRows={setRows}
+          selectedId={selectedId} onRows={setRows} onYear={year => setPeriod(year)}
           searchAllYears={!allYears && visiblePeriod.year !== 'custom' && !!(filters.q || filters.unitCode || filters.projectCode || filters.accountingCode) ? { year: visiblePeriod.month ? 'el período elegido' : visiblePeriod.year || currentYear, run: () => setPeriod('') } : undefined} />
         {selectedId && <PurchaseSheet id={selectedId} neighbours={rows} returnTo={returnTo}
           onNavigate={next => navigate(`/administracion/compras/${next}${location.search}`, { replace: true, state: { purchasesReturnTo: returnTo } })}

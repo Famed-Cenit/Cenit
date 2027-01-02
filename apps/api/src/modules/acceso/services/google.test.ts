@@ -27,7 +27,7 @@ it('proveedor apagado si falta configuración válida; no infiere dominios', () 
 });
 it('verifica firma RSA con google-auth-library, nonce y correo verificado', async () => {
   const { verify } = verifier();
-  expect(await verify(token(), googleHash(nonce))).toEqual({ sub: '123456789', email: 'docente@cenit.invalid', pictureUrl: null });
+  expect(await verify(token(), googleHash(nonce))).toEqual({ sub: '123456789', email: 'docente@cenit.invalid', name: null, pictureUrl: null });
 });
 it.each([
   ['https://lh3.googleusercontent.com/a/photo', 'https://lh3.googleusercontent.com/a/photo'],

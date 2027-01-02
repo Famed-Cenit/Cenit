@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { AccountEmailSchema } from '@cenit/contracts/auth';
 import { AttemptSchema, PlanSchema, formatRutInput, isValidRut } from '@cenit/contracts/academic';
 import { loadCatalog } from '../seeds/load-academic.js';
@@ -36,6 +36,22 @@ export async function loadArgosWithElectives(pool:Pool,input:unknown,electiveInp
   const imported=await loadArgosPilot(pool,input,expectedDatabase,target);
   const electives=await reviewArgosOptions(pool,electiveInput,expectedDatabase,true,target);
   return {...imported,electives};
+}
+
+/** Un estudiante pudo ingresar antes de la carga: su cuenta se completa sólo si coincide el correo autorizado exacto,
+ *  es de estudiante y no tiene perfil académico. Cualquier otra coincidencia revierte la carga. */
+async function studentAccount(db:PoolClient,s:ArgosImport['students'][number]):Promise<string>{
+  const conflict=new Error('Una identidad ya existe en el destino. La carga completa se revirtió.');
+  if((await db.query('SELECT 1 FROM cenit.academic_students WHERE rut_search=$1',[normalizeRutSearch(s.rut)])).rowCount) throw conflict;
+  const existing=(await db.query<{id:string;completable:boolean}>(`SELECT a.id,(a.email=$1 AND w.email=$1 AND a.role='estudiante'
+      AND NOT EXISTS (SELECT 1 FROM cenit.academic_students st WHERE st.account_id=a.id)) IS TRUE AS completable
+    FROM cenit.accounts a LEFT JOIN cenit.google_authorizations w ON w.account_id=a.id WHERE a.email=$1 OR w.email=$1`,[s.email])).rows;
+  if(existing.length===1 && existing[0]!.completable) return existing[0]!.id;
+  if(existing.length) throw conflict;
+  const id=randomUUID();
+  await db.query("INSERT INTO cenit.accounts(id,email,name,role,password_hash) VALUES($1,$2,$3,'estudiante',NULL)",[id,s.email,s.name]);
+  await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2)',[id,s.email]);
+  return id;
 }
 
 export async function loadArgosPilot(pool:Pool, input:unknown, expectedDatabase:string,target:'pilot'|'staging'='pilot') {
@@ -79,10 +95,7 @@ export async function loadArgosPilot(pool:Pool, input:unknown, expectedDatabase:
     await db.query('INSERT INTO cenit.academic_import_batches(id,source_hash,payload_hash,source_catalog,source_career,student_count) VALUES($1,$2,$3,$4,$5,$6)',[batchId,data.sourceHash,payloadHash,data.sourceCatalog,data.sourceCareer,data.students.length]);
     const versionId=(await db.query<{id:string}>("SELECT id FROM cenit.academic_versions WHERE plan_id=$1 AND version=$2 AND status='published'",[data.plan.planId,data.plan.version])).rows[0]!.id;
     for(const s of data.students) {
-      if((await db.query('SELECT 1 FROM cenit.accounts WHERE email=$1 UNION ALL SELECT 1 FROM cenit.google_authorizations WHERE email=$1 UNION ALL SELECT 1 FROM cenit.academic_students WHERE rut_search=$2',[s.email,normalizeRutSearch(s.rut)])).rowCount) throw new Error('Una identidad ya existe en el destino. La carga completa se revirtió.');
-      const accountId=randomUUID(),studentId=randomUUID(),enrollmentId=randomUUID();
-      await db.query("INSERT INTO cenit.accounts(id,email,name,role,password_hash) VALUES($1,$2,$3,'estudiante',NULL)",[accountId,s.email,s.name]);
-      await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2)',[accountId,s.email]);
+      const accountId=await studentAccount(db,s),studentId=randomUUID(),enrollmentId=randomUUID();
       await db.query('INSERT INTO cenit.academic_students(id,account_id,name,rut,rut_search) VALUES($1,$2,$3,$4,$5)',[studentId,accountId,s.name,s.rut,normalizeRutSearch(s.rut)]);
       await db.query('INSERT INTO cenit.academic_enrollments(id,student_id,version_id) VALUES($1,$2,$3)',[enrollmentId,studentId,versionId]);
       await db.query('INSERT INTO cenit.academic_import_students(student_id,enrollment_id,batch_id) VALUES($1,$2,$3)',[studentId,enrollmentId,batchId]);

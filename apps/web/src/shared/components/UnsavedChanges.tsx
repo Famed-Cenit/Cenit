@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { useBlocker } from 'react-router';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useBlocker, useNavigate } from 'react-router';
 import { ContextualConfirm } from './ContextualConfirm.js';
 
 type Guard = { dirty: boolean; busy: boolean; discard: () => void };
@@ -61,6 +61,17 @@ export function useUnsavedChanges() {
   const channel = useContext(Context);
   if (!channel) throw new Error('UnsavedChangesProvider requerido');
   return channel;
+}
+/** Clic de un enlace propio que avisa antes si hay cambios sin guardar. Abrir en otra pestaña sigue funcionando. */
+export function useGuardedLink(state?: unknown) {
+  const guard = useUnsavedChanges(), navigate = useNavigate();
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    target.focus({ preventScroll: true });
+    guard.request(() => { navigate(target.pathname + target.search, { state }); }, target);
+  };
 }
 export function useProtectUnsavedChanges(dirty: boolean, busy: boolean, discard: () => void) {
   const { register } = useUnsavedChanges();

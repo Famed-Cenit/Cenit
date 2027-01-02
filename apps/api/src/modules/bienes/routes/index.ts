@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ErrorResponseSchema } from '@cenit/contracts';
 import {
-  AssetFormOptionsResponseSchema, AssetListQuerySchema, AssetListResponseSchema, AssetLocationSchema, AssetParamsSchema, AssetResponseSchema, AssetSummarySchema, CreateAssetSchema, CreateDeliverySchema,
+  AnnulDocumentSchema, AssetFormOptionsResponseSchema, AssetListQuerySchema, AssetListResponseSchema, AssetLocationSchema, AssetParamsSchema, AssetResponseSchema, AssetSummarySchema, CreateAssetSchema, CreateDeliverySchema,
   CreateLoanSchema, DeliveryListResponseSchema, DeliveryResponseSchema, DocumentListQuerySchema, LoanListResponseSchema, LoanResponseSchema, PeopleQuerySchema,
   PeopleResponseSchema, PersonInputSchema, PersonResponseSchema, PersonStatusSchema, ReturnLoanSchema, UfQuerySchema, UfResponseSchema, UpdateAssetSchema,
-  type AssetListQuery, type AssetLocation, type CreateAsset, type CreateDelivery, type CreateLoan, type DocumentListQuery, type PeopleQuery, type PersonInput, type ReturnLoan, type UpdateAsset,
+  type AnnulDocument, type AssetListQuery, type AssetLocation, type CreateAsset, type CreateDelivery, type CreateLoan, type DocumentListQuery, type PeopleQuery, type PersonInput, type ReturnLoan, type UpdateAsset,
 } from '@cenit/contracts/assets';
 import type { Authenticate } from '../../acceso/services/principal.js';
 import { ApiError } from '../../../infrastructure/errors.js';
@@ -52,6 +52,7 @@ export async function registrarRutasBienes(app: FastifyInstance, options: { repo
     }
   };
   const found = <T>(value: T | null, message: string) => { if (!value) throw new ApiError(404, 'NOT_FOUND', message); return value; };
+  const printable = <T extends { annulment: unknown }>(document: T) => { if (document.annulment) throw new ApiError(409, 'DOCUMENT_ANNULLED', 'El documento está anulado y ya no se descarga.'); return document; };
   const pdf = (reply: FastifyReply, name: string, bytes: Uint8Array) => reply.header('Content-Type', 'application/pdf')
     .header('Content-Disposition', `attachment; filename="${name}.pdf"`).header('Cache-Control', 'no-store').send(Buffer.from(bytes));
 
@@ -83,8 +84,10 @@ export async function registrarRutasBienes(app: FastifyInstance, options: { repo
   });
   app.get<{ Params: { id: string } }>('/deliveries/:id', { onRequest: access, schema: { params: AssetParamsSchema, response: { 200: DeliveryResponseSchema, ...errors } } },
     async request => ({ data: found(await repository.getDelivery(request.params.id), 'La entrega no existe.') }));
+  app.post<{ Params: { id: string }; Body: AnnulDocument }>('/deliveries/:id/annul', { onRequest: write, schema: { params: AssetParamsSchema, body: AnnulDocumentSchema, response: { 200: DeliveryResponseSchema, ...errors } } },
+    async request => ({ data: await repository.annulDelivery(request.params.id, request.body, actor(request)) }));
   app.get<{ Params: { id: string } }>('/deliveries/:id/pdf', { onRequest: access, schema: { params: AssetParamsSchema, response: errors } }, async (request, reply) => {
-    const delivery = found(await repository.getDelivery(request.params.id), 'La entrega no existe.');
+    const delivery = printable(found(await repository.getDelivery(request.params.id), 'La entrega no existe.'));
     return pdf(reply, `entrega-${delivery.number.replace('/', '-')}`, await deliveryPdf(delivery));
   });
 
@@ -98,8 +101,10 @@ export async function registrarRutasBienes(app: FastifyInstance, options: { repo
     async request => ({ data: found(await repository.getLoan(request.params.id), 'El préstamo no existe.') }));
   app.post<{ Params: { id: string }; Body: ReturnLoan }>('/loans/:id/return', { onRequest: write, preHandler: checkBody(['returnedOn', 'La fecha de devolución']), schema: { params: AssetParamsSchema, body: ReturnLoanSchema, response: { 200: LoanResponseSchema, ...errors } } },
     async request => ({ data: await repository.returnLoan(request.params.id, request.body, actor(request)) }));
+  app.post<{ Params: { id: string }; Body: AnnulDocument }>('/loans/:id/annul', { onRequest: write, schema: { params: AssetParamsSchema, body: AnnulDocumentSchema, response: { 200: LoanResponseSchema, ...errors } } },
+    async request => ({ data: await repository.annulLoan(request.params.id, request.body, actor(request)) }));
   app.get<{ Params: { id: string } }>('/loans/:id/pdf', { onRequest: access, schema: { params: AssetParamsSchema, response: errors } }, async (request, reply) => {
-    const loan = found(await repository.getLoan(request.params.id), 'El préstamo no existe.');
+    const loan = printable(found(await repository.getLoan(request.params.id), 'El préstamo no existe.'));
     return pdf(reply, `prestamo-${loan.number.replace('/', '-')}`, await loanPdf(loan));
   });
 

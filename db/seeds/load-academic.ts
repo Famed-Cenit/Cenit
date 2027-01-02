@@ -36,9 +36,8 @@ export async function loadCatalog(pool: Pool, input: unknown, publish: boolean):
       if (publish && old.status === 'draft') { await db.query("UPDATE cenit.academic_versions SET status='published' WHERE id=$1", [old.id]); await db.query('COMMIT'); return 'published'; }
       await db.query('COMMIT'); return 'unchanged';
     }
+    // La carrera que ya existe conserva su nombre: puede haberse editado desde Administrar.
     await db.query('INSERT INTO cenit.academic_plans(id,name) VALUES($1,$2) ON CONFLICT(id) DO NOTHING', [plan.planId, plan.name]);
-    const { rows: names } = await db.query<{ name: string }>('SELECT name FROM cenit.academic_plans WHERE id=$1', [plan.planId]);
-    if (names[0]!.name !== plan.name) throw new Error('Nombre del plan distinto: requiere revisión del contrato.');
     const id = randomUUID();
     await db.query('INSERT INTO cenit.academic_versions(id,plan_id,version,is_example,content_hash) VALUES($1,$2,$3,$4,$5)', [id, plan.planId, plan.version, plan.isExample, contentHash]);
     for (const source of plan.sources) await db.query('INSERT INTO cenit.academic_sources(version_id,id,title,reference,sha256,reviewed_at,validation_status,is_primary) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [id, source.sourceId, source.title, source.reference, source.sha256, source.reviewedAt, source.validationStatus, source.sourceId === plan.source.sourceId]);

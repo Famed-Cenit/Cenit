@@ -3,6 +3,9 @@ import { credential, login, santiagoToday, selectRangeDay } from './support/brow
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 import { dateLabel } from '../../apps/web/src/features/compras/model/fields.js';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 const dialog = (page: Page) => page.getByRole('alertdialog');
 const sheet = (page: Page) => page.getByRole('dialog');
 const list = (page: Page) => page.getByRole('region', { name: 'Compras registradas', exact: true });
@@ -260,6 +263,33 @@ test('una búsqueda sin resultados en el año elegido ofrece buscar en todos los
   await expect(list(page).getByRole('row').filter({ hasText: number })).toHaveCount(1);
 });
 
+test('un año sin compras lo dice y lleva al último con datos, en Compras y en Inicio', async ({ page }) => {
+  await login(page, 'administrativo'); await fixtures(page, 1);
+  const year = Number(santiagoToday().slice(0, 4)), empty = year + 40;
+  await page.goto(`/administracion/compras?dateFrom=${empty}-01-01&dateTo=${empty}-12-31`);
+  await expect(list(page).getByRole('heading', { name: `Aún no hay compras en ${empty}`, exact: true })).toBeVisible();
+  await expect(list(page).getByRole('button', { name: 'Todos los años', exact: true })).toBeVisible();
+  const last = list(page).getByRole('button', { name: /^Ver \d{4}$/ }), target = (await last.textContent())!.slice(4);
+  await last.click();
+  await expect(page).toHaveURL(new RegExp(`dateFrom=${target}-01-01&dateTo=${target}-12-31`));
+  await expect(list(page).getByRole('table')).toBeVisible();
+  await expect(list(page).getByRole('heading', { name: 'Compras registradas', exact: true })).toBeFocused();
+  await page.goto(`/administracion?year=${empty}`);
+  await expect(page.getByRole('heading', { name: `No hay compras en ${empty}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: `Ver ${target}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`year=${target}`)); await expect(page.locator('.home-figures')).toBeVisible();
+});
+
+test('una página que ya no existe lleva a la última y limpiar deja el foco en el buscador', async ({ page }) => {
+  await login(page, 'administrativo'); await fixtures(page, 1);
+  await page.goto('/administracion/compras?page=999');
+  await expect(list(page).getByRole('table')).toBeVisible(); await expect(page).not.toHaveURL(/page=999/);
+  const search = page.getByLabel('Buscar compras', { exact: true });
+  await search.fill('SIN-COINCIDENCIAS');
+  await page.getByRole('button', { name: 'Quitar filtros', exact: true }).click(); await expect(search).toBeFocused();
+  await search.fill('SIN-COINCIDENCIAS'); await page.getByRole('button', { name: 'Limpiar', exact: true }).click(); await expect(search).toBeFocused();
+});
+
 test('filtros vacíos, repetidos y quitados no generan consultas ni historial redundantes', async ({ page }) => {
   await login(page, 'administrativo'); await fixtures(page, 1); await page.goto('/administracion'); await page.goto('/administracion/compras');
   await expect(list(page).getByRole('table')).toBeVisible();
@@ -285,7 +315,7 @@ test('filtros vacíos, repetidos y quitados no generan consultas ni historial re
 
 test('filtros automáticos aplican un día específico, agrupan escritura y conservan foco', async ({ page }) => {
   const recordDate = santiagoToday();
-  await login(page, 'administrativo'); const records = await fixtures(page, 2, recordDate);
+  await login(page, 'administrativo'); await fixtures(page, 19, recordDate); const records = await fixtures(page, 2, recordDate);
   await page.goto('/administracion/compras?page=2');
   await expect(page.getByText(/^Página 2 de /)).toHaveCount(1);
   const prefix = records[0]!.number.slice(0, -2), search = page.getByLabel('Buscar compras', { exact: true });

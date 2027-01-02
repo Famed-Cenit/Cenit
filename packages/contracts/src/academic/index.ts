@@ -41,9 +41,39 @@ export const PlanSchema = Type.Object({
 export type AcademicPlan = Static<typeof PlanSchema>;
 export type AcademicCourse = Static<typeof CourseSchema>;
 export const PlanResponseSchema = Type.Object({ data: PlanSchema }, strict);
+const LabelSchema = Type.String({ minLength: 1, maxLength: 80, pattern: '\\S' });
+const nullableLabel = Type.Union([LabelSchema, Type.Null()]);
 export const PlansResponseSchema = Type.Object({ data: Type.Array(Type.Object({
-  planId: SlugSchema, name: title, versions: Type.Array(Type.Object({ version: SlugSchema, isExample: Type.Boolean() }, strict)),
+  planId: SlugSchema, name: title, versions: Type.Array(Type.Object({ version: SlugSchema, isExample: Type.Boolean(), label: Type.Optional(nullableLabel) }, strict)),
 }, strict)) }, strict);
+/* Edición de mallas, sólo para el administrador del sistema. */
+const count = Type.Integer({ minimum: 0 }), revision = Type.Integer({ minimum: 1 });
+const CatalogStatusSchema = Type.Union([Type.Literal('draft'), Type.Literal('published')]);
+const catalogHead = { planId: SlugSchema, version: SlugSchema, name: title, label: nullableLabel, status: CatalogStatusSchema, revision, students: count };
+export const CatalogListResponseSchema = Type.Object({ data: Type.Array(Type.Object({ ...catalogHead, courses: count, semesters: count,
+  /** Ramos que empiezan en cada semestre, del primero al último. */
+  load: Type.Array(count, { maxItems: 100 }) }, strict)) }, strict);
+/** Flecha entre dos ramos. Su fuente y su nota las conserva o asigna el servidor. */
+const RelationSchema = Type.Object({ fromCode: CourseCodeSchema, toCode: CourseCodeSchema }, strict);
+export const EditableCatalogSchema = Type.Object({ ...catalogHead,
+  courses: Type.Array(CourseSchema, { maxItems: 500 }), relations: Type.Array(RelationSchema, { maxItems: 5000 }),
+  /** Ramos con notas o cursadas registradas: se editan, pero no se quitan. */
+  usedCourses: Type.Array(CourseCodeSchema, { maxItems: 500 }),
+}, strict);
+export const EditableCatalogResponseSchema = Type.Object({ data: EditableCatalogSchema }, strict);
+export const CatalogCreateSchema = Type.Object({ name: title, label: LabelSchema,
+  /** Malla que se copia como punto de partida; sin ella empieza en blanco. */
+  from: Type.Optional(Type.Object({ planId: SlugSchema, version: SlugSchema }, strict)),
+}, strict);
+export const CatalogUpdateSchema = Type.Object({ expectedRevision: revision, name: title, label: nullableLabel,
+  courses: EditableCatalogSchema.properties.courses, relations: EditableCatalogSchema.properties.relations }, strict);
+export const CatalogStatusUpdateSchema = Type.Object({ expectedRevision: revision, status: CatalogStatusSchema }, strict);
+export const CatalogRemoveSchema = Type.Object({ expectedRevision: revision }, strict);
+export type CatalogSummary = Static<typeof CatalogListResponseSchema>['data'][number];
+export type EditableCatalog = Static<typeof EditableCatalogSchema>;
+export type CatalogCreate = Static<typeof CatalogCreateSchema>;
+export type CatalogUpdate = Static<typeof CatalogUpdateSchema>;
+export type CatalogStatusUpdate = Static<typeof CatalogStatusUpdateSchema>;
 export const PlanParamsSchema = Type.Object({ planId: SlugSchema, version: SlugSchema }, strict);
 export const StudentParamsSchema = Type.Object({ studentId: IdSchema }, strict);
 export const StudentSearchSchema = Type.Object({

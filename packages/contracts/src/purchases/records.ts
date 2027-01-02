@@ -1,11 +1,9 @@
-import { Type, type Static, type TSchema, type TProperties } from '@sinclair/typebox';
+import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { CaptureOriginSchema, CaptureMetadataSchema, EXTRACTION_LIMITS, headerFields, lineFields, validCalendarDate, type ContractProblem } from './extraction.js';
 import { PurchaseBreakdownSchema, PurchaseCodeSchema, PurchaseYearSchema } from './insights.js';
+import { nullable, object, uuid } from '../schema.js';
 
-const object = <T extends TProperties>(fields: T) => Type.Object(fields, { additionalProperties: false });
-const nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
-const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 const stamp = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' });
 const text = Type.String({ minLength: 1, maxLength: EXTRACTION_LIMITS.textLength, pattern: '\\S' });
 const amount = headerFields.totalAmount, date = headerFields.sentDate;
@@ -50,6 +48,8 @@ export const PurchaseDeletionResponseSchema = object({ data: object({ id: uuid }
 export const PurchasePaymentSchema = object({ expectedVersion, paymentSituation: text });
 export type PurchasePayment = Static<typeof PurchasePaymentSchema>;
 
+// `spreadsheet`: importada desde el «Registro de gastos» de la Facultad.
+const SourceSchema = Type.Union([Type.Literal('manual'), Type.Literal('contract_example'), Type.Literal('image_capture'), Type.Literal('spreadsheet')]);
 // Inicio: `pending`, `pendingAmount` y `days` cuentan las compras que aún no están PAGADO («por pagar»), incluido un valor anotado antes como «En revisión».
 export const PurchaseSummaryResponseSchema = object({ data: object({
   requests: Type.Integer({ minimum: 0 }), pending: Type.Integer({ minimum: 0 }),
@@ -61,7 +61,7 @@ export const PurchaseSummaryResponseSchema = object({ data: object({
     registrationMonth: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }),
     registeredThisYear: Type.Integer({ minimum: 0 }),
     registeredThisMonth: Type.Integer({ minimum: 0 }),
-    sourceCounts: object({ manual: Type.Integer({ minimum: 0 }), image_capture: Type.Integer({ minimum: 0 }), contract_example: Type.Integer({ minimum: 0 }) }),
+    sourceCounts: object({ manual: Type.Integer({ minimum: 0 }), image_capture: Type.Integer({ minimum: 0 }), contract_example: Type.Integer({ minimum: 0 }), spreadsheet: Type.Optional(Type.Integer({ minimum: 0 })) }),
     registrationDays: Type.Array(object({ date, count: Type.Integer({ minimum: 0 }) }), { maxItems: 30 }),
     documentTotalThisYear: Type.Optional(Type.String({ pattern: '^(0|[1-9][0-9]*)$' })),
     monthlyTotals: Type.Optional(Type.Array(object({ month: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }), count: Type.Integer({ minimum: 0 }), amount: Type.String({ pattern: '^(0|[1-9][0-9]*)$' }) }), { maxItems: 12 })),
@@ -75,7 +75,7 @@ export const PurchaseSummaryResponseSchema = object({ data: object({
     accounts: Type.Optional(Type.Array(PurchaseBreakdownSchema, { maxItems: 500 })),
     recentRecords: Type.Array(object({ id: uuid, requestNumber: headerFields.requestNumber, description: headerFields.description,
       sentDate: date, totalAmount: amount, createdAt: stamp,
-      source: Type.Union([Type.Literal('manual'), Type.Literal('image_capture'), Type.Literal('contract_example')]),
+      source: SourceSchema,
       projectCode: Type.Optional(Type.Union([PurchaseCodeSchema, Type.Null()])),
     }), { maxItems: 8 }),
   })),
@@ -106,7 +106,6 @@ export const PurchaseListQuerySchema = object({ ...PurchaseFiltersSchema.propert
   page: Type.Integer({ minimum: 1, maximum: 1000000 }), pageSize: Type.Integer({ minimum: 1, maximum: 100 }) });
 export type PurchaseListQuery = Static<typeof PurchaseListQuerySchema>;
 const actor = object({ id: uuid, name: Type.String({ minLength: 1, maxLength: 200 }) });
-const SourceSchema = Type.Union([Type.Literal('manual'), Type.Literal('contract_example'), Type.Literal('image_capture')]);
 // Al leer se tolera un RUT guardado antes de normalizarlo; al editarlo se pide en el formato nuevo.
 const StoredRecordSchema = object({ ...RecordSchema.properties, rut: nullable(Type.String({ minLength: 1, maxLength: EXTRACTION_LIMITS.textLength })) });
 export const PurchaseRecordSchema = object({ ...PurchasePayloadSchema.properties, record: StoredRecordSchema, id: uuid, source: SourceSchema, exampleId: Type.Union([PurchaseExampleIdSchema, Type.Null()]),

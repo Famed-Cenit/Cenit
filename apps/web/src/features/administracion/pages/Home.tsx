@@ -42,7 +42,7 @@ function ProjectSkeleton({ enter }: { enter: string }) {
 }
 
 /** Inicio administrativo. Sin filtro muestra el resumen general; con `?project=` se transforma en el resumen de ese proyecto. */
-export function Home() {
+export function Home({ title = 'Inicio' }: { title?: string }) {
   const [params, setParams] = useSearchParams();
   const project = params.get('project')?.trim() ?? '';
   const enter = useEnterOnChange(project);
@@ -79,7 +79,7 @@ export function Home() {
   return <><section className={`admin-home${project ? ' admin-home--project' : ''}`}>
     <header className="admin-home-heading">
       <div key={project} className={`admin-home-title${enter}`}>{project ? <>
-        <BackTitle to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} label="Volver a Inicio"
+        <BackTitle to={requestedYear ? `/administracion?year=${requestedYear}` : '/administracion'} label={`Volver a ${title}`}
           title={projectName ?? (detail.isPending ? <Skeleton width="22rem" height="30px" /> : `Proyecto ${project}`)}>
           <div className="admin-home-subtitle"><span>Proyecto <b>{project}</b></span>
             {!!projectData?.units.length && <ul aria-label="Unidades del proyecto">
@@ -87,20 +87,20 @@ export function Home() {
                 return <li key={unit.code ?? 'none'}>{unit.code ?? 'Sin código'} {name}</li>; })}</ul>}
           </div>
         </BackTitle>
-      </> : <h1>Inicio</h1>}</div>
+      </> : <h1>{title}</h1>}</div>
       <div className="admin-home-actions">
         <div className="admin-home-year"><Select className="cenit-button admin-home-select" label="Año" value={year} onValueChange={value => navigate({ year: value })}
           options={years.map(value => ({ value: String(value).padStart(4, '0'), label: String(value) }))} /></div>
         <ProjectPicker value={project} year={year} projects={projects.data?.data.projects} loading={projects.isPending} error={projects.isError} onChange={code => navigate({ project: code })} />
-        {project ? !empty && <Link className="cenit-button cenit-button--primary" to={projectPurchasesPath(project, year)}>Ver compras<ArrowRightIcon size={17} aria-hidden="true" /></Link>
+        {project ? !empty && !detail.isError && <Link className="cenit-button cenit-button--primary" to={projectPurchasesPath(project, year)}>Ver compras<ArrowRightIcon size={17} aria-hidden="true" /></Link>
           : <Link className="cenit-button cenit-button--primary" to="/administracion/compras/captura"><UploadSimpleIcon size={18} aria-hidden="true" />Registrar capturas</Link>}
       </div>
     </header>
     {loading ? project ? <ProjectSkeleton key={project} enter={enter} /> : <DashboardSkeleton enter={enter} /> : <div key={project} className={`dashboard-purchases${arrived}`} aria-busy={active.isFetching}>
-      {active.isError ? <div className="purchase-state" role="alert"><p>{active.error.message}</p><button className="cenit-button" onClick={() => { void active.refetch(); }}>Reintentar</button>
-        {project && <button className="cenit-button" onClick={() => navigate({ project: '' })}>Ver todos los proyectos</button>}</div>
+      {active.isError ? <div className="purchase-state" role="alert"><p>{active.error.message}</p><div className="purchase-state__actions"><button className="cenit-button" onClick={() => { void active.refetch(); }}>Reintentar</button>
+        {project && <button className="cenit-button" onClick={() => navigate({ project: '' })}>Ver todos los proyectos</button>}</div></div>
         : project ? projectData && <ProjectOverview key={project} data={projectData} currentMonth={currentMonth} suggestions={suggestions} projectHref={projectHref} onYear={value => navigate({ year: value })} />
-        : summary.data && <GeneralOverview data={summary.data.data} />}
+        : summary.data && <GeneralOverview data={summary.data.data} onYear={value => navigate({ year: value })} />}
     </div>}
   </section>
     <HomePurchaseSheet neighbours={listed} side={project ? 'right' : 'left'} headingId={project ? 'ppurchases-title' : 'recent-title'} />

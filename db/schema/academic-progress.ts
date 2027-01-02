@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, integer, numeric, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, integer, numeric, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { academicCourses, academicVersions, cenit } from './academic.js';
 import { accounts } from './auth.js';
 
@@ -58,3 +58,8 @@ export const academicImportRecords = cenit.table('academic_import_records', {
   check('academic_import_period', sql`${t.period} ~ '^[0-9]{6}$'`),
   check('academic_import_option_course', sql`${t.optionCourse} IS NULL OR (NOT ${t.excluded} AND ${t.disposition} = 'included' AND length(${t.optionCourse}) BETWEEN 1 AND 50)`),
   check('academic_import_source_course_name', sql`${t.sourceCourseName} IS NULL OR (${t.optionCourse} IS NOT NULL AND length(${t.sourceCourseName}) BETWEEN 1 AND 200)`)]);
+/** Quién guardó cada edición de una malla desde Administrar. */
+export const academicVersionEdits = cenit.table('academic_version_edits', {
+    versionId: uuid('version_id').notNull().references(() => academicVersions.id), revision: integer('revision').notNull(),
+    accountId: uuid('account_id').notNull().references(() => accounts.id), editedAt: timestamp('edited_at', { withTimezone: true }).notNull().defaultNow(),
+  }, t => [primaryKey({ columns: [t.versionId, t.revision] })]);

@@ -1,0 +1,174 @@
+/* Administrar: cada pantalla llena el alto de la ventana y las listas largas se desplazan dentro de su bloque. */
+.admin-content:has(.admin-page) { padding-bottom: 28px; }
+.admin-page { --data-action: 34px; display: flex; flex: 1; flex-direction: column; gap: 20px; min-width: 0; min-height: 0; font-size: 14px; line-height: 1.45; container-type: inline-size; }
+.admin-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-height: 44px; }
+.admin-content .admin-heading h1 { margin: 0; }
+.admin-heading__end { display: flex; align-items: center; gap: 12px; }
+.admin-body { display: flex; flex: 1; flex-direction: column; gap: 20px; min-width: 0; min-height: 0; }
+.admin-body:has(> .folder-grid) { min-height: auto; }
+.admin-tabs { --tab: 104px; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: var(--tab); gap: 2px; padding: 3px; border-radius: 11px; background: var(--color-surface-chip); }
+/* La pestaña activa es una sola pieza que se desliza hasta la elegida. */
+.admin-tabs > span { position: absolute; top: 3px; left: 3px; width: var(--tab); height: 38px; border-radius: 8px; background: var(--color-surface); box-shadow: var(--shadow-control); transition: translate 200ms ease-out; }
+.admin-tabs a { position: relative; display: grid; place-items: center; height: 38px; border-radius: 8px; color: var(--color-ink-secondary); text-decoration: none; transition: color 150ms ease-out; }
+.admin-tabs a[aria-current="page"] { color: var(--color-ink); font-weight: 500; }
+:is(.admin-page, .folder-dialog) :is(p, ul, ol) { margin: 0; }
+:is(.admin-page, .folder-dialog) :is(ul, ol) { padding: 0; list-style: none; }
+:is(.admin-page, .folder-dialog) strong { font-weight: 600; }
+.admin-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-error p { color: var(--color-danger); }
+
+/* Dentro de las carpetas: fila de ícono y título arriba, contenido abajo. */
+.folder-grid { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(max-content, 1fr); gap: 16px 18px; }
+.folder-grid > * { min-height: 236px; }
+.folder-row { display: flex; justify-content: space-between; gap: 14px; min-width: 0; }
+.folder-row--top { align-items: center; }
+.folder-row--end { align-items: flex-end; }
+.folder-title { flex: 1; min-width: 0; color: var(--color-course-meta); }
+.folder .folder-title :is(strong, h2) { display: block; margin: 0; overflow: hidden; color: var(--color-ink); font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -.6px; text-overflow: ellipsis; white-space: nowrap; }
+.folder-stack { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.folder-opens { display: flex; gap: 10px; color: var(--color-board-4); }
+.faces { display: flex; align-items: center; gap: 6px; }
+.faces .data-avatar { border-radius: 50%; background: var(--color-surface); }
+.faces .data-avatar--off { background: none; box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+.chip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.step-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.chip { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 7px 12px; border-radius: 11px; background: var(--color-surface); color: var(--color-ink); line-height: 18px; }
+.chip > svg { flex: none; color: var(--color-board-2); }
+.chip > span:not([class]) { flex: 1; min-width: 0; }
+.chip > span > strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip[data-off] { background: #ffffff80; color: var(--color-ink-muted); }
+.chip[data-off] > svg { color: var(--color-icon); }
+.chip--step { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; background: #ffffffa6; font-weight: 500; }
+.chip--step > svg { color: var(--color-board-4); }
+.chip--line { padding-inline: 16px; }
+.mail-chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 108px; overflow: hidden auto; scrollbar-width: thin; }
+.mail-chips li { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 34px; padding: 0 12px; border-radius: 9px; background: var(--color-surface); }
+.mail-chips li > svg { flex: none; color: var(--color-success-icon); }
+.mail-chips li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-chips small { flex: none; color: var(--color-warning); font-size: 14px; }
+.mail-chips button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: -6px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--color-ink-muted); cursor: pointer; }
+.mail-form { display: flex; gap: 8px; }
+.mail-form .cenit-input { flex: 1; min-width: 0; }
+
+.admin-overview { flex: 1; display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: 28px; min-height: 0; }
+.admin-recent { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-left: 26px; border-left: 1px solid var(--color-line); }
+.admin-page .admin-recent h2 { padding-bottom: 6px; font-size: 17px; font-weight: 600; letter-spacing: -.3px; }
+.admin-recent ul { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; margin-inline: -10px; overflow: hidden auto; scrollbar-width: thin; }
+.admin-recent li { flex: 1 0 60px; display: flex; max-height: 88px; }
+.admin-recent li + li { border-top: 1px solid var(--color-line-soft); }
+.admin-recent a { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 0 10px; border-radius: 10px; color: inherit; text-decoration: none; transition: background-color 150ms ease-out; }
+.admin-recent a:focus-visible { outline-offset: -3px; }
+.admin-recent .data-avatar { border-radius: 50%; width: 40px; height: 40px; }
+
+.role-folders { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; height: 122px; }
+.role-folders .folder { --folder-pad: 16px; --folder-notch: 14px; }
+.role-folders .folder__front { justify-content: center; }
+.role-folder { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.role-folder svg { flex: none; }
+.folder:not([data-tone]) .role-folder svg { color: var(--color-board-2); }
+.role-folder strong { overflow: hidden; font-size: 15px; letter-spacing: -.2px; text-overflow: ellipsis; white-space: nowrap; }
+.accounts-tools { display: flex; align-items: center; gap: 10px; min-height: 42px; }
+.accounts-tools .cenit-select-trigger { flex: none; width: 200px; min-height: 42px; padding-inline: 12px; }
+.accounts-tools--selection { padding: 0 0 0 4px; }
+.accounts-tools--selection > strong { margin-right: auto; }
+.accounts-tools--selection > p { color: var(--color-danger); }
+.accounts-search { position: relative; flex: 1; min-width: 0; }
+.accounts-search svg { position: absolute; top: 12px; left: 13px; color: var(--color-board-4); }
+.accounts-search .cenit-input { padding-left: 40px; }
+.accounts-pager { display: flex; align-items: center; gap: 6px; color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
+.accounts-directory { flex: 1 1 0; min-height: 220px; margin: 0 -6px; padding: 0 6px; overflow: hidden auto; scrollbar-width: thin; }
+.person-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 74px; gap: 10px; }
+.person { position: relative; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); transition: border-color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out; }
+.person > button { display: flex; align-items: center; gap: 14px; width: 100%; height: 100%; padding: 0 14px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.person .data-avatar { width: 42px; height: 42px; border-radius: 50%; transition: opacity 150ms ease-out; }
+.person .data-avatar--off { background: none; box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+.person .data-two { flex: 1; }
+/* El estado va en la segunda línea para que el nombre use todo el ancho. */
+.person__state { position: absolute; right: 14px; bottom: 16px; display: flex; align-items: center; gap: 8px; line-height: 20px; color: var(--color-ink-secondary); }
+.person__state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--color-success-icon); }
+.person__state[data-tone="wait"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--color-warning-icon); }
+.person__state[data-tone="off"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--color-line-dashed); }
+/* La casilla ocupa el lugar del avatar al pasar por la tarjeta, al llegar con el teclado o mientras se marcan cuentas. */
+.person__mark { position: absolute; top: 15px; left: 13px; display: grid; place-items: center; width: 42px; height: 42px; opacity: 0; transition: opacity 150ms ease-out; cursor: pointer; }
+.person__mark input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-board-3); cursor: pointer; }
+.person__mark:focus-within, [data-marking] .person__mark { opacity: 1; }
+.person:has(.person__mark:focus-within) .data-avatar, [data-marking] .person:has(.person__mark) .data-avatar { opacity: 0; }
+.person[data-current] { border-color: var(--color-board-5); background: var(--color-board-8); }
+
+/* Fichas dentro de una carpeta: cuentas, ramos y mallas nuevas. */
+.ficha { --data-action: 34px; display: flex; flex-direction: column; min-height: 0; }
+.ficha > header { display: flex; align-items: center; gap: 14px; padding: 20px 22px; background: var(--color-board-8); }
+.ficha > header > div { flex: 1; min-width: 0; }
+.ficha > header .data-avatar, .ficha > header .folder__icon { width: 48px; height: 48px; border-radius: 50%; background: var(--color-surface); font-size: 16px; }
+.ficha > header .folder__icon { border-radius: 13px; }
+.ficha > header .folder__icon svg { width: 26px; height: 26px; }
+.folder-dialog .ficha h2 { margin: 0; overflow: hidden; font-size: 19px; font-weight: 600; line-height: 26px; letter-spacing: -.4px; text-overflow: ellipsis; white-space: nowrap; }
+.ficha > header p { overflow: hidden; color: var(--color-course-meta); text-overflow: ellipsis; white-space: nowrap; }
+.ficha .data-action { background: var(--color-surface); }
+.ficha fieldset { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; margin: 0; padding: 20px 22px; border: 0; overflow: hidden auto; scrollbar-width: thin; }
+.folder-dialog .ficha h3, .ficha-field { margin: 0 0 8px; color: var(--color-ink); font-size: 14px; font-weight: 600; }
+.ficha-field { display: grid; gap: 7px; margin: 0; }
+.ficha-field .cenit-input { font-weight: 400; }
+.ficha-field .cenit-select-trigger { width: 100%; min-height: 42px; padding-inline: 12px; font-weight: 400; }
+.ficha-pair, .ficha-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ficha-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ficha-lines { display: grid; gap: 8px; }
+.ficha-line { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 16px; border-radius: 12px; background: var(--color-surface-header); }
+.ficha-line > svg { flex: none; color: var(--color-board-4); }
+.ficha-line > .data-two { flex: 1; }
+.ficha-choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-radius: 12px; background: var(--color-surface-header); cursor: pointer; transition: background-color 180ms ease-out, color 180ms ease-out; }
+.ficha-choice > svg { flex: none; color: var(--color-board-4); transition: color 180ms ease-out; }
+.ficha-choice strong { min-width: 0; font-weight: 500; }
+.ficha-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.ficha-choice:has(:checked) { background: var(--color-board-4); color: var(--color-on-primary); }
+.ficha-choice:has(:checked) > svg { color: inherit; }
+.ficha-choice:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.ficha-choice:has(:disabled) { cursor: default; }
+.ficha-choice:has(:disabled:not(:checked)) { opacity: .5; }
+.ficha-opens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ficha-opens li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 12px; background: var(--color-board-8); color: var(--color-board-2); transition: background-color 220ms ease-out, color 220ms ease-out; }
+.ficha-opens li strong { font-weight: 500; }
+.ficha-opens li[data-off] { background: var(--color-surface-header); color: var(--color-ink-placeholder); }
+.ficha-notice { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-warning); font-weight: 500; }
+.ficha > .admin-error { padding: 0 22px 14px; }
+.ficha > footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid var(--color-line-soft); }
+.ficha > footer .cenit-button { min-width: 128px; min-height: 44px; }
+
+@container (max-width: 1040px) {
+  .folder .folder-title :is(strong, h2) { font-size: 19px; }
+  .folder-opens { gap: 6px; } .folder-opens svg { width: 19px; height: 19px; }
+  .role-folders .folder { --folder-pad: 12px; } .role-folder { gap: 8px; } .role-folder svg { width: 26px; height: 26px; }
+}
+@container (max-width: 900px) {
+  .admin-tabs { --tab: 92px; }
+  .faces, .folder-opens, .role-folder svg, .chip-grid .chip > svg:first-child { display: none; }
+  .folder-grid { gap: 12px; }
+  .admin-overview { gap: 16px; } .admin-recent { padding-left: 16px; }
+  .role-folders { gap: 6px; } .role-folders .folder { --folder-pad: 10px; } .role-folder strong { font-size: 14px; }
+  .person-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .admin-tabs > span { transition: none; } }
+@media (hover: hover) {
+  .admin-recent a:hover { background: var(--color-board-8); }
+  .admin-tabs a:not([aria-current="page"]):hover { background: var(--color-surface-muted); }
+  .mail-chips button:hover { background: var(--color-surface-muted); color: var(--color-ink); }
+  .person:hover { border-color: var(--color-board-6); box-shadow: 0 2px 8px #1f2e6612; }
+  .person:hover .person__mark { opacity: 1; }
+  .person:has(.person__mark):hover .data-avatar { opacity: 0; }
+  .ficha-choice:not(:has(:disabled), :has(:checked)):hover { background: var(--color-board-8); }
+}
+
+/* Ventanas bajas (1280×720): las carpetas se compactan para que las cuatro quepan sin desplazarse. */
+@media (max-height: 780px) {
+  .admin-content:has(.admin-page) { padding-bottom: 18px; }
+  .admin-page { gap: 14px; }
+  .folder-grid { gap: 12px 16px; }
+  .folder-grid > * { min-height: 0; }
+  .folder-grid .folder { --folder-pad: 14px 16px; --folder-notch: 14px; }
+  .folder-grid .folder__icon { width: 44px; height: 44px; border-radius: 12px; }
+  .folder-grid .folder__icon > svg { width: 25px; height: 25px; }
+  .folder-grid .folder-title :is(strong, h2) { font-size: 19px; line-height: 26px; }
+  .folder-grid .chip { min-height: 46px; padding-block: 4px; }
+  .folder-grid .chip--step { flex-direction: row; align-items: center; padding: 4px 10px; }
+  .mail-chips { max-height: 72px; }
+}

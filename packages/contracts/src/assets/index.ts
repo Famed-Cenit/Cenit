@@ -1,11 +1,9 @@
-import { Type, type Static, type TSchema } from '@sinclair/typebox';
+import { Type, type Static } from '@sinclair/typebox';
 import { maxDeliveryItems } from './forms.js';
+import { nullable, object, uuid } from '../schema.js';
 
 // Contrato provisional de Bienes: inventario, entregas, préstamos y responsables.
 // Campos, obligatoriedad y documentos siguen pendientes de validación con la Facultad.
-const object = <T extends Parameters<typeof Type.Object>[0]>(fields: T) => Type.Object(fields, { additionalProperties: false });
-const nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
-const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 const stamp = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' });
 const day = Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$' });
 const text = (maxLength = 255) => Type.String({ minLength: 1, maxLength, pattern: '\\S' });
@@ -98,7 +96,7 @@ export const AssetListResponseSchema = object({
 });
 export type AssetListResponse = Static<typeof AssetListResponseSchema>;
 
-export const assetEventKinds = ['alta', 'entrega', 'prestamo', 'devolucion', 'ubicacion', 'edicion'] as const;
+export const assetEventKinds = ['alta', 'entrega', 'prestamo', 'devolucion', 'ubicacion', 'edicion', 'anulacion'] as const;
 export const AssetEventSchema = object({
   id: uuid, kind: Type.Union(assetEventKinds.map(kind => Type.Literal(kind))), occurredOn: day, createdAt: stamp, createdBy: Type.String(),
   person: nullable(Type.String()), locationFrom: nullable(Type.String()), locationTo: nullable(Type.String()), note: nullable(Type.String()),
@@ -145,6 +143,10 @@ export const CreateDeliverySchema = object({
   items: Type.Array(DeliveryItemInputSchema, { minItems: 1, maxItems: maxDeliveryItems }),
 });
 export type CreateDelivery = Static<typeof CreateDeliverySchema>;
+// Una entrega o un préstamo registrado por error se anula: conserva su folio, sale de la situación del bien y ya no se imprime.
+export const AnnulDocumentSchema = object({ reason: text(500) });
+export type AnnulDocument = Static<typeof AnnulDocumentSchema>;
+const annulment = nullable(object({ at: stamp, by: Type.String(), reason: Type.String() }));
 const DocumentItemSchema = object({
   assetId: uuid, code: Type.String(), quantity: Type.Integer({ minimum: 1 }), kind: AssetKindSchema, description: Type.String(),
   brand: nullable(Type.String()), model: nullable(Type.String()), serialNumber: nullable(Type.String()),
@@ -153,19 +155,19 @@ const DocumentItemSchema = object({
 export type DocumentItem = Static<typeof DocumentItemSchema>;
 export const DeliverySchema = object({
   id: uuid, number: folio, deliveredOn: day, receiver: PersonSchema, reason: Type.String(), destination: nullable(Type.String()),
-  giverName: Type.String(), giverPosition: nullable(Type.String()), giverUnit: nullable(Type.String()), notes: nullable(Type.String()),
+  giverName: Type.String(), giverPosition: nullable(Type.String()), giverUnit: nullable(Type.String()), notes: nullable(Type.String()), annulment,
   items: Type.Array(DocumentItemSchema), createdAt: stamp, createdBy: Type.String(),
 });
 export type Delivery = Static<typeof DeliverySchema>;
 export const DeliveryResponseSchema = object({ data: DeliverySchema });
 export const DeliveryListItemSchema = object({
   id: uuid, number: folio, deliveredOn: day, receiverName: Type.String(), receiverUnit: nullable(Type.String()),
-  reason: Type.String(), itemCount: Type.Integer({ minimum: 0 }), items: Type.Array(Type.String(), { maxItems: 3 }),
+  reason: Type.String(), annulled: Type.Boolean(), itemCount: Type.Integer({ minimum: 0 }), items: Type.Array(Type.String(), { maxItems: 3 }),
 });
 export type DeliveryListItem = Static<typeof DeliveryListItemSchema>;
 export const DocumentListQuerySchema = object({
   q: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })),
-  status: Type.Optional(Type.Union([Type.Literal('all'), Type.Literal('abierto'), Type.Literal('activo'), Type.Literal('vencido'), Type.Literal('devuelto')])),
+  status: Type.Optional(Type.Union([Type.Literal('all'), Type.Literal('abierto'), Type.Literal('activo'), Type.Literal('vencido'), Type.Literal('devuelto'), Type.Literal('anulado')])),
   page: Type.Integer({ minimum: 1, maximum: 100000 }), pageSize: Type.Integer({ minimum: 1, maximum: 100 }),
 });
 export type DocumentListQuery = Static<typeof DocumentListQuerySchema>;
@@ -175,7 +177,7 @@ export const DeliveryListResponseSchema = object({ data: Type.Array(DeliveryList
   months: Type.Optional(Type.Array(object({ month: Type.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }), count: Type.Integer({ minimum: 0 }) }), { maxItems: 1200 })) });
 export type DeliveryListResponse = Static<typeof DeliveryListResponseSchema>;
 
-export const loanStatuses = ['activo', 'vencido', 'devuelto'] as const;
+export const loanStatuses = ['activo', 'vencido', 'devuelto', 'anulado'] as const;
 export const LoanStatusSchema = Type.Union(loanStatuses.map(status => Type.Literal(status)));
 export type LoanStatus = Static<typeof LoanStatusSchema>;
 export const CreateLoanSchema = object({
@@ -190,7 +192,7 @@ export type ReturnLoan = Static<typeof ReturnLoanSchema>;
 export const LoanSchema = object({
   id: uuid, number: folio, loanedOn: day, dueOn: nullable(day), borrower: PersonSchema, location: nullable(Type.String()),
   authorizerName: Type.String(), authorizerUnit: nullable(Type.String()), notes: nullable(Type.String()),
-  returnedOn: nullable(day), returnNote: nullable(Type.String()), status: LoanStatusSchema,
+  returnedOn: nullable(day), returnNote: nullable(Type.String()), annulment, status: LoanStatusSchema,
   items: Type.Array(DocumentItemSchema), createdAt: stamp, createdBy: Type.String(),
 });
 export type Loan = Static<typeof LoanSchema>;
@@ -201,6 +203,6 @@ export const LoanListItemSchema = object({
   items: Type.Array(object({ assetId: uuid, code: Type.String(), description: Type.String(), brand: nullable(Type.String()), model: nullable(Type.String()) }), { maxItems: 10 }),
 });
 export type LoanListItem = Static<typeof LoanListItemSchema>;
-export const LoanListResponseSchema = object({ data: Type.Array(LoanListItemSchema), pagination, counts: object({ activo: Type.Integer({ minimum: 0 }), vencido: Type.Integer({ minimum: 0 }), devuelto: Type.Integer({ minimum: 0 }) }) });
+export const LoanListResponseSchema = object({ data: Type.Array(LoanListItemSchema), pagination, counts: object({ activo: Type.Integer({ minimum: 0 }), vencido: Type.Integer({ minimum: 0 }), devuelto: Type.Integer({ minimum: 0 }), anulado: Type.Integer({ minimum: 0 }) }) });
 export type LoanListResponse = Static<typeof LoanListResponseSchema>;
 export * from './forms.js';

@@ -17,6 +17,8 @@ import { LoadingLabel, Skeleton, TableSkeleton } from '../../../shared/component
 import { useArrival } from '../../../shared/lib/use-enter-on-change.js';
 import { HttpError } from '../../../shared/lib/http.js';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
+import { isValidRut } from '@cenit/contracts/academic';
+import { formatField, formatRut } from '../../personal/model/format.js';
 
 export const summaryKey = ['assets', 'summary'] as const;
 export function useAssetSummary() {
@@ -111,19 +113,26 @@ export function PdfButton({ path, fileName, children, primary = false }: { path:
 }
 
 // Campo de texto simple con etiqueta, ayuda y error; con `suggestions`, sugiere valores con la lista de la app (se puede escribir otro).
-export function TextField({ id, label, value, onChange, optional, hint, error, textarea, suggestions, placeholder, inputMode, wide }: {
+export function TextField({ id, label, value, onChange, optional, hint, error: given, textarea, suggestions, placeholder, inputMode, wide, max, format }: {
   id: string; label: string; value: string; onChange: (value: string) => void; optional?: boolean; hint?: string; error?: string;
   textarea?: boolean; suggestions?: string[]; placeholder?: string; inputMode?: 'numeric'; wide?: boolean;
+  /** Largo máximo del contrato: se avisa al escribir, sin recortar el texto. */
+  max?: number; format?: (value: string) => string;
 }) {
+  const error = given || lengthError(value, max);
   const props = { ...noAutofill(id), id, value, className: 'cenit-input', placeholder, 'aria-invalid': !!error || undefined, 'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined };
   return <div className={`assets-field${wide ? ' assets-wide' : ''}`}>
     <label htmlFor={id}>{label}{optional && <small> (opcional)</small>}</label>
     {textarea ? <textarea {...props} rows={3} onChange={event => onChange(event.target.value)} />
       : suggestions ? <Combobox {...props} onValueChange={onChange} options={suggestions.map(place => ({ value: place }))} emptyText="Sin coincidencias. Puedes dejar lo escrito." />
-      : <input {...props} inputMode={inputMode} onChange={event => onChange(event.target.value)} />}
+      : <input {...props} inputMode={inputMode} onChange={event => onChange(format ? formatField(event.target, format, value) : event.target.value)} />}
     {error ? <p className="assets-error" id={`${id}-error`}>{error}</p> : hint && <p id={`${id}-hint`}>{hint}</p>}
   </div>;
 }
+export const lengthError = (value: string, max = 255) => {
+  const length = [...value.trim()].length;
+  return length > max ? `Usa como máximo ${max} caracteres; hay ${length}.` : '';
+};
 export const nullable = (value: string) => value.trim() ? value.trim() : null;
 
 /** Fecha con etiqueta, ayuda y error; muestra también el aviso del campo cuando el día o el mes no existen. */
@@ -141,4 +150,22 @@ export function DateBlock({ id, label, value, onChange, optional, hint, error }:
 export function focusFirstError() {
   window.requestAnimationFrame(() => document.querySelector<HTMLElement>('.assets-form [aria-invalid="true"]')?.focus());
 }
-export const missingMessage = (count: number) => count === 1 ? 'Falta 1 dato. Revisa el mensaje bajo el campo marcado.' : `Faltan ${count} datos. Revisa los mensajes bajo cada campo.`;
+export const missingMessage = (count: number) => count === 1 ? 'Hay 1 dato por completar o corregir. Revisa el mensaje bajo el campo marcado.' : `Hay ${count} datos por completar o corregir. Revisa los mensajes bajo cada campo.`;
+
+export type PersonDraft = { name: string; rut: string; unit: string; position: string };
+/** Qué falta corregir para agregar a una persona. El RUT es opcional; si se escribe, debe ser válido. */
+export function personError(draft: PersonDraft) {
+  if (!draft.name.trim()) return 'Escribe el nombre completo.';
+  if (draft.rut.trim() && !isValidRut(draft.rut)) return 'El RUT no es válido. Revisa el número y el dígito verificador.';
+  return lengthError(draft.name, 200) || lengthError(draft.unit) || lengthError(draft.position) ? 'Acorta el texto marcado.' : '';
+}
+/** Datos de una persona nueva; los mismos al agregarla desde Responsables, una entrega o un préstamo. */
+export function PersonFields({ id, draft, onChange }: { id: string; draft: PersonDraft; onChange: (draft: PersonDraft) => void }) {
+  const set = (key: keyof PersonDraft) => (value: string) => onChange({ ...draft, [key]: value });
+  return <>
+    <TextField id={`${id}-name`} label="Nombre completo" value={draft.name} onChange={set('name')} max={200} />
+    <TextField id={`${id}-rut`} label="RUT" optional value={draft.rut} onChange={set('rut')} format={formatRut} placeholder="12.345.678-5" />
+    <TextField id={`${id}-unit`} label="Unidad" optional value={draft.unit} onChange={set('unit')} />
+    <TextField id={`${id}-position`} label="Cargo" optional value={draft.position} onChange={set('position')} />
+  </>;
+}

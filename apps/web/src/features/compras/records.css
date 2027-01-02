@@ -15,14 +15,22 @@
 .purchase-list-heading h2 { scroll-margin-top: 20px; }
 .purchase-state { padding: 24px 16px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--color-surface-subtle); color: var(--admin-muted); font-size: 14px; }
 .purchase-state p { margin: 0 0 10px; }
-.purchase-input-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
-.purchase-main-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.purchase-state p:last-child, p.purchase-state { margin: 0; }
+.purchase-state__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cenit-notice.purchase-save-notice { margin: 0 0 12px; outline: none; }
+.capture-queue__main > .cenit-notice.purchase-save-notice { margin: 0; }
+/* Sin compras que mostrar, el recuadro llena el alto que queda de la ventana. */
+.admin-content:has(.purchase-list > .cenit-panel), .admin-content:has(.purchase-list > .cenit-panel) > .cenit-page-enter, .purchase-register:has(.purchase-list > .cenit-panel), .purchase-list:has(> .cenit-panel) { display: flex; flex-direction: column; }
+.admin-content:has(.purchase-list > .cenit-panel) > .cenit-page-enter, .purchase-register:has(.purchase-list > .cenit-panel), .purchase-list:has(> .cenit-panel) { flex: 1 0 auto; }
+.admin-content:has(.purchase-list > .cenit-panel) { padding-bottom: 28px; }
+/* En una columna flexible los márgenes no se juntan: se ajustan para que los filtros no salten al vaciarse la lista. */
+.purchase-register:has(.purchase-list > .cenit-panel) > .purchase-filters { margin-top: 0; }
+.purchase-list:has(> .cenit-panel) { margin-top: 6px; }
+@media (max-height: 800px) { .purchase-list > .cenit-panel { padding: 4px; } .purchase-list > .cenit-panel .cenit-panel__message { padding: 8px; } }
 .purchase-input { min-width: 0; }
-.purchase-input--wide { grid-column: 1 / -1; }
 .purchase-input label { display: block; margin-bottom: 6px; color: var(--color-ink-label); font-size: 14px; }
 .purchase-field-error { color: var(--color-danger); font-size: 14px; }
 .purchase-field-error { margin: 5px 0 0; }
-.purchase-back-link { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 18px; color: var(--color-ink-subtle) !important; font-size: 14px; text-decoration: none; }
 .purchase-item { min-width: 0; margin: 12px 0; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--color-surface); }
 .purchase-item > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 12px 14px; cursor: pointer; list-style: none; }
 .purchase-item > summary::-webkit-details-marker { display: none; }
@@ -43,7 +51,6 @@
 .purchase-filter-feedback { margin: 12px 0 0; color: var(--admin-muted); font-size: 14px; }
 .purchase-filter-feedback:empty { margin: 0; }
 @media (hover: hover) {
-  .purchase-back-link:hover { text-decoration: underline; }
   .purchase-item > summary:hover { background: var(--color-surface-subtle); border-radius: 7px; }
 }
 @media (max-width: 1100px) { .purchase-heading-actions { gap: 12px; } }
@@ -60,12 +67,12 @@
 .purchase-search-bar > .purchase-input--projectCode { position: relative; }
 .purchase-search-bar > .purchase-input--projectCode { flex: 0 1 230px; min-width: 180px; }
 .purchase-inline-select { flex: 0 1 auto; min-width: 0; }
-.purchase-records .purchase-select-trigger { justify-content: space-between; min-height: 42px; padding: 10px 12px 10px 14px; font-size: 14px; color: var(--admin-ink); }
+.purchase-records .purchase-select-trigger { justify-content: space-between; min-height: 42px; padding: 0 12px 0 14px; font-size: 14px; color: var(--admin-ink); }
 .purchase-inline-select .purchase-select-trigger { width: 100%; }
 .purchase-select-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .purchase-select-trigger > svg { flex: none; color: var(--color-ink-subtle); }
-.purchase-records .purchase-filter-toggle { flex: none; min-height: 42px; color: var(--color-ink); }
-.purchase-records .purchase-clear-period { min-height: 42px; padding: 10px 8px; color: var(--color-ink-muted); }
+.purchase-records .purchase-filter-toggle { flex: none; min-height: 42px; padding-block: 0; color: var(--color-ink); }
+.purchase-records .purchase-clear-period { min-height: 42px; padding: 0 8px; color: var(--color-ink-muted); }
 .purchase-filter-chips { margin-top: 14px; }
 .purchase-filter-grid { display: grid; grid-template-columns: max-content repeat(2, minmax(0, 1fr)); gap: 14px; }
 .purchase-filter-extra { display: grid; grid-template-rows: 1fr; opacity: 1; transition-property: opacity; transition-duration: 150ms; transition-timing-function: ease-out; }
@@ -92,6 +99,9 @@
 .purchase-loading__item { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 48px; padding: 12px 14px; }
 .purchase-loading__panel { display: grid; gap: 12px; }
 .purchase-loading__value { margin-top: 10px; }
+.purchase-loading--register .data-list__label { display: grid; place-items: center; height: calc(var(--data-row) + 2 * var(--data-inset)); }
+.purchase-loading--register .data-list__dot { background: var(--color-line-strong); }
+.purchase-loading__lines { display: grid; gap: 8px; }
 @media (prefers-reduced-motion: no-preference) {
   .purchase-filter-extra { transition-property: grid-template-rows, opacity; }
   @starting-style {
@@ -102,7 +112,7 @@
   .purchase-filter-extra { transition-property: opacity; }
   @starting-style { .purchase-filter-extra { opacity: 0; } }
 }
-.purchase-heading-actions > .cenit-button { min-height: 44px; padding: 12px 14px; }
+.purchase-heading-actions > .cenit-button { min-height: 44px; padding: 0 14px; }
 .purchase-heading-actions > .cenit-button--icon { width: 44px; height: 44px; padding: 0; }
 
 /* Detalle: franja de datos clave, ítems a todo el ancho y dos columnas de lectura. */
@@ -121,15 +131,6 @@
 .purchase-detail-box { min-width: 0; padding: 18px 20px; border: 1px solid var(--admin-line); border-radius: var(--radius-lg); }
 .purchase-detail-box > h2 { margin-bottom: 8px; }
 
-/* Formulario manual: el resumen ocupa el costado derecho y acompaña al desplazarse. */
-.purchase-form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 28px; }
-.purchase-form-summary { min-width: 0; position: sticky; top: 0; display: grid; gap: 14px; padding: 20px; border: 1px solid var(--admin-line); border-radius: var(--radius-lg); background: var(--color-surface-subtle); font-size: 14px; }
-.purchase-form-summary > p { margin: 0; }
-.purchase-form-summary dl { display: grid; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--admin-line); }
-.purchase-form-summary dl > div { display: flex; justify-content: space-between; gap: 12px; }
-.purchase-form-summary dt { color: var(--admin-muted); }
-.purchase-form-summary dd { min-width: 0; margin: 0; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
-@media (max-width: 1100px) { .purchase-form-layout { grid-template-columns: minmax(0, 1fr); } .purchase-form-summary { position: static; order: -1; } }
 
 /* Acciones del estado vacío del listado */
 
@@ -137,7 +138,7 @@
 .purchase-records .purchase-page-heading p { font-size: 14px; }
 .purchase-register > .purchase-page-heading { flex-wrap: wrap; row-gap: 12px; }
 .purchase-register > .purchase-page-heading > div:first-child { flex: 1 0 270px; }
-.purchase-register .purchase-heading-actions { gap: 8px; }
+:is(.purchase-register, .purchase-import) .purchase-heading-actions { gap: 8px; }
 .purchase-list .purchase-table-scroll { overflow: visible; border: 0; background: transparent; }
 .purchase-list .purchase-table-scroll.cenit-table-skeleton { border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-surface); }
 .purchase-register .purchase-request-number > a { color: var(--color-ink-muted); font-size: 14px; }
@@ -238,6 +239,7 @@ button.purchase-pill { cursor: pointer; }
 .purchase-cell__label { display: flex; align-items: center; gap: 6px; color: var(--color-ink-label); font-size: 14px; font-weight: 500; }
 .purchase-cell[data-mark="missing"] .purchase-cell__label { color: var(--color-warning); font-weight: 600; }
 .purchase-cell[data-mark="missing"] .cenit-input:not(:focus-visible, [aria-invalid="true"]) { border-color: var(--color-warning-icon); background: var(--color-place-soft); }
+.purchase-cell[data-mark="suggested"] .cenit-input:not(:focus-visible, [aria-invalid="true"]) { border-color: var(--color-info-icon); background: var(--color-info-soft); }
 .purchase-cell .cenit-input, .purchase-cell .cenit-date-field { width: 100%; }
 .purchase-cell textarea.cenit-input { min-height: 44px; resize: vertical; line-height: 1.5; }
 .capture-queue-page #purchase-record-description { min-height: 64px; }
@@ -255,6 +257,7 @@ button.purchase-pill { cursor: pointer; }
 .purchase-account__tip { margin-left: auto; color: var(--color-ink-muted); font-weight: 400; }
 .purchase-cell__error { color: var(--color-danger); font-size: 14px; }
 .purchase-cell__warning { color: var(--color-warning); font-size: 14px; }
+.purchase-cell__use { padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
 .purchase-cell__note { display: contents; }
 .purchase-row-callout { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--color-info-line); border-radius: var(--radius-md); background: var(--color-info-soft); font-size: 14px; }
 .purchase-row-callout > svg { flex: none; color: var(--color-info-icon); }
@@ -309,7 +312,20 @@ button.purchase-pill { cursor: pointer; }
 .purchase-b__actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 16px; }
 .purchase-b__actions .cenit-button { width: 100%; justify-content: center; }
 /* En ventanas de escritorio angostas el riel pasa debajo de la compra. */
-@container (max-width: 700px) { .purchase-b { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 700px) {
+  .purchase-b { grid-template-columns: minmax(0, 1fr); }
+  .purchase-b__rail :is(.purchase-cell[data-field="totalAmount"], .purchase-cell[data-field="paymentSituation"]) { grid-column: span 6; }
+  .purchase-b__actions { flex-direction: row; }
+}
+/* Con el riel al lado pero poco ancho (ventana de 1024 px), la compra va de a dos campos para que ningún rótulo se encime. */
+@container (min-width: 701px) and (max-width: 830px) {
+  .purchase-b__main .purchase-cell:is([data-field="requestNumber"], [data-field="recordDate"], [data-field="documentType"], [data-field="bi"], [data-field="item"], [data-field="document"]) { grid-column: span 6; }
+  .purchase-b__main .purchase-cell[data-field="sender"] { grid-column: 1 / -1; }
+}
+@container (min-width: 560px) and (max-width: 700px) {
+  .purchase-account > .purchase-row-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1.1fr); }
+  .purchase-b__rail .purchase-account .purchase-cell { grid-column: auto; }
+}
 .purchase-entry .purchase-page-heading p { max-width: none; }
 /* En pantallas de escritorio bajas (por ejemplo 1280 × 720) se compacta para que la compra siga entrando sin desplazar. */
 @media (max-height: 800px) and (min-width: 1000px) {
@@ -320,8 +336,11 @@ button.purchase-pill { cursor: pointer; }
   .purchase-b__rail .purchase-record-form .purchase-account legend, .purchase-b__rail .purchase-account legend { margin-bottom: 10px; padding-top: 10px; }
   .purchase-b__rail .purchase-cell[data-field="totalAmount"] .cenit-input { min-height: 44px; }
   .purchase-b__main .purchase-cell[data-field="description"] textarea.cenit-input { min-height: 60px; }
-  .purchase-b__actions { padding-top: 10px; gap: 6px; }
+  .purchase-b__actions { padding-top: 6px; gap: 6px; }
+  .purchase-b__actions .cenit-button { min-height: 40px; padding-block: 0; }
+  .purchase-entry .purchase-record-form { gap: 8px; }
   .purchase-entry .purchase-page-heading { margin-bottom: 10px; }
+  .admin-content:has(.purchase-entry, .capture-queue-page) { padding-block: 16px; }
 }
 
 /* Si sobra alto en la pantalla, la fila lo aprovecha: el Detalle crece (hasta un tope) y los grupos del riel se reparten el espacio. */
@@ -338,3 +357,11 @@ button.purchase-pill { cursor: pointer; }
 .capture-queue__main .purchase-b__main .purchase-cell[data-field="description"] textarea.cenit-input { flex: none; resize: vertical; }
 .capture-queue__main .purchase-b__main > .purchase-row-grid, .capture-queue__main .purchase-b__rail > .purchase-row-grid { align-content: space-between; }
 .purchase-b .purchase-cell__label { font-weight: 500; white-space: nowrap; }
+
+/* Importar planilla: la revisión usa la misma lista del registro, sin riel de fechas. */
+.purchase-import .purchase-page-heading { align-items: center; }
+.purchase-import__notice { margin: 0 0 16px; }
+.purchase-import__notice p { margin: 0; }
+.purchase-import__help { margin: 0 0 12px; color: var(--admin-muted); font-size: 14px; }
+.purchase-import__check { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); cursor: pointer; }
+.purchase-import__notes { white-space: normal; line-height: 1.4; }

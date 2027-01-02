@@ -43,6 +43,7 @@ export function captureSourceFor(key: keyof PurchaseDraft['record'], record: Pur
 }
 export const hasRegion = (extraction: ExtractionResponse | null, path?: string) => !!path && !!extraction?.data.regions?.some(region => region.path === path);
 
+export const purchasesLabel = (count: number) => `${count.toLocaleString('es-CL')} ${count === 1 ? 'compra' : 'compras'}`;
 export const dateLabel = (date: string) => date.split('-').reverse().join('/');
 const currency = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 export const amountLabel = (value: string | null) => value === null ? 'Sin dato' : /^(0|[1-9]\d*)$/.test(value) ? currency.format(BigInt(value)) : value;

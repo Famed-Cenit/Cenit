@@ -1,8 +1,9 @@
-import { validateCreatePurchase, validatePurchasePayload, validatePurchaseListQuery, type CreatePurchase, type PurchaseListQuery, type PurchasePayment, type UpdatePurchase } from '@cenit/contracts/purchases';
+import { validateCreatePurchase, validatePurchasePayload, validatePurchaseListQuery, type CreatePurchase, type ImportRequest, type PurchaseListQuery, type PurchasePayment, type UpdatePurchase } from '@cenit/contracts/purchases';
 import { ApiError } from '../../../infrastructure/errors.js';
 import { PurchaseRepository } from '../repositories/purchases.js';
 import type { CaptureReceipts } from './capture-receipts.js';
 import { writePurchaseWorkbook } from './export.js';
+import { readPurchaseSheet } from './import.js';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,10 +45,10 @@ export class PurchaseService {
     signal.throwIfAborted();
     const directory = await mkdtemp(join(tmpdir(), 'cenit-export-'));
     const cleanup = () => rm(directory, { recursive: true, force: true, maxRetries: 3 });
-    const filename = join(directory, 'compras.xlsx');
+    const filename = join(directory, 'registro.xlsx');
     const output = createWriteStream(filename, { flags: 'wx', mode: 0o600, signal });
     const completed = finished(output);
-    const generation = writePurchaseWorkbook(output, consume => this.repository.export(query, consume, signal), { query, generatedAt: new Date().toISOString() });
+    const generation = writePurchaseWorkbook(output, consume => this.repository.export(query, consume, signal));
     try {
       await Promise.all([completed, generation]);
       signal.throwIfAborted();
@@ -59,6 +60,8 @@ export class PurchaseService {
       throw error;
     }
   }
+  async previewImport(file: Buffer) { return { data: await this.repository.previewImport(await readPurchaseSheet(file)) }; }
+  async importSheet(file: Buffer, request: ImportRequest, accountId: string) { return { data: await this.repository.importSheet(await readPurchaseSheet(file), request, accountId) }; }
   async get(id: string) {
     const record = await this.repository.get(id);
     if (!record) throw new ApiError(404, 'NOT_FOUND', 'Solicitud inexistente.');

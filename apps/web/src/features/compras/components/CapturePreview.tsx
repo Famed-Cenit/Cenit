@@ -35,9 +35,9 @@ export function CapturePreview({ selected, regions, activePath, onSelect }: {
       <button className="cenit-button" type="button" aria-label="Alejar imagen" disabled={zoom === 1} onClick={() => setZoom(value => Math.max(1, value - .5))}><MagnifyingGlassMinusIcon size={18} aria-hidden="true" /></button>
       <button className="cenit-button" type="button" onClick={() => setZoom(1)}>Ajustar</button>
       <button className="cenit-button" type="button" aria-label="Acercar imagen" disabled={zoom === 4} onClick={() => setZoom(value => Math.min(4, value + .5))}><MagnifyingGlassPlusIcon size={18} aria-hidden="true" /></button>
-      <button className="cenit-button" type="button" aria-pressed={showRegions} onClick={() => setShowRegions(value => !value)}>{showRegions ? 'Ocultar recuadros' : 'Mostrar recuadros'}</button>
+      {regions.length > 0 && <button className="cenit-button" type="button" aria-pressed={showRegions} onClick={() => setShowRegions(value => !value)}>{showRegions ? 'Ocultar recuadros' : 'Mostrar recuadros'}</button>}
     </div>
-    <div ref={viewer} className="capture-preview__viewport" tabIndex={0} role="region" aria-label="Imagen y datos extraídos">
+    <div ref={viewer} className="capture-preview__viewport" tabIndex={0} role="region" aria-label={regions.length ? 'Imagen y datos extraídos' : 'Imagen de la captura'}>
       <div className="capture-preview__stage" style={{ width: Math.max(size.width, width), height: Math.max(size.height, height) }}>
       <div className="capture-preview__image" data-zoom={zoom} style={{ width: width || '100%' }}>
         <img src={selected.url} alt="Vista previa de la captura seleccionada" />

@@ -1,0 +1,17 @@
+ALTER TABLE "cenit"."asset_events" DROP CONSTRAINT "asset_event_kind";--> statement-breakpoint
+ALTER TABLE "cenit"."asset_events" DROP CONSTRAINT "asset_event_links";--> statement-breakpoint
+ALTER TABLE "cenit"."asset_deliveries" ADD COLUMN "annulled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_deliveries" ADD COLUMN "annulled_by" uuid;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_deliveries" ADD COLUMN "annul_reason" text;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_loans" ADD COLUMN "annulled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_loans" ADD COLUMN "annulled_by" uuid;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_loans" ADD COLUMN "annul_reason" text;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_deliveries" ADD CONSTRAINT "asset_deliveries_annulled_by_accounts_id_fk" FOREIGN KEY ("annulled_by") REFERENCES "cenit"."accounts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_loans" ADD CONSTRAINT "asset_loans_annulled_by_accounts_id_fk" FOREIGN KEY ("annulled_by") REFERENCES "cenit"."accounts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cenit"."asset_deliveries" ADD CONSTRAINT "asset_delivery_annulment" CHECK (("cenit"."asset_deliveries"."annulled_at" IS NULL AND "cenit"."asset_deliveries"."annulled_by" IS NULL AND "cenit"."asset_deliveries"."annul_reason" IS NULL) OR ("cenit"."asset_deliveries"."annulled_at" IS NOT NULL AND "cenit"."asset_deliveries"."annulled_by" IS NOT NULL AND "cenit"."asset_deliveries"."annul_reason" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "cenit"."asset_deliveries" ADD CONSTRAINT "asset_delivery_annul_reason" CHECK ("cenit"."asset_deliveries"."annul_reason" IS NULL OR (length("cenit"."asset_deliveries"."annul_reason") BETWEEN 1 AND 500 AND "cenit"."asset_deliveries"."annul_reason" ~ '[^[:space:]]'));--> statement-breakpoint
+ALTER TABLE "cenit"."asset_events" ADD CONSTRAINT "asset_event_kind" CHECK ("cenit"."asset_events"."kind" IN ('alta','entrega','prestamo','devolucion','ubicacion','edicion','anulacion'));--> statement-breakpoint
+ALTER TABLE "cenit"."asset_events" ADD CONSTRAINT "asset_event_links" CHECK (CASE WHEN "cenit"."asset_events"."kind" = 'anulacion' THEN ("cenit"."asset_events"."delivery_id" IS NULL) <> ("cenit"."asset_events"."loan_id" IS NULL)
+    ELSE ("cenit"."asset_events"."kind" = 'entrega') = ("cenit"."asset_events"."delivery_id" IS NOT NULL) AND ("cenit"."asset_events"."kind" IN ('prestamo','devolucion')) = ("cenit"."asset_events"."loan_id" IS NOT NULL) END);--> statement-breakpoint
+ALTER TABLE "cenit"."asset_loans" ADD CONSTRAINT "asset_loan_annulment" CHECK (("cenit"."asset_loans"."annulled_at" IS NULL AND "cenit"."asset_loans"."annulled_by" IS NULL AND "cenit"."asset_loans"."annul_reason" IS NULL) OR ("cenit"."asset_loans"."annulled_at" IS NOT NULL AND "cenit"."asset_loans"."annulled_by" IS NOT NULL AND "cenit"."asset_loans"."annul_reason" IS NOT NULL AND "cenit"."asset_loans"."returned_on" IS NULL));--> statement-breakpoint
+ALTER TABLE "cenit"."asset_loans" ADD CONSTRAINT "asset_loan_annul_reason" CHECK ("cenit"."asset_loans"."annul_reason" IS NULL OR (length("cenit"."asset_loans"."annul_reason") BETWEEN 1 AND 500 AND "cenit"."asset_loans"."annul_reason" ~ '[^[:space:]]'));

@@ -46,8 +46,10 @@ class ImageCheck:
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             try:
-                # Authentication and schema existence, not just accepting TCP connections.
-                result = self.run('exec', self.database, 'psql', '-U', 'cenit_admin',
+                # Authentication and schema existence, not just accepting connections. The image
+                # initializes on a temporary server that only listens on the Unix socket and
+                # then restarts; TCP answers once the final server is up.
+                result = self.run('exec', self.database, 'psql', '-h', '127.0.0.1', '-w', '-U', 'cenit_admin',
                                   '-d', 'cenit_demo', '-Atc',
                                   "SELECT has_schema_privilege('cenit_app','cenit','USAGE')", timeout=10)
                 if result.strip() == 't':
@@ -219,9 +221,13 @@ function assertStatus(method,path,bytes,expected,actual) {
   ['POST',purchases,200*1024,401],
   ['PUT',edit,200*1024,401],
   ['POST',extractions,2*1024*1024,401],
+  ['POST',purchases+'/imports/preview',2*1024*1024,401],
+  ['POST',purchases+'/imports',2*1024*1024,401],
   ['POST',purchases,513*1024,413],
   ['PUT',edit,513*1024,413],
   ['POST',extractions,6*1024*1024+1,413],
+  ['POST',purchases+'/imports/preview',6*1024*1024+1,413],
+  ['POST',purchases+'/imports',6*1024*1024+1,413],
   ['GET',purchases,200*1024,413],
   ['POST','/api/v1/auth/login',200*1024,413]]) {
    assertStatus(method,path,bytes,expected,await outcome(method,path,bytes,expected));

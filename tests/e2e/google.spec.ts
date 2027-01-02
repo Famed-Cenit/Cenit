@@ -56,7 +56,6 @@ async function googleBrowser(page: Page, linkFailure?: 401) {
 }
 async function openLink(page: Page) {
   const trigger = page.getByRole('link', { name: 'Mi perfil', exact: true });
-  if (!await trigger.isVisible()) await page.getByRole('button', { name: 'Mostrar navegación', exact: true }).click();
   await trigger.focus(); await trigger.press('Enter');
   const dialog = page.getByRole('region', { name: 'Acceso con Google' });
   await expect(dialog).toBeVisible();
@@ -260,8 +259,26 @@ test('Google inaccesible conserva el formulario y ofrece reintentar', async ({ p
   await page.route('https://accounts.google.com/gsi/client', route => route.abort());
   await page.goto('/login');
   await expect(page.getByRole('alert')).toContainText('No se pudo cargar Google');
-  await expect(page.getByRole('button', { name: 'Reintentar Google' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Reintentar Google' })).toBeVisible();
+  // La persona no pidió Google: el foco no se le quita.
+  await expect(page.getByRole('button', { name: 'Reintentar Google' })).not.toBeFocused();
   await expect(page.getByLabel('Correo electrónico', { exact: true })).toBeEnabled();
+});
+test('el límite de Google no interrumpe a quien escribe ni lo culpa', async ({ page }) => {
+  await googleBrowser(page);
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/v1/auth/google/challenge', async route => {
+    await held;
+    await route.fulfill({ status: 429, json: { error: { code: 'RATE_LIMITED', message: 'Demasiados intentos. Inténtalo más tarde.', requestId: 'browser-test' } } });
+  });
+  await page.goto('/login');
+  const email = page.getByLabel('Correo electrónico', { exact: true });
+  await email.fill('persona@');
+  release();
+  await expect(page.getByRole('alert')).toHaveText('Google está ocupado. Espera un minuto o entra con tu contraseña.');
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue('persona@');
 });
 test('el perfil y la vinculación permiten regresar en escritorio', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -303,7 +320,6 @@ test('cambiar de cuenta descarta el intento de vinculación anterior', async ({ 
 for (const role of ['administrativo', 'docente', 'estudiante']) test(`perfil real de la cuenta local ${role}`, async ({ page }) => {
   const account = await login(page, role);
   const link = page.getByRole('link', { name: 'Mi perfil', exact: true });
-  if (!await link.isVisible()) await page.getByRole('button', { name: 'Mostrar navegación', exact: true }).click();
   await link.click();
   await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: account.name, exact: true })).toBeVisible();

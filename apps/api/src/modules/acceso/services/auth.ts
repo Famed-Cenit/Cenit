@@ -20,7 +20,7 @@ export class AuthService {
     return this.establish(account, previousToken);
   }
   async loginGoogle(identity: GoogleIdentity, previousToken?: string): Promise<{ token: string; response: SessionResponse }> {
-    if (!this.googleEmailAllowed(identity.email)) throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
+    if (!await this.googleEmailAllowed(identity.email)) throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
     const now = this.clock(), expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000), token = randomBytes(32).toString('hex');
     const { id, email, name, role } = await this.repository.loginGoogle(identity, sessionHash(token)!, sessionHash(previousToken), now, expiresAt);
     return { token, response: { data: { account: { id, email, name, role }, expiresAt: expiresAt.toISOString() } } };
@@ -42,7 +42,7 @@ export class AuthService {
     const hash = sessionHash(token);
     if (!hash) return null;
     const result = await this.repository.session(hash, this.clock());
-    if (result?.authenticationMethod === 'google' && (!result.googleEmail || !this.googleEmailAllowed(result.googleEmail))) return null;
+    if (result?.authenticationMethod === 'google' && (!result.googleEmail || !await this.googleEmailAllowed(result.googleEmail))) return null;
     return result ? { data: { account: result.account, expiresAt: result.expiresAt.toISOString() } } : null;
   }
   async logout(token?: string): Promise<void> {
