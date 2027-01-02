@@ -1,6 +1,6 @@
 import { Value } from '@sinclair/typebox/value';
 import type { TSchema, Static } from '@sinclair/typebox';
-import { PurchaseResponseSchema, PurchaseListResponseSchema, PurchaseSummaryResponseSchema, PurchaseProjectsResponseSchema, PurchaseProjectSummaryResponseSchema, PurchaseDeletionResponseSchema, PurchaseCapabilitiesResponseSchema, PurchaseSheetsResponseSchema, PurchaseCatalogResponseSchema, PurchaseProvidersResponseSchema, validateExtractionResponse, type ExtractionResponse, type CreatePurchase, type PurchaseFilters, type PurchaseListQuery, type UpdatePurchase } from '@cenit/contracts/purchases';
+import { ImportPreviewResponseSchema, ImportResponseSchema, type ImportRequest, PurchaseResponseSchema, PurchaseListResponseSchema, PurchaseSummaryResponseSchema, PurchaseProjectsResponseSchema, PurchaseProjectSummaryResponseSchema, PurchaseDeletionResponseSchema, PurchaseCapabilitiesResponseSchema, PurchaseSheetsResponseSchema, PurchaseCatalogResponseSchema, PurchaseProvidersResponseSchema, validateExtractionResponse, type ExtractionResponse, type CreatePurchase, type PurchaseFilters, type PurchaseListQuery, type UpdatePurchase } from '@cenit/contracts/purchases';
 import { ErrorResponseSchema } from '@cenit/contracts';
 import { api, HttpError } from '../../../shared/lib/http.js';
 
@@ -13,8 +13,8 @@ export const listPurchases = async (page: number, signal: AbortSignal, filters: 
   const query = new URLSearchParams({ page: String(page), pageSize: String(view.pageSize), ...(view.sort ? { sort: view.sort } : {}), ...filters });
   return read(PurchaseListResponseSchema, await api(`/purchases?${query}`, { signal }));
 };
-export const downloadPurchaseExport = async (filters: PurchaseFilters, view: Pick<PurchaseListQuery, 'sort'>, signal: AbortSignal) => {
-  const query = new URLSearchParams({ page: '1', pageSize: '100', ...(view.sort ? { sort: view.sort } : {}), ...filters });
+export const downloadPurchaseExport = async (filters: PurchaseFilters, fileName: string, signal: AbortSignal) => {
+  const query = new URLSearchParams({ page: '1', pageSize: '100', ...filters });
   const response = await api(`/purchases/export.xlsx?${query}`, { signal });
   const blob = await response.blob();
   signal.throwIfAborted();
@@ -22,11 +22,19 @@ export const downloadPurchaseExport = async (filters: PurchaseFilters, view: Pic
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'compras.xlsx';
+  link.download = fileName;
   document.body.append(link);
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
+};
+export const previewPurchaseImport = async (file: Blob, signal: AbortSignal) => {
+  const body = new FormData(); body.append('file', file, 'planilla.xlsx');
+  return read(ImportPreviewResponseSchema, await api('/purchases/imports/preview', { method: 'POST', body, signal }));
+};
+export const importPurchases = async ({ file, ...request }: ImportRequest & { file: Blob }) => {
+  const body = new FormData(); body.append('request', JSON.stringify(request)); body.append('file', file, 'planilla.xlsx');
+  return read(ImportResponseSchema, await api('/purchases/imports', { method: 'POST', body }));
 };
 export const getPurchaseCapabilities = async (signal: AbortSignal) => read(PurchaseCapabilitiesResponseSchema, await api('/purchases/capabilities', { signal }));
 export const getPurchaseSheetsStatus = async (signal: AbortSignal, purchaseId?: string) => read(PurchaseSheetsResponseSchema, await api(`/purchases/sheets-sync${purchaseId ? `?purchaseId=${encodeURIComponent(purchaseId)}` : ''}`, { signal }));
@@ -42,7 +50,9 @@ export const setPaymentSituation = async (id: string, expectedVersion: number, p
 export const getPurchaseCatalog = async (signal: AbortSignal) => read(PurchaseCatalogResponseSchema, await api('/purchases/catalog', { signal }));
 export const findProviders = async (q: string, signal: AbortSignal) => read(PurchaseProvidersResponseSchema, await api(`/purchases/providers?${new URLSearchParams({ q })}`, { signal }));
 const busyRetries = 10, busyDelayMs = 3000;
-const readerBusy = (error: unknown) => error instanceof HttpError && Value.Check(ErrorResponseSchema, error.body) && error.body.error.code === 'EXTRACTION_BUSY';
+/** Código público del error del servidor, si lo trae. */
+export const errorCode = (error: unknown) => error instanceof HttpError && Value.Check(ErrorResponseSchema, error.body) ? error.body.error.code : undefined;
+const readerBusy = (error: unknown) => errorCode(error) === 'EXTRACTION_BUSY';
 const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
   signal.throwIfAborted();
   const cancel = () => { clearTimeout(timer); reject(signal.reason); };

@@ -165,6 +165,23 @@ test('respuesta de sesión pendiente no restaura datos después de expirar', asy
   await expect(page.getByText(account.name, { exact: true })).toHaveCount(0);
 });
 
+test('sin conexión conserva la contraseña; rechazada la borra y vuelve a pedirla', async ({ page }) => {
+  await page.goto('/login');
+  const password = page.getByLabel('Contraseña', { exact: true });
+  const submit = page.getByRole('button', { name: 'Iniciar sesión', exact: true });
+  await page.getByLabel('Correo electrónico', { exact: true }).fill('cuenta-inexistente@cenit.invalid');
+  await password.fill('clave-ficticia');
+  await page.route('**/api/v1/auth/login', route => route.abort());
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('No se pudo conectar con el servidor. Intenta nuevamente.');
+  await expect(password).toHaveValue('clave-ficticia');
+  await expect(submit).toBeFocused();
+  await page.unroute('**/api/v1/auth/login');
+  await submit.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos.');
+  await expect(password).toHaveValue('');
+  await expect(password).toBeFocused();
+});
 test('valida formato sin consultar API y rechaza correos que no son cuentas', async ({ page }) => {
   let loginRequests = 0;
   page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/auth/login') loginRequests++; });

@@ -10,6 +10,7 @@ import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
 import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
 import { CurrencyDollarIcon } from '@phosphor-icons/react/dist/csr/CurrencyDollar';
+import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import type { AssetDetail as Detail, AssetEvent } from '@cenit/contracts/assets';
@@ -34,7 +35,7 @@ export function assetFacts(asset: Detail): [string, string | null, boolean?][] {
         ...(['equipo', 'maquinaria', 'equipo_computacional'].includes(asset.kind) ? [['Parte de un sistema', yesNo(asset.systemPart)] as [string, string]] : [])];
   return [...specific, ...common, ['Registrado en Cenit', displayDate(asset.registeredOn)], ['Más datos', asset.notes, true]];
 }
-const eventIcon = { alta: PlusIcon, entrega: CheckIcon, prestamo: ArrowRightIcon, devolucion: ArrowUUpLeftIcon, ubicacion: MapPinIcon, edicion: PencilSimpleIcon };
+const eventIcon = { alta: PlusIcon, entrega: CheckIcon, prestamo: ArrowRightIcon, devolucion: ArrowUUpLeftIcon, ubicacion: MapPinIcon, edicion: PencilSimpleIcon, anulacion: ProhibitIcon };
 function eventText(event: AssetEvent) {
   switch (event.kind) {
     case 'alta': return { title: 'Alta en Cenit', detail: [event.locationTo && `Registrado en ${event.locationTo}`, event.person ? `con ${event.person} como responsable` : 'sin responsable'].filter(Boolean).join(', ') };
@@ -42,6 +43,7 @@ function eventText(event: AssetEvent) {
     case 'prestamo': return { title: `Prestado a ${event.person}`, detail: [event.document && `Préstamo N° ${event.document.number}`, event.locationTo, event.note].filter(Boolean).join(' · ') };
     case 'devolucion': return { title: `Devuelto por ${event.person}`, detail: [event.document && `Préstamo N° ${event.document.number}`, event.note].filter(Boolean).join(' · ') };
     case 'ubicacion': return { title: 'Cambió de ubicación', detail: [`${event.locationFrom} → ${event.locationTo}`, event.note].filter(Boolean).join(' · ') };
+    case 'anulacion': return { title: event.document?.type === 'loan' ? `Se anuló el préstamo a ${event.person}` : `Se anuló la entrega a ${event.person}`, detail: [event.document && `${event.document.type === 'loan' ? 'Préstamo' : 'Entrega'} N° ${event.document.number}`, event.note, event.locationTo && `${event.locationFrom} → ${event.locationTo}`].filter(Boolean).join(' · ') };
     default: return { title: 'Datos actualizados', detail: event.note ?? '' };
   }
 }

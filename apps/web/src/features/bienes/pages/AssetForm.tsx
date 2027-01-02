@@ -9,7 +9,7 @@ import { createAsset, getAsset, updateAsset } from '../api/assets.js';
 import { kindOrder, kinds, today, usesSerial } from '../model/labels.js';
 import { assetIcon, predictCatalog, suggestAssets } from '../model/icons.js';
 import { Combobox, plain } from '../../../shared/components/Combobox.js';
-import { AssetTile, BackLink, DateBlock, LoadState, TextField, assetOptionValues, focusFirstError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
+import { AssetTile, BackLink, DateBlock, LoadState, TextField, assetOptionValues, focusFirstError, lengthError, missingMessage, nullable, useAssetFormOptions } from '../components/AssetsUi.js';
 import { PersonPicker, PurchasePicker, type LinkedPurchase } from '../components/Pickers.js';
 import { FormPreview } from '../components/Documents.js';
 import template from '../components/alta-template.png';
@@ -28,6 +28,9 @@ const fromAsset = (asset: AssetDetail): Draft => ({ ...blank(), kind: asset.kind
   area: asset.area ?? '', notes: asset.notes ?? '', location: asset.location, registeredOn: asset.registeredOn, purchase: asset.purchase?.id ?? '', unitValue: asset.unitValue ?? '',
   systemPart: asset.systemPart, wallMounted: asset.wallMounted, assembled: asset.assembled });
 
+// Largos máximos del contrato.
+const limits = { description: 500, inventoryNumber: 60, brand: 255, model: 255, serialNumber: 120, furnitureType: 255, material: 255, dimensions: 255, area: 60, notes: 1000, location: 255 } as const;
+
 /** Alta y edición de un bien. Los campos se adaptan al tipo, según lo que pide la Sección Registro. */
 export function AssetForm() {
   const { id } = useParams(), editing = !!id;
@@ -40,7 +43,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
   const navigate = useNavigate(), client = useQueryClient(), guard = useUnsavedChanges();
   const initial = useMemo(() => asset ? fromAsset(asset) : blank(), [asset]);
   const [draft, setDraft] = useState(initial), [custodian, setCustodian] = useState<Person | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({}), [failure, setFailure] = useState('');
+  const [errors, setErrors] = useState<Partial<Record<keyof Draft | 'custodian', string>>>({}), [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false), operation = useRef(crypto.randomUUID());
   // El tipo sigue a la descripción mientras no se elija a mano (y nunca al editar un bien ya registrado).
   const [kindChosen, setKindChosen] = useState(!!asset);
@@ -62,21 +65,36 @@ function Form({ asset }: { asset?: AssetDetail }) {
     if (predicted) set('kind')(predicted);
   };
   const [purchase, setPurchase] = useState<LinkedPurchase | null>(asset?.purchase ?? null), [purchaseText, setPurchaseText] = useState('');
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!custodian || !!purchaseText.trim();
+  const [custodianPending, setCustodianPending] = useState(false);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !!custodian || custodianPending || !!purchaseText.trim();
   const discard = useCallback(() => {}, []);
   useProtectUnsavedChanges(dirty && !busy, busy, discard);
   const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => { setDraft(current => ({ ...current, [key]: value })); setErrors(current => ({ ...current, [key]: undefined })); };
   const linkPurchase = (value: LinkedPurchase | null) => { setPurchase(value); set('purchase')(value?.id ?? ''); };
-  const kind = kinds[draft.kind];
+  const kind = kinds[draft.kind], descriptionError = errors.description || lengthError(draft.description, limits.description);
   const [overflow, setOverflow] = useState<string[]>([]);
 
+  function values(): AssetData {
+    const serial = usesSerial(draft.kind), furniture = draft.kind === 'mueble', building = draft.kind === 'construccion';
+    return {
+      kind: draft.kind, quantity: Number(draft.quantity), description: draft.description.trim(), inventoryNumber: nullable(draft.inventoryNumber),
+      brand: serial ? nullable(draft.brand) : null, model: serial ? nullable(draft.model) : null, serialNumber: serial ? nullable(draft.serialNumber) : null,
+      furnitureType: furniture ? nullable(draft.furnitureType) : null, material: furniture || building ? nullable(draft.material) : null, dimensions: furniture ? nullable(draft.dimensions) : null,
+      area: building ? nullable(draft.area) : null, systemPart: ['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && draft.systemPart,
+      wallMounted: furniture && draft.wallMounted, assembled: draft.kind === 'equipo_computacional' && draft.assembled, notes: nullable(draft.notes),
+      purchaseId: purchase?.id ?? null, unitValue: draft.unitValue || null,
+    };
+  }
   function validate() {
-    const next: typeof errors = {};
+    const next: typeof errors = {}, data = { ...values(), location: asset ? '' : draft.location };
+    // Sólo cuentan los campos que pide el tipo elegido; el resto se guarda en blanco.
+    for (const key of Object.keys(limits) as (keyof typeof limits)[]) { const problem = lengthError(data[key] ?? '', limits[key]); if (problem) next[key] = problem; }
     if (!draft.description.trim()) next.description = 'Escribe qué bien es. Por ejemplo: «Proyector láser».';
     if (!/^[1-9]\d{0,3}$/.test(draft.quantity.trim())) next.quantity = 'Usa un número entero entre 1 y 9999.';
     if (!editing() && !draft.location.trim()) next.location = 'Indica dónde queda el bien.';
     if (!editing() && !/^\d{4}-\d{2}-\d{2}$/.test(draft.registeredOn)) next.registeredOn = 'Indica la fecha de alta.';
     if (purchaseText.trim() && !purchase) next.purchase = 'Elige la compra de la lista o borra lo que escribiste.';
+    if (!asset && custodianPending) next.custodian = 'Elige a la persona de la lista, agrégala o borra lo que escribiste.';
     setErrors(next);
     return Object.keys(next).length;
   }
@@ -85,15 +103,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
     setFailure('');
     const invalid = validate();
     if (invalid) { setFailure(missingMessage(invalid)); focusFirstError(); return; }
-    const serial = usesSerial(draft.kind), furniture = draft.kind === 'mueble', building = draft.kind === 'construccion';
-    const data: AssetData = {
-      kind: draft.kind, quantity: Number(draft.quantity), description: draft.description.trim(), inventoryNumber: nullable(draft.inventoryNumber),
-      brand: serial ? nullable(draft.brand) : null, model: serial ? nullable(draft.model) : null, serialNumber: serial ? nullable(draft.serialNumber) : null,
-      furnitureType: furniture ? nullable(draft.furnitureType) : null, material: furniture || building ? nullable(draft.material) : null, dimensions: furniture ? nullable(draft.dimensions) : null,
-      area: building ? nullable(draft.area) : null, systemPart: ['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && draft.systemPart,
-      wallMounted: furniture && draft.wallMounted, assembled: draft.kind === 'equipo_computacional' && draft.assembled, notes: nullable(draft.notes),
-      purchaseId: purchase?.id ?? null, unitValue: draft.unitValue || null,
-    };
+    const data = values();
     setBusy(true);
     try {
       const saved = asset ? await updateAsset(asset.id, { expectedVersion: asset.version, ...data })
@@ -121,9 +131,9 @@ function Form({ asset }: { asset?: AssetDetail }) {
                 <Combobox id="asset-description" className="cenit-input" value={draft.description} onValueChange={describe} filter={false} placeholder="Escribe qué es; por ejemplo: notebook, microscopio, camilla"
                   options={[...descriptionOptions].map(([id, item]) => { const Icon = item.icon; return { value: item.name, id, group: item.group, label: kinds[item.kind].short, icon: <span className="assets-icon assets-icon--sm" aria-hidden="true"><Icon size={18} weight="duotone" /></span> }; })}
                   onPick={option => { const item = descriptionOptions.get(option.id!); if (item) set('kind')(item.kind); }}
-                  aria-invalid={!!errors.description || undefined} aria-describedby={errors.description ? 'asset-description-error' : undefined} />
+                  aria-invalid={!!descriptionError || undefined} aria-describedby={descriptionError ? 'asset-description-error' : undefined} />
               </div>
-              {errors.description && <p className="assets-error" id="asset-description-error">{errors.description}</p>}
+              {descriptionError && <p className="assets-error" id="asset-description-error">{descriptionError}</p>}
             </div>
             <div className="assets-kindpick" role="radiogroup" aria-labelledby="asset-kind-title">
               <p id="asset-kind-title">Tipo de bien</p>
@@ -138,7 +148,7 @@ function Form({ asset }: { asset?: AssetDetail }) {
               {usesSerial(draft.kind) && <>
                 <TextField id="asset-brand" label="Marca" optional value={draft.brand} onChange={set('brand')} suggestions={assetOptionValues(options, draft.kind, 'brand')} />
                 <TextField id="asset-model" label="Modelo" optional value={draft.model} onChange={set('model')} suggestions={assetOptionValues(options, draft.kind, 'model')} />
-                <TextField id="asset-serial" label="Número de serie" optional value={draft.serialNumber} onChange={set('serialNumber')} hint="Aparece en la etiqueta del equipo o en la factura." />
+                <TextField id="asset-serial" max={limits.serialNumber} label="Número de serie" optional value={draft.serialNumber} onChange={set('serialNumber')} hint="Aparece en la etiqueta del equipo o en la factura." />
               </>}
               {draft.kind === 'mueble' && <>
                 <TextField id="asset-furniture" label="Tipo de mueble" optional value={draft.furnitureType} onChange={set('furnitureType')} suggestions={assetOptionValues(options, draft.kind, 'furnitureType')} placeholder="Escritorio, silla, estante…" />
@@ -146,18 +156,18 @@ function Form({ asset }: { asset?: AssetDetail }) {
                 <TextField id="asset-dimensions" label="Medidas" optional value={draft.dimensions} onChange={set('dimensions')} placeholder="Ancho × fondo × alto" />
               </>}
               {draft.kind === 'construccion' && <>
-                <TextField id="asset-area" label="Superficie" optional value={draft.area} onChange={set('area')} placeholder="Por ejemplo: 12 m²" />
+                <TextField id="asset-area" max={limits.area} label="Superficie" optional value={draft.area} onChange={set('area')} placeholder="Por ejemplo: 12 m²" />
                 <TextField id="asset-material" label="Materiales" optional value={draft.material} onChange={set('material')} suggestions={assetOptionValues(options, draft.kind, 'material')} />
               </>}
               <TextField id="asset-quantity" label="Cantidad" value={draft.quantity} onChange={set('quantity')} error={errors.quantity} inputMode="numeric" />
               <ValueField id="asset-value" value={draft.unitValue} onChange={set('unitValue')} date={purchase?.recordDate ?? draft.registeredOn} />
-              <TextField id="asset-inventory" label="Número de inventario" optional value={draft.inventoryNumber} onChange={set('inventoryNumber')} hint="Lo asigna la Sección Registro. Si aún no lo tienes, déjalo en blanco." />
+              <TextField id="asset-inventory" max={limits.inventoryNumber} label="Número de inventario" optional value={draft.inventoryNumber} onChange={set('inventoryNumber')} hint="Lo asigna la Sección Registro. Si aún no lo tienes, déjalo en blanco." />
               <div className="assets-wide assets-checks">
               {draft.kind === 'equipo_computacional' && <label className="assets-check"><input type="checkbox" checked={draft.assembled} onChange={event => set('assembled')(event.target.checked)} /><span>Es un equipo armado<small>Computador armado con piezas, no de una marca.</small></span></label>}
               {['equipo', 'equipo_computacional', 'maquinaria'].includes(draft.kind) && <label className="assets-check"><input type="checkbox" checked={draft.systemPart} onChange={event => set('systemPart')(event.target.checked)} /><span>Es parte de un sistema<small>Por ejemplo, un monitor que funciona junto a otro equipo.</small></span></label>}
               {draft.kind === 'mueble' && <label className="assets-check"><input type="checkbox" checked={draft.wallMounted} onChange={event => set('wallMounted')(event.target.checked)} /><span>Va adosado al piso o a la pared</span></label>}
               </div>
-              <TextField id="asset-notes" label="Más datos" optional textarea wide value={draft.notes} onChange={set('notes')} hint="Accesorios incluidos, características o cualquier dato útil para identificarlo." />
+              <TextField id="asset-notes" max={limits.notes} label="Más datos" optional textarea wide value={draft.notes} onChange={set('notes')} hint="Accesorios incluidos, características o cualquier dato útil para identificarlo." />
             </div>
           </fieldset>
           {!asset && <fieldset>
@@ -165,7 +175,8 @@ function Form({ asset }: { asset?: AssetDetail }) {
             <div className="assets-grid">
               <TextField id="asset-location" label="Ubicación" value={draft.location} onChange={set('location')} error={errors.location} suggestions={options?.locations ?? []} placeholder="Recinto, pabellón o unidad" />
               <DateBlock id="asset-date" label="Fecha de alta" value={draft.registeredOn} onChange={set('registeredOn')} error={errors.registeredOn} />
-              <div className="assets-wide"><PersonPicker id="asset-custodian" label="Responsable (opcional)" value={custodian} onChange={setCustodian} />
+              <div className="assets-wide"><PersonPicker id="asset-custodian" label="Responsable (opcional)" value={custodian} onChange={setCustodian} error={errors.custodian}
+                onPending={pending => { setCustodianPending(pending); setErrors(current => ({ ...current, custodian: undefined })); }} />
                 <p className="assets-sub" style={{ marginTop: 6 }}>Si todavía no se entrega a nadie, déjalo en blanco. Después puedes usar «Entregar» y se generará el acta.</p></div>
             </div>
           </fieldset>}

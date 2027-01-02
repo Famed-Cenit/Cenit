@@ -144,12 +144,14 @@ test('Inicio cabe en la ventana sin desplazar la página de 1280×720 a 2560×14
       // As many accounts as the client has: the smaller ones continue in columns to the side.
       accounts: Array.from({ length: 35 }, (_, index) => ({ code: String(420100 + index), name: `Cuenta de prueba ${index + 1}`, count: 4, amount: String(index < 6 ? 3500000 - index * 400000 : 200000 - index * 4000),
         months: Array(12).fill('0'), monthCounts: Array(12).fill(0) })),
-      recentRecords: Array.from({ length: 8 }, (_, index) => ({ id: `00000000-0000-4000-8000-0000000000${String(index).padStart(2, '0')}`, requestNumber: `QA-2026-0${String(index).padStart(2, '0')}`, description: 'Materiales para laboratorio de Nutrición y Dietética', sentDate: '2026-10-22', totalAmount: '1200000', createdAt: '2026-10-22T14:00:00.000Z', source: 'manual' })),
+      recentRecords: Array.from({ length: 8 }, (_, index) => ({ id: `00000000-0000-4000-8000-0000000000${String(index).padStart(2, '0')}`, requestNumber: `QA-2026-0${String(index).padStart(2, '0')}`, description: 'MATERIALES PARA LABORATORIO DE NUTRICIÓN Y DIETÉTICA', sentDate: '2026-10-22', totalAmount: '1200000', createdAt: '2026-10-22T14:00:00.000Z', source: 'manual' })),
     },
   } } }));
   await page.setViewportSize({ width: 1280, height: 720 });
   await login(page, 'administrativo');
   await expect(page.locator('.home-figures > div').nth(0).locator('.home-figure__detail')).toHaveText('48 compras · 14 proyectos');
+  // Descriptions stored in capitals read as normal text.
+  await expect(page.locator('.home-recent strong').first()).toHaveText('Materiales para laboratorio de nutrición y dietética');
   await expect(page.locator('.home-figures > div').nth(1).locator('dd').first()).toHaveText(amountLabel('3520000'));
   await expect(page.getByRole('region', { name: 'Sincronización con Google Sheets' })).toContainText('Pendiente de sincronización');
   for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [1920, 1090], [2560, 1440]] as const) {

@@ -33,6 +33,16 @@ export const googleAuthorizations = cenit.table('google_authorizations', {
   accountId: uuid('account_id').primaryKey().references(() => accounts.id),
   email: text('email').notNull().unique(),
 }, t => [check('google_authorization_email', sql`length(${t.email}) BETWEEN 3 AND 254 AND ${t.email} = lower(btrim(${t.email})) AND ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'`)]);
+// Quién puede ingresar con Google. Los dominios son fijos; el administrador sólo cambia sus permisos.
+export const accessDomains = cenit.table('access_domains', {
+  domain: text('domain').primaryKey(), allowed: boolean('allowed').notNull().default(true),
+  autoCreate: boolean('auto_create').notNull().default(false),
+}, t => [check('access_domain_name', sql`${t.domain} IN ('alumnos.ucn.cl','ucn.cl','ce.ucn.cl')`),
+  check('access_domain_auto_create', sql`NOT ${t.autoCreate} OR ${t.domain} = 'alumnos.ucn.cl'`)]);
+export const accessEmails = cenit.table('access_emails', {
+  email: text('email').primaryKey(), createdBy: uuid('created_by').references(() => accounts.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [check('access_email', sql`length(${t.email}) BETWEEN 3 AND 254 AND ${t.email} = lower(btrim(${t.email})) AND ${t.email} ~ '^[^[:space:]@*]+@[^[:space:]@*]+\\.[^[:space:]@*]+$'`)]);
 export const googleIdentities = cenit.table('google_identities', {
   accountId: uuid('account_id').primaryKey().references(() => accounts.id),
   subject: text('subject').notNull().unique(),

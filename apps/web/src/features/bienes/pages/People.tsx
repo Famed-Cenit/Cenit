@@ -1,5 +1,5 @@
 import { rutasBienes } from '../model/routes.js';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -11,7 +11,7 @@ import { UserCheckIcon } from '@phosphor-icons/react/dist/csr/UserCheck';
 import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown';
 import type { PeopleQuery, Person } from '@cenit/contracts/assets';
 import { createPerson, listPeople, setPersonStatus } from '../api/assets.js';
-import { LoadState, TextField, nullable } from '../components/AssetsUi.js';
+import { LoadState, PersonFields, nullable, personError } from '../components/AssetsUi.js';
 import { DataList, StatePill, TwoLines, type DataColumn } from '../../../shared/components/DataList.js';
 import { groupName, groupRows, initialLetter } from '../../../shared/lib/list-groups.js';
 import { initials } from '../../../shared/lib/initials.js';
@@ -53,8 +53,15 @@ export function AddPerson() {
   const button = useRef<HTMLButtonElement>(null), client = useQueryClient();
   const [open, setOpen] = useState(false), [draft, setDraft] = useState({ name: '', rut: '', unit: '', position: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  // Es un formulario, no una confirmación: se empieza escribiendo el nombre, no en «Cancelar».
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => document.getElementById('person-name')?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
   async function confirm() {
-    if (!draft.name.trim()) { setError('Escribe el nombre completo.'); return; }
+    const problem = personError(draft);
+    if (problem) { setError(problem); return; }
     setBusy(true); setError('');
     try {
       await createPerson({ name: draft.name.trim(), rut: nullable(draft.rut), unit: nullable(draft.unit), position: nullable(draft.position) });
@@ -66,10 +73,7 @@ export function AddPerson() {
     <button ref={button} type="button" className="cenit-button cenit-button--primary" onClick={() => { setDraft({ name: '', rut: '', unit: '', position: '' }); setError(''); setOpen(true); }}><UserPlusIcon size={16} aria-hidden="true" />Agregar persona</button>
     <ContextualConfirm open={open} origin={button.current} wide title="Agregar persona" description="Podrá recibir bienes en entregas y préstamos." confirmLabel="Agregar" cancelLabel="Cancelar" busy={busy} busyLabel="Agregando…" onCancel={() => setOpen(false)} onConfirm={() => { void confirm(); }}>
       <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-        <TextField id="person-name" label="Nombre completo" value={draft.name} onChange={name => setDraft({ ...draft, name })} />
-        <TextField id="person-rut" label="RUT" optional value={draft.rut} onChange={rut => setDraft({ ...draft, rut })} placeholder="12.345.678-9" />
-        <TextField id="person-unit" label="Unidad" optional value={draft.unit} onChange={unit => setDraft({ ...draft, unit })} />
-        <TextField id="person-position" label="Cargo" optional value={draft.position} onChange={position => setDraft({ ...draft, position })} />
+        <PersonFields id="person" draft={draft} onChange={setDraft} />
       </div>
       {error && <p className="cenit-dialog-error" role="alert">{error}</p>}
     </ContextualConfirm>
@@ -82,7 +86,7 @@ export function People() {
   const query = useQuery({ queryKey: ['assets', 'people', 'list', list.q, view], queryFn: ({ signal }) => listPeople({ q: list.q || undefined, status: view }, signal) });
   const people = query.data;
   const columns: DataColumn<Person>[] = [
-    { key: 'person', header: 'Persona', lead: true, track: 'minmax(0, 1.3fr)', rowHeader: true, cell: person => <span className="data-person"><span className={`data-avatar${person.active ? '' : ' data-avatar--off'}`} aria-hidden="true">{initials(person.name)}</span>
+    { key: 'person', header: 'Persona', lead: true, track: 'minmax(0, 1.5fr)', rowHeader: true, cell: person => <span className="data-person"><span className={`data-avatar${person.active ? '' : ' data-avatar--off'}`} aria-hidden="true">{initials(person.name)}</span>
       <TwoLines main={person.name} sub={[person.rut ?? 'Sin RUT', person.inactiveSince && `desde el ${displayDate(person.inactiveSince)}`].filter(Boolean).join(' · ')} /></span> },
     { key: 'unit', header: 'Unidad y cargo', cell: person => <TwoLines main={<span className="data-reason">{person.unit ?? 'Sin unidad'}</span>} sub={person.position ?? 'Sin cargo'} /> },
     { key: 'goods', header: 'Bienes a cargo', track: '112px', align: 'center', cell: person => person.assetCount ? <Link className="data-link" to={`${rutasBienes.inventario.path}?responsable=${person.id}`}>{person.assetCount} {person.assetCount === 1 ? 'bien' : 'bienes'}</Link> : <span className="data-muted">Ninguno</span> },

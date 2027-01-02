@@ -17,7 +17,7 @@ export type CaptureItem = {
 export type PurchaseDraftSnapshot = { accountId: string } & (
   { kind: 'create'; draft: PurchaseDraft; operationId: string; submitted: boolean }
   | { kind: 'capture'; items: CaptureItem[]; selected: string | null }
-  | { kind: 'edit'; purchaseId: string; draft: PurchaseDraft; initial: { draft: PurchaseDraft; version: number }; submitted: boolean }
+  | { kind: 'edit'; purchaseId: string; draft: PurchaseDraft; initial: { draft: PurchaseDraft; version: number }; submitted: boolean; conflicts: string[] }
 );
 const Context = createContext<RefObject<PurchaseDraftSnapshot | null> | null>(null);
 const paths = { create: '/administracion/compras/nueva', capture: '/administracion/compras/captura' } as const;

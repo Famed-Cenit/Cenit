@@ -21,4 +21,3 @@
 @media (hover: hover) {
   .admin-breadcrumb a:hover { color: var(--admin-ink); }
 }
-.cenit-empty > .purchase-back-link { margin-top: 16px; }

@@ -7,108 +7,39 @@ import { writePurchaseWorkbook, type PurchaseExportRow } from './export.js';
 import { PurchaseService } from './purchases.js';
 import type { PurchaseRepository } from '../repositories/purchases.js';
 
-async function workbookBuffer(rows: PurchaseExportRow[], documentTotal: string) {
-  const stream = new PassThrough();
-  const chunks: Buffer[] = [];
+async function sheetOf(rows: PurchaseExportRow[]) {
+  const stream = new PassThrough(), chunks: Buffer[] = [];
   stream.on('data', chunk => chunks.push(Buffer.from(chunk)));
-  await writePurchaseWorkbook(stream, async consume => {
-    const purchases = [...new Map(rows.map(row => [row.id, row])).values()];
-    const items = rows.flatMap(row => row.line ? [{ ...row.line, requestId: row.id }] : []);
-    // Una fila por compra en «Registro de gastos», como en la planilla del cliente.
-    await consume({ kind: 'summary', purchaseCount: purchases.length, itemCount: items.length, documentTotal });
-    await consume({ kind: 'purchases', rows: purchases });
-    await consume({ kind: 'purchasesComplete' });
-    await consume({ kind: 'items', rows: items });
-  }, { query: { page: 1, pageSize: 20 }, generatedAt: '2026-11-04T12:00:00.000Z' });
-  return Buffer.concat(chunks);
+  await writePurchaseWorkbook(stream, consume => consume(rows));
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.concat(chunks) as unknown as ExcelJS.Buffer);
+  return { workbook, sheet: workbook.worksheets[0]! };
 }
 
 describe('exportación Excel de compras', () => {
-  it('conserva valores peligrosos como texto y montos como texto', async () => {
-    const row: PurchaseExportRow = {
-      id: '00000000-0000-4000-8000-000000000001',
-      recordDate: '2026-11-04',
-      requestNumber: '=SUMA',
-      description: '+texto',
-      totalAmount: '100000000000000000000000000000',
-      documentType: null,
-      line: { provider: '@proveedor', price: '9007199254740993' },
-    };
-    const buffer = await workbookBuffer([row], String(row.totalAmount));
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-    const sheet = workbook.getWorksheet('Registro de gastos')!;
-    expect(sheet.getRow(1).values).toEqual([undefined, 'Fecha', 'Documento', 'Nº Documento', 'PROVEEDOR', 'DETALLE', 'Monto', 'Tipo documento', 'bi', 'Unidad',
-      'Código del Proyecto', 'Código Contable', 'RUT', 'UNIDAD', 'ITEM', 'Situación de pago', 'ID Cenit', 'Oracle · Fecha de envío', 'Oracle · Hora de envío',
-      'Oracle · ID de Oracle', 'Oracle · Desde', 'Oracle · A', 'Oracle · Impuesto', 'Oracle · Anexos']);
-    expect(sheet.getCell('C2').value).toBe('=SUMA');
-    expect(sheet.getCell('C2').type).toBe(ExcelJS.ValueType.String);
-    expect(sheet.getCell('E2').value).toBe('+texto');
-    expect(sheet.getCell('E2').type).toBe(ExcelJS.ValueType.String);
-    expect(sheet.getCell('F2').value).toBe(row.totalAmount);
-    expect(sheet.getCell('F2').type).toBe(ExcelJS.ValueType.String);
-    expect(sheet.getCell('P2').value).toBe(row.id);
-    const summary = workbook.getWorksheet('Resumen')!;
-    const totalRow = summary.getColumn(1).values.findIndex(value => value === 'Monto total');
-    expect(summary.getCell(totalRow, 2).value).toBe(row.totalAmount);
-    expect(workbook.getWorksheet('Líneas de Oracle')!.getCell('A2').value).toBe(row.id);
+  it('repite la planilla de la Facultad: una hoja, sus quince columnas y su formato', async () => {
+    const { workbook, sheet } = await sheetOf([{ recordDate: '2026-02-28', document: 'Sistema de compras', requestNumber: '126598', provider: 'Proveedor Ficticio', description: 'Café, cot. 7',
+      totalAmount: '150000', documentType: 'Cotización', bi: 'S/N', unitCode: '270101', projectCode: '0000000', accountingCode: '420405', rut: null, area: 'Famed', item: null, paymentSituation: 'PENDIENTE' }]);
+    expect(workbook.worksheets.map(item => item.name)).toEqual(['Hoja 1']);
+    expect((sheet.getRow(1).values as unknown[]).slice(1)).toEqual(['Fecha', 'Documento', 'Nº Documento', 'PROVEEDOR', 'DETALLE', ' Monto ', 'Tipo documento', 'bi', 'Unidad',
+      'Código del Proyecto', 'Código Contable', 'RUT', 'UNIDAD', 'ITEM', 'Situación de pago']);
+    expect([1, 2].map(row => sheet.getRow(row).height)).toEqual([15.75, 15.75]);
+    expect(sheet.getCell('A1').style).toMatchObject({ font: { bold: true, size: 9, color: { argb: 'FFFFFFFF' } }, fill: { fgColor: { argb: 'FF4A86E8' } } });
+    expect([2, 3, 4, 5].map(column => sheet.getColumn(column).width)).toEqual([17.63, 11.38, 45.75, 189.5]);
+    expect(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'].map(column => sheet.getCell(`${column}2`).value)).toEqual([new Date('2026-02-28T00:00:00Z'), 'SISTEMA DE COMPRAS', 126598,
+      'PROVEEDOR FICTICIO', 'CAFÉ, COT. 7', 150000, 'COTIZACIÓN', 'S/N', 270101, '0000000', 420405, null, 'FAMED', null, 'PENDIENTE']);
+    expect([sheet.getCell('A2').numFmt, sheet.getCell('F2').numFmt]).toEqual(['dd-mm-yy', '#,##0.00']);
   });
-
-  it('conserva los cuatro prefijos de fórmula como texto en cabecera e ítems', async () => {
-    const prefixes = ['=', '+', '-', '@'];
-    const buffer = await workbookBuffer([{
-      id: prefixes.join(''),
-      recordDate: '2026-11-04',
-      requestNumber: prefixes[0]!,
-      description: prefixes[1]!,
-      totalAmount: '0',
-      documentType: null,
-      line: { provider: prefixes[3]!, description: prefixes[2]! },
-    }], '0');
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-    const sheet = workbook.getWorksheet('Registro de gastos')!;
-    for (const address of ['P2', 'C2', 'E2']) {
-      expect(sheet.getCell(address).type).toBe(ExcelJS.ValueType.String);
+  it('deja como texto lo que Excel cambiaría: ceros, números largos, fechas antiguas y fórmulas', async () => {
+    const { sheet } = await sheetOf([{ recordDate: '1899-12-31', requestNumber: '000125', provider: '=SUMA(A1)', description: '+texto', totalAmount: '9007199254740993', bi: '123456789012', unitCode: '@x-a' }]);
+    for (const [address, value] of [['A2', '1899-12-31'], ['C2', '000125'], ['D2', '=SUMA(A1)'], ['E2', '+TEXTO'], ['F2', '9007199254740993'], ['H2', '123456789012'], ['I2', '@x-a']] as const) {
+      expect(sheet.getCell(address).value).toBe(value); expect(sheet.getCell(address).type).toBe(ExcelJS.ValueType.String);
     }
-    expect(sheet.getCell('P2').value).toBe('=+-@');
-    expect(sheet.getCell('C2').value).toBe('=');
-    expect(sheet.getCell('E2').value).toBe('+');
-    const lines = workbook.getWorksheet('Líneas de Oracle')!;
-    expect(lines.getCell('D2').value).toBe('@');
-    expect(lines.getCell('D2').type).toBe(ExcelJS.ValueType.String);
   });
-
-  it('genera un archivo válido sin resultados', async () => {
-    const buffer = await workbookBuffer([], '0');
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-    expect(workbook.getWorksheet('Registro de gastos')?.actualRowCount).toBe(1);
-    expect(workbook.getWorksheet('Líneas de Oracle')?.actualRowCount).toBe(1);
-  });
-
-  it('deduplica Compras y conserva cada ítem relacionado por ID', async () => {
-    const id = '00000000-0000-4000-8000-000000000002';
-    const row = {
-      id, recordDate: '2026-11-04', requestNumber: '123', description: 'Compra',
-      totalAmount: '150000', documentType: null, paymentSituation: 'PAGADO',
-    };
-    const buffer = await workbookBuffer([
-      { ...row, line: { position: 1, provider: 'Uno' } },
-      { ...row, line: { position: 2, provider: 'Dos' } },
-    ], '150000');
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-    expect(workbook.getWorksheet('Registro de gastos')?.actualRowCount).toBe(2);
-    expect(workbook.getWorksheet('Líneas de Oracle')?.actualRowCount).toBe(3);
-    expect(workbook.getWorksheet('Líneas de Oracle')!.getColumn(1).values.slice(1)).toEqual(['ID Cenit', id, id]);
-  });
+  it('genera un archivo válido sin resultados', async () => expect((await sheetOf([])).sheet.actualRowCount).toBe(1));
   it('detiene la lectura cuando se cierra la salida del archivo', async () => {
     const output = new PassThrough();
-    await expect(writePurchaseWorkbook(output, async consume => {
-      output.destroy();
-      await consume({ kind: 'summary', purchaseCount: 0, itemCount: 0, documentTotal: '0' });
-    }, { query: { page: 1, pageSize: 20 }, generatedAt: '2026-11-04T12:00:00.000Z' })).rejects.toThrow('No se pudo completar el archivo Excel.');
+    await expect(writePurchaseWorkbook(output, async consume => { output.destroy(); await consume([]); })).rejects.toThrow('No se pudo completar el archivo Excel.');
   });
   it.each(['read-failure', 'cancelled'] as const)('retira el archivo temporal ante %s sin entregar una descarga', async reason => {
     const before = (await readdir(tmpdir())).filter(name => name.startsWith('cenit-export-')).sort();

@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { Account } from '@cenit/contracts/auth';
 import type { GoogleIdentity } from '../services/google.js';
 import { ApiError } from '../../../infrastructure/errors.js';
+import { USER_MANAGEMENT_LOCK } from './users.js';
 
 export type AuthAccount = Account & { active: boolean; passwordHash: string | null };
 export class AuthRepository {
@@ -13,6 +15,7 @@ export class AuthRepository {
     const db = await this.pool.connect();
     try {
       await db.query('BEGIN');
+      await this.createStudent(db, identity);
       const account = (await db.query<AuthAccount & { googleAccessEnabled: boolean }>(`SELECT a.id,a.email,a.name,a.role,a.active,a.password_hash AS "passwordHash",a.google_access_enabled AS "googleAccessEnabled"
         FROM cenit.accounts a JOIN cenit.google_authorizations w ON w.account_id=a.id
         WHERE w.email=$1 FOR UPDATE OF a FOR SHARE OF w`, [identity.email])).rows[0];
@@ -31,6 +34,21 @@ export class AuthRepository {
       if ((error as { code?: string }).code === '23505') throw new ApiError(409, 'GOOGLE_LINK_CONFLICT', 'La identidad o cuenta ya tiene otra vinculación.');
       throw error;
     } finally { db.release(); }
+  }
+  /** Primer ingreso de un estudiante sin cuenta, sólo si el administrador lo habilitó para su dominio. */
+  private async createStudent(db: pg.PoolClient, identity: GoogleIdentity) {
+    const known = () => db.query('SELECT 1 FROM cenit.google_authorizations WHERE email=$1', [identity.email]);
+    if ((await known()).rowCount) return;
+    const enabled = async () => (await db.query("SELECT 1 FROM cenit.access_domains WHERE domain=split_part($1,'@',2) AND allowed AND auto_create", [identity.email])).rowCount;
+    if (!await enabled()) return;
+    // Mismo bloqueo, y antes que ningún otro, que al cambiar los dominios: apagar el alta automática espera a los ingresos en curso y se vuelve a comprobar.
+    await db.query('SELECT pg_advisory_xact_lock($1)', [USER_MANAGEMENT_LOCK]);
+    if (!await enabled()) return;
+    // Una cuenta existente con ese correo nunca se toma automáticamente: la autoriza un administrador.
+    if ((await known()).rowCount || (await db.query('SELECT 1 FROM cenit.accounts WHERE email=$1', [identity.email])).rowCount) return;
+    const id = randomUUID();
+    await db.query("INSERT INTO cenit.accounts(id,email,name,role,password_hash) VALUES($1,$2,$3,'estudiante',NULL)", [id, identity.email, identity.name ?? identity.email.split('@')[0]]);
+    await db.query('INSERT INTO cenit.google_authorizations(account_id,email) VALUES($1,$2)', [id, identity.email]);
   }
   async isLocalSession(hash: string, now: Date): Promise<boolean> {
     return (await this.pool.query(`SELECT 1 FROM cenit.sessions s JOIN cenit.accounts a ON a.id=s.account_id

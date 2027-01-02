@@ -23,13 +23,16 @@
 .academic-semester__header { display: grid; place-items: center; height: 24px; margin-bottom: 6px; border-bottom: 1px solid var(--color-course-line); }
 .academic-semester h2 { color: var(--color-course-meta); font-size: 14px; font-weight: 600; line-height: 1.5; }
 .academic-semester > ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; list-style: none; padding: 0; }
-.academic-course { --course-tint: var(--color-course-tint); --course-surface: var(--color-course-surface); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-width: 0; gap: 4px; width: 100%; height: 72px; padding: 6px 5px; border: 1px solid var(--course-stroke); border-radius: 7px; background: linear-gradient(145deg, color-mix(in srgb, var(--course-accent) 65%, var(--course-surface)), var(--course-surface)); color: var(--color-course-ink); text-align: left; box-shadow: 0 2px 6px color-mix(in srgb, var(--course-accent) 24%, transparent); cursor: pointer; }
+/* La tarjeta crece con la ventana para que los siete ramos de un semestre la llenen; 330 px son la cabecera, el avance y la leyenda. */
+.academic-course { --course-tint: var(--color-course-tint); --course-surface: var(--color-course-surface); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-width: 0; gap: 2px; width: 100%; height: clamp(72px, calc((100svh - 330px) / 7 - 6px), 112px); padding: 6px 4px; border: 1px solid var(--course-stroke); border-radius: 7px; background: linear-gradient(145deg, color-mix(in srgb, var(--course-accent) 65%, var(--course-surface)), var(--course-surface)); color: var(--color-course-ink); text-align: left; box-shadow: 0 2px 6px color-mix(in srgb, var(--course-accent) 24%, transparent); cursor: pointer; }
 .academic-workspace .academic-course:focus-visible { outline: 2px solid var(--color-course-meta); outline-offset: -2px; }
+/* Bajo 1800 px, 14 px no caben en columnas de 118 px. */
+.academic-workspace .academic-course { font-size: 13px; letter-spacing: -.3px; }
 /* Safari puede conservar :focus-visible tras cambiar del teclado al puntero. */
 .academic-workspace.academic-workspace--pointer button:focus-visible, .academic-workspace--pointer .academic-board:focus-visible { outline: none; }
-.academic-course__name { min-width: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 32.4px; font-size: 12px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
-.academic-course__footer { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 2px; white-space: nowrap; min-height: 18px; color: var(--color-course-meta); font-size: 12px; line-height: 1.5; }
-.academic-course__footer > .academic-progress-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.academic-course__name { min-width: 0; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 2.6em; font-size: inherit; line-height: 1.3; font-weight: 500; overflow-wrap: break-word; }
+.academic-course__footer { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 2px; white-space: nowrap; min-height: 18px; color: var(--color-course-meta); font-size: inherit; line-height: 1.4; }
+.academic-course__footer > .academic-progress-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; }
 /* Sobre los colores intensos el texto secundario se oscurece un poco para conservar el contraste. */
 .academic-course__footer { color: color-mix(in srgb, var(--color-course-meta) 50%, var(--color-course-ink)); }
 :is(.academic-course, .academic-step__card) .academic-progress-badge { color: color-mix(in srgb, var(--color-progress-pending-ink) 65%, var(--color-course-ink)); }
@@ -49,7 +52,7 @@ button.academic-step__card::before { content: ''; position: absolute; inset: -1p
 /* Al explorar una cadena, todo lo que no está ligado (antes o después) se apaga a gris. */
 .academic-columns--relations .academic-course:not([data-relation]) { filter: grayscale(1); opacity: .5; }
 /* Los ligados con ramos en medio (indirectos) llevan borde discontinuo y un color más suave que los directos. */
-.academic-columns--relations .academic-course[data-link] { padding: 5px 4px; border-width: 2px; border-color: color-mix(in srgb, var(--course-accent) 55%, var(--color-course-ink)); }
+.academic-columns--relations .academic-course[data-link] { padding: 5px 3px; border-width: 2px; border-color: color-mix(in srgb, var(--course-accent) 55%, var(--color-course-ink)); }
 .academic-columns--relations .academic-course[data-link="indirect"] { border-style: dashed; filter: saturate(.55); }
 @media (prefers-reduced-motion: no-preference) {
   .academic-board { scroll-behavior: smooth; }
@@ -187,7 +190,7 @@ button.academic-step__card::before { content: ''; position: absolute; inset: -1p
 .academic-student-summary__bar > [data-status="passed"] { background: var(--color-progress-passed); }
 .academic-student-summary__bar > [data-status="inProgress"] { background: var(--color-progress-ongoing); }
 .academic-credits-hover { position: relative; }
-.academic-credits-tooltip { display: none; position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; padding: 5px 8px; border: 1px solid var(--color-course-stroke, #d5dae1); border-radius: 6px; background: var(--color-surface); color: var(--color-ink); font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px #0002; }
+.academic-credits-tooltip { display: none; position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; padding: 5px 8px; border: 1px solid var(--color-course-stroke, #d5dae1); border-radius: 6px; background: var(--color-surface); color: var(--color-ink); font-size: 14px; white-space: nowrap; box-shadow: 0 2px 8px #0002; }
 .academic-credits-hover:hover .academic-credits-tooltip, .academic-credits-hover:focus-visible .academic-credits-tooltip { display: block; }
 .academic-student-summary__counts { display: flex; gap: 18px; margin: 0; padding: 0; list-style: none; color: var(--color-ink-muted); font-size: 14px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .academic-student-summary__counts li { display: grid; grid-template-columns: auto 1fr; align-items: center; justify-content: start; gap: 2px 5px; white-space: nowrap; }
@@ -228,8 +231,10 @@ button.academic-step__card::before { content: ''; position: absolute; inset: -1p
 .academic-detail .academic-detail__section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--color-ink); font-size: 14px; font-weight: 600; }
 .academic-attempt-chip { padding: 1px 9px; border-radius: 999px; background: var(--color-ink); color: var(--color-surface); font-weight: 600; }
 /* Reintentos: la marca de la tarjeta dice a cuál intento va (2.º, 3.º…). */
-.academic-course__attempt { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; box-sizing: border-box; border: 1px solid var(--course-stroke); border-radius: 50%; background: var(--color-surface); color: var(--color-course-ink); font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.academic-course--retry .academic-course__name { padding-right: 30px; }
+.academic-course__attempt { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; box-sizing: border-box; border: 1px solid var(--course-stroke); border-radius: 50%; background: var(--color-surface); color: var(--color-course-ink); font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.academic-course--retry .academic-course__name { padding-right: 23px; }
+@media (min-width: 1800px) { .academic-workspace .academic-course { padding-inline: 7px; font-size: 14px; letter-spacing: 0; } .academic-columns--relations .academic-course[data-link] { padding-inline: 6px; } }
+@media (min-height: 980px) { .academic-course__name { -webkit-line-clamp: 3; line-clamp: 3; max-height: 3.9em; } }
 .academic-detail__count { padding: 0 7px; border-radius: 999px; background: var(--color-surface-chip); color: var(--color-ink-muted); font-size: 14px; font-weight: 500; }
 .academic-detail__section > p { color: var(--color-ink-secondary); font-size: 14px; }
 .academic-detail .academic-facts dd { color: var(--color-ink); font-size: 14px; font-weight: 500; }
@@ -346,3 +351,9 @@ button.academic-step__card::before { inset: -1.5px; }
 .academic-student-summary__counts, .academic-student-summary__person small, .academic-student-summary__credits > p { font-size: 14px; }
 .academic-detail .academic-detail__progress { margin-top: 16px; }
 .academic-detail__progress .academic-history-table tbody tr:last-child td { border-bottom: 0; }
+.academic-pending { display: flex; align-items: center; gap: 14px; margin-block: 4px 12px; padding: 12px 18px; border: 1px solid var(--color-warning-line); border-radius: var(--radius-xl); background: var(--color-warning-soft); line-height: 1.45; }
+.academic-pending > svg { flex: none; color: var(--color-warning-icon); }
+.academic-pending > div { flex: 1; min-width: 0; }
+.academic-pending strong { font-weight: 600; }
+.academic-pending p { margin: 0; color: var(--color-ink-label); }
+.academic-pending .cenit-button { text-decoration: none; }

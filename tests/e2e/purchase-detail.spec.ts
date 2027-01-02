@@ -247,6 +247,29 @@ test('edición: un conflicto real conserva el borrador y la versión del otro ad
   await expect(field(page, 'description')).toHaveValue('Mi corrección pendiente');
   await expect(page.getByText('Cambios guardados', { exact: true })).toHaveCount(0);
   expect(await current(page, record.id)).toEqual((await other.json()).data);
+  // Traer los datos nuevos conserva lo escrito, señala el choque y no guarda nada por su cuenta.
+  await page.getByRole('button', { name: 'Traer los datos nuevos', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Otra persona también cambió Detalle' })).toBeFocused();
+  await expect(field(page, 'description')).toHaveValue('Mi corrección pendiente');
+  await expect(page.locator('#purchase-record-description-note')).toContainText('Otra persona guardó «Corrección concurrente ya guardada».');
+  expect(await current(page, record.id)).toEqual((await other.json()).data);
+  await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/compras/${record.id}(\\?|$)`));
+  expect(await current(page, record.id)).toMatchObject({ version: record.version + 2, record: { description: 'Mi corrección pendiente' } });
+});
+
+test('edición: abrir una compra incompleta o corregir su detalle no agrega datos que nadie escribió', async ({ page }) => {
+  await login(page, 'administrativo');
+  const record = await createRecord(page, input => { Object.assign(input.record, { rut: null, bi: null, documentType: null, area: null, unitCode: null, item: null }); });
+  await page.route('**/api/v1/purchases/providers?**', route => route.fulfill({ json: { data: [{ provider: record.record.provider, rut: '76918240-3', requestNumber: 'HIST-RUT', recordDate: '2026-01-15', unitCode: null, projectCode: null, accountingCode: null, count: 1 }] } }));
+  const answered = page.waitForResponse(/\/purchases\/providers\?/);
+  await page.goto(`/administracion/compras/${record.id}/editar`);
+  await (await answered).finished();
+  const save = page.getByRole('button', { name: 'Guardar cambios', exact: true });
+  await expect(save).toBeDisabled();
+  await field(page, 'description').fill('HONORARIOS DOCENCIA, BOL/31, DEPTO SALUD PUBLICA');
+  await expect(save).toBeEnabled();
+  for (const key of ['rut', 'bi', 'documentType', 'area', 'item']) await expect(field(page, key)).toHaveValue('');
 });
 
 test('edición: ejemplos de sólo lectura y sesión inválida descarta el borrador al volver', async ({ page, context }) => {

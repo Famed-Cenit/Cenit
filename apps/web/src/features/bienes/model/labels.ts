@@ -32,7 +32,7 @@ export const statuses: Record<AssetStatus, { label: string; tone: string; help: 
 /** Color de la ficha lateral según el tono del estado. */
 export const sheetTones: Record<string, 'neutral' | 'ok' | 'warn' | 'info' | 'danger'> = { ok: 'ok', loan: 'warn', late: 'danger', review: 'warn', none: 'neutral' };
 export const loanStatuses: Record<LoanStatus, { label: string; tone: string }> = {
-  activo: { label: 'Activo', tone: 'loan' }, vencido: { label: 'Vencido', tone: 'late' }, devuelto: { label: 'Devuelto', tone: 'none' },
+  activo: { label: 'Activo', tone: 'loan' }, vencido: { label: 'Vencido', tone: 'late' }, devuelto: { label: 'Devuelto', tone: 'none' }, anulado: { label: 'Anulado', tone: 'none' },
 };
 export const usesSerial = (kind: AssetKind) => !['mueble', 'construccion'].includes(kind);
 

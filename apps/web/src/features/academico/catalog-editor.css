@@ -1,0 +1,63 @@
+/* Mallas de Administrar: carpetas de la lista y tablero del editor. */
+.catalog-state { flex: none; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 9px; background: var(--color-surface); color: var(--color-ink-secondary); font-weight: 500; }
+.catalog-state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--color-success-icon); }
+.catalog-state[data-status="draft"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--color-line-dashed); }
+.catalog-facts { display: flex; gap: 22px; color: var(--color-course-meta); }
+.catalog-facts strong { display: block; color: var(--color-ink); font-size: 26px; line-height: 32px; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+/* Vista previa de la malla: una ficha por ramo en su semestre. */
+.catalog-map { flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 5px; min-height: 88px; overflow: hidden; }
+.catalog-map > span { display: grid; grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); gap: 5px; }
+.catalog-map i { border-radius: 4px; background: var(--color-surface); }
+.catalog-map > span:nth-child(even) i { background: #ffffffa6; }
+.folder-row > svg { flex: none; color: var(--color-board-4); }
+.catalog-new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; margin-top: 20px; border: 1.5px dashed var(--color-board-6); border-radius: 14px; background: none; color: var(--color-board-2); font: inherit; font-size: 16px; cursor: pointer; transition: background-color 180ms ease-out, border-color 180ms ease-out; }
+.catalog-new > span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 15px; background: var(--color-board-8); transition: background-color 180ms ease-out; }
+.catalog-new:nth-child(odd) { grid-column: span 2; }
+
+.catalog-heading { flex-wrap: nowrap; }
+.catalog-heading > .cenit-button--icon { flex: none; width: 44px; height: 44px; }
+.catalog-heading .catalog-state { background: var(--color-surface-chip); min-height: 40px; }
+.catalog-heading .admin-heading__end { flex: none; }
+.catalog-names { flex: 1; display: grid; min-width: 0; margin-left: -10px; }
+.catalog-names input { width: 100%; padding: 1px 9px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--color-ink-muted); font: inherit; line-height: 22px; text-overflow: ellipsis; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+.catalog-names input:first-of-type { color: var(--color-ink); font-size: 24px; font-weight: 600; line-height: 30px; letter-spacing: -.7px; }
+.catalog-names input:focus { outline: none; border-color: var(--color-focus); background: var(--color-surface); }
+.catalog-folder { flex: 1 1 0; min-height: 320px; --folder-pad: 0px; }
+.catalog-folder .folder__tab { width: 24%; }
+.catalog-folder .folder__front { overflow: hidden; }
+.catalog-board { position: relative; flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(144px, 1fr); gap: 8px; min-height: 0; padding: 14px; overflow: auto; scrollbar-width: thin; }
+.admin-workspace .catalog-board:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.catalog-column { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: max-content; padding: 6px; border-radius: 12px; transition: background-color 180ms ease-out; }
+.catalog-column > header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 0 4px 4px; color: var(--color-course-meta); white-space: nowrap; }
+.admin-page .catalog-column h2 { color: var(--color-board-2); font-size: 16px; font-weight: 700; }
+.catalog-column ul { display: grid; gap: 6px; }
+.catalog-column li { position: relative; border-radius: 10px; }
+.catalog-course { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; width: 100%; height: 84px; padding: 9px 8px; border: 0; border-radius: 10px; background: var(--color-surface); color: var(--color-ink); font: inherit; line-height: 18px; text-align: left; cursor: pointer; box-shadow: 0 1px 2px #1f2e6614; transition: box-shadow 180ms ease-out; }
+.catalog-course > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font-size: 13px; font-weight: 500; line-height: 18px; hyphens: auto; hyphenate-limit-chars: 13 6 5; overflow-wrap: break-word; }
+.catalog-course > span:last-child { display: flex; justify-content: space-between; gap: 6px; color: var(--color-course-meta); }
+.catalog-course > span:last-child > span { display: flex; align-items: center; gap: 4px; }
+/* Arrastrar un ramo: el original se atenúa y una línea marca dónde quedará. */
+.catalog-column li[data-dragged] { opacity: .35; }
+[data-dragging] .catalog-column[data-over] { background: var(--color-board-7); }
+.catalog-column li::before { content: ''; position: absolute; inset: -5px 4px auto; height: 4px; border-radius: 2px; background: var(--color-board-4); opacity: 0; transform: scaleX(.4); transition: opacity 120ms ease-out, transform 180ms ease-out; }
+.catalog-column li[data-over]:not([data-dragged])::before { opacity: 1; transform: none; }
+.catalog-add, .catalog-semester { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 1.5px dashed transparent; border-radius: 10px; background: none; color: var(--color-board-2); font: inherit; font-weight: 500; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.catalog-board .catalog-add__field { min-height: 40px; padding-inline: 9px; }
+.catalog-semester { flex-direction: column; min-height: 120px; border-color: var(--color-board-6); }
+/* La tarjeta usa el nombre corto; la ficha muestra siempre el completo. */
+.folder-dialog .ficha #course-title { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+.course-requires { display: grid; gap: 10px; }
+.course-requires ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.course-requires li { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 0 6px 0 12px; border-radius: 9px; background: var(--color-board-8); color: var(--color-board-1); font-weight: 500; }
+.course-requires li:not(:has(button)) { padding-right: 12px; }
+.course-requires li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.course-requires li button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.ficha > .course-footer { justify-content: space-between; }
+@media (hover: hover) {
+  .catalog-new:hover { border-color: var(--color-board-4); background: var(--color-board-8); }
+  .catalog-new:hover > span { background: var(--color-surface); }
+  .catalog-names input:hover:not(:focus, :disabled) { border-color: var(--color-line-strong); }
+  .catalog-course:hover { box-shadow: 0 2px 8px #1f2e6626; }
+  :is(.catalog-add, .catalog-semester):hover { border-color: var(--color-board-6); background: #ffffff8c; }
+  .course-requires li button:hover { background: var(--color-surface); }
+}

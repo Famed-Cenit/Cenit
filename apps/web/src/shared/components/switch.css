@@ -1,0 +1,9 @@
+.cenit-switch { position: relative; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: var(--color-line-input); cursor: pointer; transition: background-color 150ms ease-out; }
+/* Zona de clic de 40 px sin agrandar el control. */
+.cenit-switch::after { content: ''; position: absolute; inset: -7px 0; }
+.cenit-switch > span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--color-surface); box-shadow: 0 1px 2px #0000002e; transition: translate 150ms ease-out; }
+.cenit-switch[aria-checked="true"] { background: var(--color-board-4); }
+.cenit-switch[aria-checked="true"] > span { translate: 18px 0; }
+.cenit-switch:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.cenit-switch:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .cenit-switch, .cenit-switch > span { transition: none; } }

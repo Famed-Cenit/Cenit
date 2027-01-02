@@ -11,12 +11,12 @@ const item = (index: number, description = `Bien ficticio ${index}`): DocumentIt
 });
 const person = { id: '00000000-0000-4000-8000-0000000000bb', name: 'Persona Ficticia', rut: '11.111.111-1', unit: 'Docencia', position: 'Docente', active: true, inactiveSince: null, assetCount: 0 };
 const delivery = (items: DocumentItem[], reason = 'Para uso docente'): Delivery => ({
-  id: '00000000-0000-4000-8000-0000000000aa', number: '008/2026', deliveredOn: '2026-11-17', reason, destination: null, giverName: 'Entrega Ficticio', giverPosition: 'Coordinación', giverUnit: 'Facultad ficticia', notes: null,
+  id: '00000000-0000-4000-8000-0000000000aa', number: '008/2026', deliveredOn: '2026-11-17', reason, destination: null, giverName: 'Entrega Ficticio', giverPosition: 'Coordinación', giverUnit: 'Facultad ficticia', notes: null, annulment: null,
   receiver: person, items, createdAt: '2026-11-17T12:00:00.000Z', createdBy: 'Cuenta ficticia',
 });
 const loan: Loan = {
   id: '00000000-0000-4000-8000-0000000000cc', number: '002/2026', loanedOn: '2026-08-31', dueOn: '2026-09-14', borrower: person, location: 'Sala ficticia',
-  authorizerName: 'Autoriza Ficticio', authorizerUnit: 'Unidad ficticia', notes: 'Incluye cargador', returnedOn: null, returnNote: null, status: 'activo',
+  authorizerName: 'Autoriza Ficticio', authorizerUnit: 'Unidad ficticia', notes: 'Incluye cargador', returnedOn: null, returnNote: null, annulment: null, status: 'activo',
   items: [item(1, 'Notebook ficticio')], createdAt: '2026-08-31T12:00:00.000Z', createdBy: 'Cuenta ficticia',
 };
 // Texto tal como lo escribe pdf-lib con la fuente estándar (WinAnsi, en hexadecimal), sin depender de un extractor externo.

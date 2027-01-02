@@ -8,9 +8,9 @@ import type { PurchaseProjectOption } from '@cenit/contracts/purchases';
 import { useExitPresence } from '../../../shared/lib/use-exit-presence.js';
 import { compactAmount } from './charts.js';
 import { noAutofill } from '../../../shared/lib/no-autofill.js';
+import { purchasesLabel } from './labels.js';
 
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
-const purchases = (count: number) => `${count} ${count === 1 ? 'compra' : 'compras'}`;
 
 /** Selector con búsqueda: primero los proyectos con gasto en el año y luego el resto del catálogo oficial. */
 export function ProjectPicker({ value, year, projects, loading, error, onChange }: {
@@ -39,7 +39,7 @@ export function ProjectPicker({ value, year, projects, loading, error, onChange 
   }
   const option = (project: PurchaseProjectOption) => <button key={project.code} type="button" role="option" aria-selected={project.code === value} tabIndex={-1} onClick={() => choose(project.code)}>
     <span className="home-project-option__name"><small>{project.code}</small><span>{project.name ?? 'Sin nombre en el catálogo'}</span></span>
-    {project.count > 0 ? <span className="home-project-option__value"><b>{compactAmount(project.amount)}</b><small>{purchases(project.count)}</small></span>
+    {project.count > 0 ? <span className="home-project-option__value"><b>{compactAmount(project.amount)}</b><small>{purchasesLabel(project.count)}</small></span>
       : project.code === value && <CheckIcon size={15} aria-hidden="true" />}
   </button>;
   return <div className="home-project-filter">

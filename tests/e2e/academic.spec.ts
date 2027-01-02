@@ -822,7 +822,7 @@ test('búsqueda automática por coincidencias y formato/verificación de RUT mie
   await expect(page.getByRole('alert')).toHaveCount(0);
   await rut.press('4');
   await expect(rut).toHaveValue('21.123.456-4');
-  await expect(page.getByRole('alert')).toContainText('módulo 11');
+  await expect(page.getByRole('alert')).toContainText('Revisa el RUT');
   await expect(rut).toHaveAttribute('aria-invalid', 'true');
   await expect(results).toHaveCount(0);
   await rut.fill(' 21.123.456-3 ');
@@ -836,7 +836,7 @@ test('búsqueda automática por coincidencias y formato/verificación de RUT mie
   await expect(rut).toHaveValue('20.000.003-K');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await rut.fill('20123456x');
-  await expect(page.getByRole('alert')).toContainText('módulo 11');
+  await expect(page.getByRole('alert')).toContainText('Revisa el RUT');
   await page.getByRole('button', { name: 'Limpiar', exact: true }).click();
   await expect(results).toHaveCount(0);
   await rut.fill('20.123.456-5');
@@ -927,13 +927,22 @@ test('40 coincidencias se recorren en páginas de seis y un filtro nuevo vuelve 
 test('historial ausente o inválido no se convierte a no cursado y permite reintentar', async ({ page }) => {
   await page.route('**/api/v1/academic/me/progress', route => route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Perfil no encontrado.', requestId: 'test' } } }));
   await login(page, 'estudiante');
-  await expect(page.getByRole('alert')).toContainText('perfil académico preparado');
+  // Sin historial llega a Inicio, que explica qué falta y ofrece ver la malla.
+  await expect(page).toHaveURL(/\/academico\/inicio$/);
+  await expect(page.getByRole('heading', { name: /^Hola, / })).toBeVisible();
+  await page.getByRole('button', { name: 'Revisar si ya está cargado', exact: true }).click();
+  await expect(page.getByText('Todavía no está cargado.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revisar si ya está cargado', exact: true })).toBeFocused();
+  await page.getByRole('link', { name: /^Medicina/ }).click();
+  await expect(page.getByRole('heading', { name: 'La malla de Medicina aún no está en Cenit', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver Nutrición', exact: true }).click();
+  await expect(page.getByText('Tu historial aún no está cargado', { exact: true })).toBeVisible();
   await expect(courses(page)).toHaveCount(52);
   await expect(page.locator('.academic-progress-badge')).toHaveCount(0);
   await page.unroute('**/api/v1/academic/me/progress');
   await page.route('**/api/v1/academic/me/progress', route => route.fulfill({ json: { data: { courses: [] } } }));
-  await page.getByRole('button', { name: 'Reintentar historial', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('El servidor devolvió un historial inválido.');
+  await page.reload();
+  await expect(page.getByRole('alert')).toHaveText('No pudimos cargar tu historial. Inténtalo de nuevo en unos minutos.');
   await expect(page.locator('.academic-progress-badge')).toHaveCount(0);
   await page.unroute('**/api/v1/academic/me/progress');
   await page.getByRole('button', { name: 'Reintentar historial', exact: true }).click();

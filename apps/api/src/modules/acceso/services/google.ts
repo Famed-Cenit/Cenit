@@ -5,7 +5,7 @@ import { ApiError } from '../../../infrastructure/errors.js';
 import type { GoogleRepository } from '../repositories/google.js';
 import { sessionHash, type AuthService } from './auth.js';
 
-export type GoogleIdentity = { sub: string; email: string; pictureUrl?: string | null };
+export type GoogleIdentity = { sub: string; email: string; name?: string | null; pictureUrl?: string | null };
 export function googlePictureUrl(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 2048) return null;
   try {
@@ -14,6 +14,10 @@ export function googlePictureUrl(value: unknown): string | null {
       !(url.hostname === 'googleusercontent.com' || url.hostname.endsWith('.googleusercontent.com'))) return null;
     return url.href.length <= 2048 ? url.href : null;
   } catch { return null; }
+}
+export function googleName(value: unknown): string | null {
+  const name = typeof value === 'string' ? value.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+  return name && name.length <= 200 ? name : null;
 }
 export type GoogleConfig = { enabled: false } | { enabled: true; clientId: string };
 export const GOOGLE_CHALLENGE_SECONDS = 300;
@@ -47,7 +51,7 @@ export function googleTokenVerifier(clientId: string, client = new OAuth2Client(
       typeof payload.email !== 'string' || payload.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email) ||
       typeof nonce !== 'string' || !/^[0-9a-f]{64}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(nonceHash) ||
       !timingSafeEqual(Buffer.from(googleHash(nonce), 'hex'), Buffer.from(nonceHash, 'hex'))) throw invalidGoogle();
-    return { sub: payload.sub, email: payload.email.toLowerCase(), pictureUrl: googlePictureUrl(payload.picture) };
+    return { sub: payload.sub, email: payload.email.toLowerCase(), name: googleName(payload.name), pictureUrl: googlePictureUrl(payload.picture) };
   };
 }
 
@@ -74,7 +78,7 @@ export class GoogleService {
     const challenge = await this.repository.consumeChallenge(googleHash(challengeToken), purpose, this.clock());
     if (!challenge || challenge.sessionHash !== sessionHash(sessionToken)) throw invalidGoogle();
     const identity = await this.verify!(credential, challenge.nonceHash);
-    if (!this.auth.googleEmailAllowed(identity.email)) throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
+    if (!await this.auth.googleEmailAllowed(identity.email)) throw new ApiError(403, 'GOOGLE_NOT_AUTHORIZED', 'Esta identidad Google no tiene acceso autorizado a Cenit.');
     if (purpose === 'login') return this.auth.loginGoogle(identity, sessionToken);
     const local = await this.auth.localSession(sessionToken);
     if (!local || local.data.account.id !== challenge.accountId) throw new ApiError(401, 'LOCAL_SESSION_REQUIRED', 'Inicia sesión con tu contraseña para vincular Google.');

@@ -30,7 +30,7 @@ const dateHints = { sent: 'Del «Enviado» de la captura', filename: 'Del nombre
 /**
  * La fila del Registro de gastos muestra de dónde salen los datos sugeridos o leídos.
  */
-export function RecordForm({ draft, sources = {}, dateSource, onChange, problems, disabled = false, extraction = null, activePath, onLocate, heading, note, purchaseId, submitted = false, actions }: {
+export function RecordForm({ draft, sources = {}, dateSource, onChange, problems, disabled = false, extraction = null, activePath, onLocate, heading, note, purchaseId, submitted = false, conflicts, actions }: {
   draft: PurchaseDraft; sources?: RecordSources; onChange: (draft: PurchaseDraft, sources: RecordSources) => void; problems: ContractProblem[];
   dateSource?: CaptureDateSource;
   disabled?: boolean; extraction?: ExtractionResponse | null; activePath?: string; onLocate?: (path: string) => void; heading: ReactNode; note?: ReactNode;
@@ -38,8 +38,10 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
   submitted?: boolean;
   /** Botones de guardado: quedan al pie del riel de la derecha, siempre a la vista. */
   actions?: ReactNode;
-  /** Al editar, la compra misma no cuenta como repetida. */
+  /** Al editar, la compra misma no cuenta como repetida y Cenit no propone nada: sólo cambia lo que la persona escribe. */
   purchaseId?: string;
+  /** Campos que otra persona también cambió mientras se editaba, y lo que dejó guardado. */
+  conflicts?: { paths: string[]; saved: PurchaseDraft };
 }) {
   const form = useRef<HTMLDivElement>(null), errorSummary = useRef<HTMLHeadingElement>(null);
   const record = draft.record;
@@ -69,7 +71,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     if ('rut' in changes) delete nextSources.rutFromPurchase;
     const next = { ...record, ...changes };
     // Lo que Cenit propone sólo llena campos vacíos o que seguían siendo una sugerencia; nunca pisa lo escrito.
-    for (const [key, value] of Object.entries(suggested) as [Key, string | null][]) {
+    for (const [key, value] of purchaseId ? [] : Object.entries(suggested) as [Key, string | null][]) {
       if (value && (!next[key] || nextSources[key] === 'suggested')) {
         next[key] = value;
         nextSources[key] = 'suggested';
@@ -84,7 +86,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
   }
   // Sólo al reconocer un proveedor: si la fila no trae RUT, se propone el último que se usó con él.
   useEffect(() => {
-    if (!submitted && known?.rut && !record.rut) update({}, { rut: known.rut }, known.requestNumber);
+    if (!purchaseId && !submitted && known?.rut && !record.rut) update({}, { rut: known.rut }, known.requestNumber);
   }, [known?.provider, known?.rut]);
   // Una captura trae el código leído antes de que el catálogo llegue: el nombre se completa en cuanto se conoce (en compras guardadas no se toca).
   const linkedName = areaOfUnit(record.unitCode);
@@ -97,6 +99,19 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     fields?.forEach(field => { const section = field.closest('details'); if (section) section.open = true; });
     (errorSummary.current ?? fields?.[0])?.focus();
   }, [problems]);
+
+  useEffect(() => {
+    if (conflicts?.paths.some(path => path.startsWith('/oracle/') && path !== '/oracle/sender')) form.current!.querySelector<HTMLDetailsElement>('.purchase-oracle')!.open = true;
+  }, [conflicts?.paths]);
+  /** Bajo un campo en conflicto: qué guardó la otra persona y un botón para quedarse con eso. */
+  function savedByOther(section: 'record' | 'oracle', key: string) {
+    if (!conflicts?.paths.includes(`/${section}/${key}`)) return undefined;
+    const value = (conflicts.saved[section] as Record<string, string | null>)[key] ?? null;
+    if (value === ((draft[section] as Record<string, string | null>)[key] ?? null)) return undefined;
+    const shown = !value ? null : /Date$/.test(key) ? dateLabel(value) : /Amount$/.test(key) ? amountLabel(value) : key === 'rut' ? formatRut(value) : key === 'paymentSituation' ? sentenceCase(value) : value;
+    return <span className="purchase-cell__warning">{shown ? <>Otra persona guardó «{shown}».</> : 'Otra persona lo dejó vacío.'} <button type="button" className="purchase-cell__use" disabled={disabled}
+      onClick={() => section === 'record' ? update({ [key]: value }) : onChange({ ...draft, oracle: { ...draft.oracle, [key]: value } }, sources)}>Usar ese dato</button></span>;
+  }
 
   const problem = (key: string) => problems.find(item => item.path === `/record/${key}`)?.message;
   // Debajo de cada campo: de dónde sacó Cenit lo que sugiere (en azul), qué falta (en ámbar) o el nombre de un código del catálogo.
@@ -119,7 +134,8 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     return name ? { text: name } : null;
   };
   // `span` en sextos del ancho (la grilla tiene doce columnas): 1.5 deja lugar al segmentado y a «Sistema de compras».
-  function cell(key: Key, control: (props: Record<string, unknown>) => ReactNode, span: Span = 1, extra?: ReactNode) {
+  function cell(key: Key, control: (props: Record<string, unknown>) => ReactNode, span: Span = 1, note?: ReactNode) {
+    const other = savedByOther('record', key), extra = note || other ? <>{other}{note}</> : undefined;
     const id = `purchase-record-${key}`, error = problem(key), text = hint(key);
     const missing = !record[key] && required.has(key);
     // La Fecha sale del «Enviado» de la captura (si no, del nombre del archivo o de hoy, que no tienen zona).
@@ -129,7 +145,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     const located = !!onLocate && hasRegion(extraction, sourcePath);
     const props = { ...noAutofill(id), id, disabled, 'aria-required': required.has(key) || undefined, 'aria-invalid': !!error, 'aria-describedby': [text ? `${id}-hint` : '', error ? `${id}-error` : '', extra ? `${id}-note` : ''].filter(Boolean).join(' ') || undefined,
       onFocus: () => onLocate?.(located ? sourcePath! : ''), className: 'cenit-input' };
-    return <div className={`purchase-cell purchase-cell--span${span === 1.5 ? '1h' : span}${located && activePath === sourcePath ? ' purchase-cell--active' : ''}`} data-field={key} data-mark={missing ? 'missing' : undefined}>
+    return <div className={`purchase-cell purchase-cell--span${span === 1.5 ? '1h' : span}${located && activePath === sourcePath ? ' purchase-cell--active' : ''}`} data-field={key} data-mark={missing ? 'missing' : text?.tone}>
       <label htmlFor={id} className="purchase-cell__label">{recordLabels[key]}{required.has(key) ? ' *' : ''}
       </label>
       {control(props)}
@@ -171,6 +187,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
     <label htmlFor="purchase-oracle-sender" className="purchase-cell__label">{oracleLabels.sender}</label>
     <input {...noAutofill('purchase-oracle-sender')} id="purchase-oracle-sender" className="cenit-input" type="text" disabled={disabled} maxLength={255} value={draft.oracle.sender ?? ''} onFocus={sender.onFocus}
       onChange={event => onChange({ ...draft, oracle: { ...draft.oracle, sender: event.target.value || null } }, sources)} />
+    {savedByOther('oracle', 'sender')}
   </div>;
   const rutWarning = record.rut && /^[1-9]\d{0,8}-[0-9K]$/.test(record.rut) && !isValidRut(record.rut);
 
@@ -263,6 +280,7 @@ export function RecordForm({ draft, sources = {}, dateSource, onChange, problems
                   return key === 'taxAmount' ? <span className="purchase-amount"><span className="purchase-amount__sign" aria-hidden="true">$</span>{field}</span> : field;
                 })()}
               {error && <span id={`${id}-error`} className="purchase-cell__error">{error}</span>}
+              {savedByOther('oracle', key)}
             </div>;
           })}
         </div>

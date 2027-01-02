@@ -1,12 +1,9 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { headerFields } from './extraction.js';
+import { amount, nullable, object, uuid } from '../schema.js';
 
 // Lecturas de Inicio por año y por proyecto. Los montos suman el importe de los ítems (cadenas exactas en CLP);
 // los nombres vienen del catálogo oficial y, si el código no está, del centro de costos guardado en la compra.
-const object = <T extends Parameters<typeof Type.Object>[0]>(fields: T) => Type.Object(fields, { additionalProperties: false });
-const nullable = <T extends Parameters<typeof Type.Union>[0][number]>(schema: T) => Type.Union([schema, Type.Null()]);
-const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
-const amount = Type.String({ pattern: '^(0|[1-9][0-9]*)$' });
 const count = Type.Integer({ minimum: 0 });
 export const PurchaseYearSchema = Type.String({ pattern: '^[0-9]{4}$' });
 export const PurchaseCodeSchema = Type.String({ minLength: 1, maxLength: 255, pattern: '\\S' });

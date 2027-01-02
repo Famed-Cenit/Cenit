@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import type { Pool, PoolClient } from 'pg';
@@ -138,19 +138,13 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
     const response = await request('GET', '/api/v1/purchases/export.xlsx?page=1&pageSize=100');
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    expect(response.headers['content-disposition']).toBe('attachment; filename="compras.xlsx"');
+    expect(response.headers['content-disposition']).toBe('attachment; filename="Registro de gastos.xlsx"');
     expect(response.headers['cache-control']).toBe('no-store');
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(response.rawPayload as unknown as ExcelJS.Buffer);
-    const sheet = workbook.getWorksheet('Registro de gastos');
-    const summary = workbook.getWorksheet('Resumen');
-    const items = workbook.getWorksheet('Líneas de Oracle');
-    expect(sheet).toBeDefined();
-    expect(summary).toBeDefined();
-    expect(items).toBeDefined();
+    expect(workbook.worksheets.map(item => item.name)).toEqual(['Hoja 1']);
     const list = (await request('GET', '/api/v1/purchases?page=1&pageSize=100')).json();
-    const totalRow = summary!.getColumn(1).values.findIndex(value => value === 'Monto total');
-    expect(summary!.getCell(totalRow, 2).value).toBe(list.totals.documentTotal);
+    expect(workbook.worksheets[0]!.actualRowCount).toBe(list.pagination.total + 1);
   });
   it('exporta lotes completos con los filtros de la compra, orden y monto total exacto', async () => {
     const actor = (await pools[0]!.query("SELECT id FROM cenit.accounts WHERE role='administrativo'")).rows[0].id;
@@ -168,20 +162,18 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
         expect(response.statusCode).toBe(200);
         const workbook = new ExcelJS.Workbook();
         await workbook.xlsx.load(response.rawPayload as unknown as ExcelJS.Buffer);
-        const purchases = workbook.getWorksheet('Registro de gastos')!, items = workbook.getWorksheet('Líneas de Oracle')!, summary = workbook.getWorksheet('Resumen')!;
-        expect(purchases.actualRowCount).toBe(106); expect(items.actualRowCount).toBe(211);
+        const purchases = workbook.worksheets[0]!;
+        expect(purchases.actualRowCount).toBe(106);
         const first = (await request('GET', `/api/v1/purchases?${query}&pageSize=100`)).json();
         const second = (await request('GET', `/api/v1/purchases?${query}&pageSize=100&page=2`)).json();
-        expect(purchases.getColumn(16).values.slice(2)).toEqual([...first.data, ...second.data].map((row: { id: string }) => row.id));
+        expect(purchases.getColumn(3).values.slice(2)).toEqual([...first.data, ...second.data].map((row: { requestNumber: string }) => row.requestNumber));
         expect(purchases.getCell('C2').value).toMatch(/^000-EXPORT-/);
         expect(purchases.getCell('F2').value).toBe('9007199254740993');
         expect(purchases.getCell('B2').value).toBe('SISTEMA DE COMPRAS'); expect(purchases.getCell('O2').value).toBe('PENDIENTE');
-        const totalRow = summary.getColumn(1).values.findIndex(value => value === 'Monto total');
-        expect(summary.getCell(totalRow, 2).value).toBe((105n * 9007199254740993n).toString());
       }
       const absent = await request('GET', '/api/v1/purchases/export.xlsx?q=EXPORT-LOTES&unitCode=00A&projectCode=00Y');
       const empty = new ExcelJS.Workbook(); await empty.xlsx.load(absent.rawPayload as unknown as ExcelJS.Buffer);
-      expect(empty.getWorksheet('Registro de gastos')!.actualRowCount).toBe(1);
+      expect(empty.worksheets[0]!.actualRowCount).toBe(1);
       for (const filter of ['dateFrom=2026-02-30', 'dateFrom=2026-10-16&dateTo=2026-10-15', 'q=', 'unknown=1']) {
         expect((await request('GET', `/api/v1/purchases/export.xlsx?${filter}`)).statusCode).toBe(400);
       }
@@ -201,27 +193,75 @@ describe('solicitudes: PostgreSQL, API y revisión local', () => {
       expect(response.headers['content-disposition']).toBeUndefined();
     } finally { await pools[0]!.query("DELETE FROM cenit.purchase_requests WHERE description='EXPORT-LIMIT'"); }
   });
-  it('exportación mantiene cabeceras, ítems y total en el mismo snapshot ante altas concurrentes', async () => {
-    const input = body(); input.record.description = 'EXPORT-SNAPSHOT'; input.record.totalAmount = '100';
-    const saved = (await request('POST', '/api/v1/purchases', input)).json().data;
-    const batches: import('../../apps/api/src/modules/compras/services/export.js').PurchaseExportBatch[] = [];
+  it('exportación mantiene el mismo snapshot ante altas concurrentes', async () => {
+    // Más de un lote: la compra que llega después del primero no entra en el segundo.
+    const actor = (await pools[0]!.query("SELECT id FROM cenit.accounts WHERE role='administrativo'")).rows[0].id;
+    await pools[0]!.query(`INSERT INTO cenit.purchase_requests(id,operation_id,payload_hash,request_number,record_date,description,total_amount,created_by)
+      SELECT gen_random_uuid(),gen_random_uuid(),repeat('a',64),'S-' || n,'2026-10-15','EXPORT-SNAPSHOT',1,$1 FROM generate_series(1,150) n`, [actor]);
+    const batches: number[] = [];
     try {
-      await repository.export({ page: 1, pageSize: 20, q: 'EXPORT-SNAPSHOT' }, async batch => {
-        batches.push(batch);
-        if (batch.kind === 'summary') {
-          const later = body(); later.record.description = 'EXPORT-SNAPSHOT'; later.record.totalAmount = '200';
-          await repository.create(later, saved.createdBy.id);
-        }
+      await repository.export({ page: 1, pageSize: 20, q: 'EXPORT-SNAPSHOT' }, async rows => {
+        batches.push(rows.length);
+        if (batches.length === 1) { const later = body(); later.record.description = 'EXPORT-SNAPSHOT'; await repository.create(later, actor); }
       }, new AbortController().signal);
-      expect(batches[0]).toMatchObject({ kind: 'summary', purchaseCount: 1, itemCount: input.lines.length, documentTotal: '100' });
-      expect(batches.flatMap(batch => batch.kind === 'purchases' ? batch.rows.map(row => row.id) : [])).toEqual([saved.id]);
-      expect(batches.flatMap(batch => batch.kind === 'items' ? batch.rows.map(row => row.requestId) : [])).toEqual(input.lines.map(() => saved.id));
-      expect((await repository.list({ page: 1, pageSize: 20, q: 'EXPORT-SNAPSHOT' })).pagination.total).toBe(2);
+      expect(batches).toEqual([100, 50]);
+      expect((await repository.list({ page: 1, pageSize: 20, q: 'EXPORT-SNAPSHOT' })).pagination.total).toBe(151);
     } finally {
       await pools[0]!.query("DELETE FROM cenit.purchase_sheets_outbox WHERE purchase_id IN (SELECT id FROM cenit.purchase_requests WHERE description='EXPORT-SNAPSHOT')");
       await pools[0]!.query("DELETE FROM cenit.purchase_request_lines WHERE request_id IN (SELECT id FROM cenit.purchase_requests WHERE description='EXPORT-SNAPSHOT')");
       await pools[0]!.query("DELETE FROM cenit.purchase_requests WHERE description='EXPORT-SNAPSHOT'");
     }
+  });
+  describe('importar el Registro de gastos', () => {
+    const headers = ['Fecha', 'Documento', 'Nº Documento', 'PROVEEDOR', 'DETALLE', ' Monto ', 'Tipo documento', 'bi', 'Unidad', 'Código del Proyecto', 'Código Contable', 'RUT', 'UNIDAD', 'ITEM', 'Situación de pago'];
+    const row = (number: unknown, patch: Record<number, unknown> = {}) => Object.assign([new Date('2025-03-04T00:00:00Z'), 'SISTEMA DE COMPRAS', number, 'PROVEEDOR IMPORTADO', 'IMPORTADA', 1500, 'COTIZACIÓN', 'S/N', 270101, '0000000', 420405, null, 'FAMED', null, 'PAGADO'], patch);
+    const workbook = async (rows: unknown[][]) => { const book = new ExcelJS.Workbook(), sheet = book.addWorksheet('Hoja 1'); sheet.addRow(headers); for (const values of rows) sheet.addRow(values); return Buffer.from(await book.xlsx.writeBuffer()); };
+    const send = (path: string, file: Buffer, details?: unknown, cookie = cookies.administrativo, from = origin) => app.inject({ method: 'POST', url: `/api/v1/purchases/imports${path}`,
+      headers: { cookie, origin: from, 'content-type': 'multipart/form-data; boundary=planilla' }, payload: Buffer.concat([
+        Buffer.from(details === undefined ? '' : `--planilla\r\nContent-Disposition: form-data; name="request"\r\n\r\n${JSON.stringify(details)}\r\n`),
+        Buffer.from('--planilla\r\nContent-Disposition: form-data; name="file"; filename="p.xlsx"\r\nContent-Type: application/octet-stream\r\n\r\n'), file, Buffer.from('\r\n--planilla--\r\n')]) });
+    const stored = async () => (await pools[0]!.query("SELECT request_number,source,version FROM cenit.purchase_requests WHERE description ILIKE 'IMPORTADA%' ORDER BY id")).rows;
+    afterEach(async () => {
+      await pools[0]!.query("DELETE FROM cenit.purchase_sheets_outbox WHERE purchase_id IN (SELECT id FROM cenit.purchase_requests WHERE description ILIKE 'IMPORTADA%')");
+      await pools[0]!.query("DELETE FROM cenit.purchase_requests WHERE description ILIKE 'IMPORTADA%'");
+    });
+    it('revisa sin guardar, importa en orden, reintenta sin duplicar y reconoce su propia descarga', async () => {
+      const file = await workbook([row(9100002), row('000910'), row(9100001, { 14: null }), row(9100003, { 5: -5 })]);
+      const preview = (await send('/preview', file)).json().data;
+      expect(preview).toMatchObject({ counts: { new: 3, registered: 0, repeated: 0, invalid: 1 }, newTotal: '4500', defaults: { paymentSituation: 1, document: 0 } });
+      expect(await stored()).toEqual([]);
+      const details = { operationId: randomUUID(), expectedNew: 3, accepted: [] };
+      const replies = await Promise.all([send('', file, details), send('', file, details)]);
+      expect(replies.map(reply => [reply.statusCode, reply.json().data])).toEqual(Array(2).fill([200, { created: 3, dateFrom: '2025-03-04', dateTo: '2025-03-04' }]));
+      expect((await stored()).map(item => item.request_number)).toEqual(['9100002', '000910', '9100001']);
+      expect((await stored()).every(item => item.source === 'spreadsheet' && item.version === 1)).toBe(true);
+      const listed = (await request('GET', '/api/v1/purchases?q=IMPORTADA')).json().data;
+      expect((await request('GET', `/api/v1/purchases/${listed[0].id}`)).json().data).toMatchObject({ source: 'spreadsheet', lines: [], capture: null });
+      const exported = await request('GET', '/api/v1/purchases/export.xlsx?q=IMPORTADA');
+      expect((await send('/preview', exported.rawPayload)).json().data.counts).toEqual({ new: 0, registered: 3, repeated: 0, invalid: 0 });
+    });
+    it('exige marcar las repetidas y rechaza una revisión que quedó vieja', async () => {
+      const first = await workbook([row(9100010)]);
+      expect((await send('', first, { operationId: randomUUID(), expectedNew: 1, accepted: [] })).statusCode).toBe(200);
+      const second = await workbook([row(9100010), row(9100010, { 5: 2000 }), row(9100011), row(9100011), row(9100011, { 4: 'IMPORTADA OTRA LÍNEA' })]);
+      const preview = (await send('/preview', second)).json().data;
+      expect(preview.rows.map((item: { status: string }) => item.status)).toEqual(['registered', 'repeated', 'new', 'repeated', 'new']);
+      expect(preview.rows[1].notes[0]).toContain('otro dato en Monto'); expect(preview.rows[3].notes[0]).toBe('Es igual a la fila 4.');
+      const stale = await send('', second, { operationId: randomUUID(), expectedNew: 3, accepted: [] });
+      expect([stale.statusCode, stale.json().error.code]).toEqual([409, 'IMPORT_CHANGED']);
+      expect((await send('', second, { operationId: randomUUID(), expectedNew: 2, accepted: [1] })).statusCode).toBe(409); // la fila 1 ya está registrada
+      expect(await stored()).toHaveLength(1);
+      expect((await send('', second, { operationId: randomUUID(), expectedNew: 2, accepted: [2] })).json().data.created).toBe(3);
+      expect(await stored()).toHaveLength(4);
+    });
+    it('protege la ruta y explica un archivo que no sirve', async () => {
+      const file = await workbook([row(1)]);
+      expect((await send('/preview', file, undefined, cookies.docente)).statusCode).toBe(403);
+      expect((await send('/preview', file, undefined, cookies.administrativo, 'https://ajeno.invalid')).statusCode).toBe(403);
+      expect((await send('', file)).statusCode).toBe(400);
+      const text = await send('/preview', Buffer.from('no es excel'));
+      expect([text.statusCode, text.json().error.code]).toEqual([400, 'IMPORT_INVALID']);
+    });
   });
   it('guarda una solicitud y varios proveedores sin perder ceros, montos ni opcionales', async () => {
     const input = body(), response = await request('POST', '/api/v1/purchases', input);

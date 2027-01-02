@@ -17,7 +17,7 @@ async function fill<Cell extends string>(file: URL, layout: FormLayout<Cell>, en
   const problems = Object.entries(fields);
   const symbol = problems.find(([, message]) => message.includes('«'));
   if (symbol) throw new ApiError(422, 'VALIDATION_ERROR', `${symbol[0]}: ${symbol[1]} Reemplázalo y vuelve a intentar.`);
-  throw new ApiError(422, 'DOCUMENT_TOO_LONG', `No cabe en el formulario: ${problems.map(([field]) => field.toLocaleLowerCase('es')).join(', ')}. Acorta ese texto y vuelve a descargar.`);
+  throw new ApiError(422, 'DOCUMENT_TOO_LONG', `No cabe en el formulario: ${problems.map(([field]) => field.toLocaleLowerCase('es')).join(', ')}. Acorta ese texto y vuelve a intentar.`);
 }
 
 export const altaPdf = (asset: AssetDetail) => fill(templates.alta, assetAltaForm, assetAltaEntries(asset));

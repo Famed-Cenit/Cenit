@@ -48,8 +48,10 @@ export function OfficialForm<Cell extends string>({ label, template, alt, layout
         const text = field.firstElementChild as HTMLElement;
         text.style.fontSize = '';
         let size = parseFloat(getComputedStyle(text).fontSize);
-        const overflows = () => text.scrollHeight > field.clientHeight + 0.5 || text.scrollWidth > field.clientWidth + 0.5;
-        while (overflows() && size > minimum) { size = Math.max(minimum, size - 0.25); text.style.fontSize = `${size}px`; }
+        // El margen superior de la casilla no admite texto: es el mismo alto útil que calcula el PDF.
+        const box = getComputedStyle(field), room = parseFloat(box.height) - parseFloat(box.paddingTop);
+        const overflows = () => parseFloat(getComputedStyle(text).height) > room + 0.02 || text.scrollWidth > field.clientWidth + 0.5;
+        while (overflows() && size > minimum) { size = Math.max(minimum, size - 0.25); text.style.fontSize = `calc(100cqw * ${size / element!.clientWidth})`; }
         const over = overflows();
         field.dataset.overflow = String(over);
         if (over) overflowing.add(field.dataset.field!);
@@ -67,6 +69,7 @@ export function OfficialForm<Cell extends string>({ label, template, alt, layout
   // Coordenadas en puntos de la hoja carta; los tamaños se expresan en fracciones del ancho del papel.
   const unit = (points: number) => `calc(100cqw * ${points / letterPage.width})`;
   return <article ref={paper} className="cenit-form" aria-label={label} style={{ aspectRatio: `${letterPage.width} / ${letterPage.height}` }}>
+    <style>{'@media print { @page { margin: 0; } }'}</style>
     <div className="cenit-form__sheet" style={{
       left: percent(frame.x, letterPage.width), top: percent(frame.y, letterPage.height),
       width: percent(layout.sheet.width * frame.scale, letterPage.width), height: percent(layout.sheet.height * frame.scale, letterPage.height),

@@ -13,7 +13,7 @@ import { useProtectUnsavedChanges } from '../../../shared/components/UnsavedChan
 import { StaffSearch } from '../components/StaffSearch.js';
 import { CommissionDocument } from '../components/CommissionDocument.js';
 import { personnelForm } from '../components/FormControls.js';
-import { PdfActions, usePersonnelPdf } from '../components/PdfOutput.js';
+import { PdfActions, PdfMessage, usePersonnelPdf } from '../components/PdfOutput.js';
 import { BackToPersonnel, DocumentPreview, ReviewSection, StepNav } from '../components/PersonnelLayout.js';
 import { useFundingCodes, useStaffUnits } from '../api/history.js';
 import { requestCommissionPdf } from '../api/commission.js';
@@ -51,7 +51,9 @@ export function ServiceCommission() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(emptyCommission());
   const { abort: abortPdf, setMessage: setPdfMessage } = pdf;
   const reset = useCallback(() => { abortPdf(); serverErrors.current = {}; setDraft(emptyCommission()); setStep('funcionario'); setErrors({}); setTried({}); setPreview(false); setPdfMessage(''); }, [abortPdf, setPdfMessage]);
-  useProtectUnsavedChanges(dirty, false, reset);
+  // Lo que ya se descargó no se pierde al salir: sólo se avisa si cambió después.
+  const [downloaded, setDownloaded] = useState('');
+  useProtectUnsavedChanges(dirty && JSON.stringify(draft) !== downloaded, false, reset);
 
   useEffect(() => { if (focusKey) document.getElementById(fieldId(focusKey.key))?.focus(); }, [focusKey]);
 
@@ -112,7 +114,7 @@ export function ServiceCommission() {
   }
   async function preparePdf(action: 'download' | 'print') {
     if (pdf.busy.current || showFirstError()) return;
-    await pdf.run(action);
+    if (await pdf.run(action) && action === 'download') setDownloaded(JSON.stringify(draft));
   }
   const pending = formSteps.reduce((total, target) => total + new Set([...Object.keys(validateStep(draft, target)), ...stepFields[target].filter(key => serverErrors.current[key])]).size, 0);
 
@@ -147,8 +149,8 @@ export function ServiceCommission() {
     <ContextualConfirm open={!!discardOrigin} origin={discardOrigin} title="¿Descartar esta comisión?" description="Se borrarán todos los datos ingresados."
       confirmLabel="Descartar" destructive onCancel={() => setDiscardOrigin(null)} onConfirm={() => { setDiscardOrigin(null); reset(); }} />
 
-    {pdf.message && <p role="alert" className="personnel-print-error">{pdf.message}</p>}
-    {preview ? <DocumentPreview onClose={() => setPreview(false)} actions={pdfActions} pending={pending} onFix={showFirstError}><CommissionDocument draft={draft} /></DocumentPreview>
+    {!preview && step !== 'revision' && <PdfMessage message={pdf.message} />}
+    {preview ? <DocumentPreview onClose={() => setPreview(false)} actions={pdfActions} pending={pending} onFix={showFirstError} message={<PdfMessage message={pdf.message} />}><CommissionDocument draft={draft} /></DocumentPreview>
     : <div className="personnel-layout">
       <StepNav steps={steps} current={step} errors={stepErrors} complete={complete} onGo={go} />
 
@@ -194,7 +196,7 @@ export function ServiceCommission() {
             <Field name="totalDays" label="Total de días" value={draft.totalDays} error={errors.totalDays} onChange={totalDays => update({ totalDays })} />
           </div>
           <div className="personnel-grid">
-            <Field name="allowance" label="Importe del viático" optional inputMode="decimal" placeholder="Ej.: 186.000" value={draft.allowance} error={errors.allowance} onChange={allowance => update({ allowance: formatAmount(allowance) })} />
+            <Field name="allowance" label="Importe del viático" optional inputMode="decimal" placeholder="Ej.: 186.000" value={draft.allowance} error={errors.allowance} format={formatAmount} onChange={allowance => update({ allowance })} />
             <Choice name="currency" legend="Moneda" value={draft.currency} error={errors.currency} onChange={currency => update({ currency })}
               options={[{ value: 'CLP', label: 'CLP' }, { value: 'USD', label: 'USD' }]} />
           </div>
@@ -240,6 +242,7 @@ export function ServiceCommission() {
 
         {step === 'revision' && <div>
           {review.map(block => <ReviewSection key={block.step} title={block.title} errors={stepErrors(block.step)} rows={block.rows} onEdit={() => go(block.step)} />)}
+          <PdfMessage message={pdf.message} />
           <div className="personnel-review-actions">
             <button type="button" className="cenit-button" onClick={() => setPreview(true)}><EyeIcon size={16} aria-hidden="true" />Vista previa</button>
             {pdfActions}

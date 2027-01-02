@@ -17,13 +17,13 @@ export async function academicRoutes(app: FastifyInstance, options: { service: A
     if (!principal.accountId || !roles.includes(principal.role)) throw new AcademicError(403, 'FORBIDDEN', 'No tienes acceso a este recurso.');
     principals.set(request, principal);
   };
-  app.get('/plans', { schema: { response: { 200: PlansResponseSchema, ...errors } }, onRequest: access(['docente', 'estudiante']) }, () => options.service.plans());
+  app.get('/plans', { schema: { response: { 200: PlansResponseSchema, ...errors } }, onRequest: access(['docente', 'estudiante', 'administrador']) }, () => options.service.plans());
   app.get<{ Params: Static<typeof PlanParamsSchema> }>('/plans/:planId/versions/:version', {
-    schema: { params: PlanParamsSchema, response: { 200: PlanResponseSchema, ...errors } }, onRequest: access(['docente', 'estudiante']),
+    schema: { params: PlanParamsSchema, response: { 200: PlanResponseSchema, ...errors } }, onRequest: access(['docente', 'estudiante', 'administrador']),
   }, request => options.service.plan(request.params.planId, request.params.version));
   app.get('/me/progress', { schema: { response: { 200: ProgressResponseSchema, ...errors } }, onRequest: access(['estudiante']) }, request => options.service.ownProgress(principals.get(request)!.accountId));
   app.get<{ Querystring: Static<typeof StudentSearchSchema> }>('/students', {
-    schema: { querystring: StudentSearchSchema, response: { 200: StudentsResponseSchema, ...errors } }, onRequest: access(['docente']),
+    schema: { querystring: StudentSearchSchema, response: { 200: StudentsResponseSchema, ...errors } }, onRequest: access(['docente', 'administrador']),
     // HTTP entrega texto. La conversión se limita a la paginación de esta búsqueda.
     preValidation: async request => {
       const query = request.query as Record<string, unknown>;
@@ -36,6 +36,6 @@ export async function academicRoutes(app: FastifyInstance, options: { service: A
     },
   }, request => options.service.students(request.query));
   app.get<{ Params: Static<typeof StudentParamsSchema> }>('/students/:studentId/progress', {
-    schema: { params: StudentParamsSchema, response: { 200: ProgressResponseSchema, ...errors } }, onRequest: access(['docente']),
+    schema: { params: StudentParamsSchema, response: { 200: ProgressResponseSchema, ...errors } }, onRequest: access(['docente', 'administrador']),
   }, request => options.service.progress(request.params.studentId));
 }
