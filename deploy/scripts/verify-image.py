@@ -46,8 +46,10 @@ class ImageCheck:
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             try:
-                # Authentication and schema existence, not just accepting TCP connections.
-                result = self.run('exec', self.database, 'psql', '-U', 'cenit_admin',
+                # Authentication and schema existence, not just accepting connections. The image
+                # initializes on a temporary server that only listens on the Unix socket and
+                # then restarts; TCP answers once the final server is up.
+                result = self.run('exec', self.database, 'psql', '-h', '127.0.0.1', '-w', '-U', 'cenit_admin',
                                   '-d', 'cenit_demo', '-Atc',
                                   "SELECT has_schema_privilege('cenit_app','cenit','USAGE')", timeout=10)
                 if result.strip() == 't':

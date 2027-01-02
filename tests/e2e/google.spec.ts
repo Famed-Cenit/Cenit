@@ -56,7 +56,6 @@ async function googleBrowser(page: Page, linkFailure?: 401) {
 }
 async function openLink(page: Page) {
   const trigger = page.getByRole('link', { name: 'Mi perfil', exact: true });
-  if (!await trigger.isVisible()) await page.getByRole('button', { name: 'Mostrar navegación', exact: true }).click();
   await trigger.focus(); await trigger.press('Enter');
   const dialog = page.getByRole('region', { name: 'Acceso con Google' });
   await expect(dialog).toBeVisible();
@@ -321,7 +320,6 @@ test('cambiar de cuenta descarta el intento de vinculación anterior', async ({ 
 for (const role of ['administrativo', 'docente', 'estudiante']) test(`perfil real de la cuenta local ${role}`, async ({ page }) => {
   const account = await login(page, role);
   const link = page.getByRole('link', { name: 'Mi perfil', exact: true });
-  if (!await link.isVisible()) await page.getByRole('button', { name: 'Mostrar navegación', exact: true }).click();
   await link.click();
   await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: account.name, exact: true })).toBeVisible();

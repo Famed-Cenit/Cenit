@@ -3,6 +3,9 @@ import { login } from './support/browser.js';
 import { prerequisiteCases, prerequisitePlan } from './support/prerequisites.js';
 import { relationPlan, relationProgress } from './support/academic-relations.js';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 const courses = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Ver asignatura:/ });
 
 for (const [currentVersion, otherVersion, catalog, origin] of [

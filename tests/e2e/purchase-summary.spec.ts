@@ -3,6 +3,9 @@ import { login } from './support/browser.js';
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 import { amountLabel } from '../../apps/web/src/features/compras/model/fields.js';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 test('Inicio coincide con compras y el «por pagar» se actualiza al guardar y pagar', async ({ page }) => {
   await login(page, 'administrativo');
   await expect(page.locator('.home-figures')).toBeVisible();
