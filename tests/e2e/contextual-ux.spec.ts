@@ -3,6 +3,9 @@ import { credential, login, santiagoToday, selectRangeDay } from './support/brow
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 import { dateLabel } from '../../apps/web/src/features/compras/model/fields.js';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 const dialog = (page: Page) => page.getByRole('alertdialog');
 const sheet = (page: Page) => page.getByRole('dialog');
 const list = (page: Page) => page.getByRole('region', { name: 'Compras registradas', exact: true });

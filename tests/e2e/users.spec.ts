@@ -3,6 +3,9 @@ import { credential, login } from './support/browser.js';
 import type { CatalogUpdate, EditableCatalog } from '@cenit/contracts/academic';
 import type { AccessPolicy, ManagedUser, UsersSummary } from '@cenit/contracts/auth';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 /** Convierte la sesión ficticia en administradora; el API de cada módulo sigue siendo el real. */
 async function asAdministrator(page:Page) {
   for(const path of ['/auth/login','/auth/session']) await page.route(`**/api/v1${path}`,async route=>{

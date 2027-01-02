@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { login, santiagoToday } from './support/browser.js';
 import { manualPurchaseExample } from '../../packages/contracts/src/purchases/record-examples.js';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole('button', { name: new RegExp(`^${label}:`) }).click();
   const menu = page.getByRole('listbox', { name: label, exact: true });

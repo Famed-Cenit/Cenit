@@ -3,6 +3,9 @@ import { manualPurchaseExample } from '../../packages/contracts/src/purchases/re
 import type { CreatePurchase, PurchaseRecord } from '../../packages/contracts/src/purchases/index.js';
 import { inspectSlowPanel, login } from './support/browser.js';
 
+// A page can close while a repeated read is still being answered; that answer no longer matters.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 const currency = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 // Se usan los mismos campos al registrar y corregir.
 const field = (page: Page, key: string) => page.locator(`#purchase-record-${key}`);
